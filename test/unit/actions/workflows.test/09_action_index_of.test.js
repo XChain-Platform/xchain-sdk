@@ -63,5 +63,18 @@ describe('Workflows', function () {
             assert.strictEqual(wf.actionIndexOf(null), undefined);
             assert.strictEqual(wf.actionIndexOf(undefined), undefined);
         });
+
+        it('selects the lowest matching action row from an emission-bearing transaction', function () {
+            const wf = new Workflows(makeSdk());
+            const indexed = { actions: [
+                { action: 'ISSUE', action_index: 12 },
+                { action: 'DEPLOY', action_index: '10' },
+                { action: 'DEPLOY', action_index: '9' },
+            ] };
+            assert.strictEqual(wf.actionIndexOf(indexed, 'DEPLOY'), '9');
+            assert.strictEqual(wf.actionIndexOf(indexed, 'SEND'), undefined);
+            assert.strictEqual(wf.actionIndexOf({ action_index: 5 }, 'DEPLOY'), 5);
+            assert.strictEqual(wf.actionIndexOf(indexed), 12);
+        });
     });
 });

@@ -185,11 +185,14 @@ function tickKeysFor(table, tick) {
     return Object.keys(table).filter((key) => key !== '*' && foldTick(key) === folded);
 }
 
-// Sum a window snapshot's spend for `tick` across every case variant it was recorded under.
+// Sum recorded usage without treating '*' as a policy wildcard.
 function windowUsedFor(perTick, tick) {
+    if (!perTick || typeof perTick !== 'object') return '0';
+    if (typeof tick !== 'string' && typeof tick !== 'number') return '0';
+    const folded = foldTick(tick);
     let used = '0';
-    for (const key of tickKeysFor(perTick, tick)) {
-        if (key === UNRESOLVED_TICK_BUCKET) continue;
+    for (const key of Object.keys(perTick)) {
+        if (key === UNRESOLVED_TICK_BUCKET || foldTick(key) !== folded) continue;
         const amount = ownLookup(perTick, key);
         if (amount !== undefined) used = addDecimal(used, amount);
     }

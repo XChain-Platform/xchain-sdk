@@ -229,7 +229,7 @@ class CompressionUtils {
     isGatedAction(actionString) {
         let layout = fileFieldLayout(actionString);
         if (layout === null || layout.parts.length <= layout.gate) return false;
-        return String(layout.parts[layout.gate]).length > 0;
+        return String(layout.parts[layout.gate]).trim().length > 0;
     }
 
     /**
@@ -285,16 +285,27 @@ function unwrapFileCommand(actionString) {
     return actionString;
 }
 
-// The split FILE command and the field positions its version uses, or null for
-// anything that is not a FILE v0 or v1 string. Read-side only: the write side
-// (withCompressionField) stays v0-only.
+// Mirror the indexer version normalization used by the explorer reader.
+function fileFormatVersion(raw) {
+    if (typeof raw === 'object' && raw !== null) return null;
+    if (typeof raw === 'number' && Number.isInteger(raw) && raw <= 255) return raw;
+    if (typeof raw === 'undefined') return 0;
+    let format = typeof raw === 'string' ? raw.trim() : raw;
+    if (format === '') return 0;
+    if (typeof format === 'string') format = format.replace(/"|'/g, '');
+    const parsed = parseFloat(format);
+    const numeric = !isNaN(parsed) && isFinite(format);
+    return numeric && parsed === (parsed | 0) && format <= 255 ? parseInt(format) : null;
+}
+
+// Select the read-side fields after normalizing VERSION; keep writes v0-exact.
 function fileFieldLayout(actionString) {
     if (typeof actionString !== 'string' || actionString.length === 0) return null;
     let parts = unwrapFileCommand(actionString).split('|');
     if (String(parts[0]).toUpperCase() !== 'FILE') return null;
-    let version = String(parts[1]);
-    if (version === '0') return { parts, gate: GATE_TICKER_FIELD_INDEX, compression: COMPRESSION_FIELD_INDEX };
-    if (version === '1') return { parts, gate: MANIFEST_GATE_TICKER_FIELD_INDEX, compression: MANIFEST_COMPRESSION_FIELD_INDEX };
+    let version = fileFormatVersion(parts[1]);
+    if (version === 0) return { parts, gate: GATE_TICKER_FIELD_INDEX, compression: COMPRESSION_FIELD_INDEX };
+    if (version === 1) return { parts, gate: MANIFEST_GATE_TICKER_FIELD_INDEX, compression: MANIFEST_COMPRESSION_FIELD_INDEX };
     return null;
 }
 

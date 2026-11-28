@@ -36,7 +36,7 @@ const { z } = require('zod');
 const { version: SDK_VERSION } = require('./package.json');
 const {
     AgentSessionClass, COIN_NETWORKS, LifecycleManagerClass, XChainSDKClass,
-    assertMainnetLaunched, hasEnforceableCap, uncappedActions,
+    assertMainnetLaunched, assertSinglePhaseCompose, hasEnforceableCap, uncappedActions,
 } = require('./server_dependencies.js');
 
 const DOCS_BASE = 'https://docs.xchain.io';
@@ -341,10 +341,9 @@ function buildServer(options = {}) {
 
     // Composing is a write on the encoder: create_tx claims the sender's UTXOs for
     // several minutes so a second build cannot double-spend them, and returns a
-    // ticket that hands them back. The ticket is passed through and
-    // release_reservation redeems it, so an abandoned compose does not starve the
+    // ticket that release_reservation redeems, so an abandoned compose does not starve the
     // sender's next build.
-    tool('compose_action', 'Compose an unsigned transaction for an XChain action: returns the ACTION string and an unsigned PSBT. Nothing is signed or broadcast; the caller signs externally. '
+    tool('compose_action', 'Compose an unsigned single-transaction OP_RETURN PSBT for an XChain action. Two-phase or compressed results are refused with ENCODING_TWO_PHASE_UNSUPPORTED; use submit_action for them. Nothing is signed or broadcast. '
         + 'The encoder RESERVES the sender\'s selected UTXOs for about 5 minutes; if the PSBT will not be signed, pass the returned reservation.id to release_reservation to free them.'
         + ' Before mainnet launch, protocol actions on mainnet are refused with MAINNET_NOT_LAUNCHED, as submit_action refuses them.'
         + (wallet ? ' Defaults to the configured agent wallet\'s pubkey.' : ' Requires pubkey (no wallet is configured).'),
@@ -369,6 +368,7 @@ function buildServer(options = {}) {
                 ? await sdk.nativeFeeOutputs(actionString, { source: sender }) : [];
             const tx = await sdk.encodeTx(Object.assign({ pubkey: sender, data: actionString },
                 feeOutputs.length ? { customOutputs: feeOutputs } : {}));
+            await assertSinglePhaseCompose(sdk, tx, actionString);
             const composed = { action_string: actionString, psbt: tx.psbt, encoding: tx.encoding, signed: false };
             if (tx.reservation) composed.reservation = tx.reservation;
             return composed;

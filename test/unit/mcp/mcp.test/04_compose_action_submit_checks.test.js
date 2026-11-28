@@ -183,8 +183,53 @@ function registerHaltGateTests() {
     });
 }
 
+function registerUnsupportedCarrierTests() {
+    it('refuses a P2SH funding PSBT and releases its reservation', async () => {
+        const id = 'a'.repeat(32);
+        const released = [];
+        const client = await connectWith((network) => composeStub(network, {
+            encodeTx: async () => ({ psbt: 'beef', encoding: 'P2SH', carrierScripts: ['51'], reservation: { id } }),
+            requireEncoder: () => ({ releaseInputs: async (value) => { released.push(value); return { found: true }; } }),
+        }));
+        const res = await compose(client);
+        const body = JSON.parse(res.content[0].text);
+        expect(res.isError).to.equal(true);
+        expect(body.code).to.equal('ENCODING_TWO_PHASE_UNSUPPORTED');
+        expect(body).to.not.have.property('psbt');
+        expect(released).to.deep.equal([id]);
+    });
+
+    it('refuses every result that one external signature cannot finish', async () => {
+        const variants = [
+            { psbt: 'beef', encoding: 'P2WSH' },
+            { psbt: 'beef', encoding: 'OP_RETURN', revealPsbt: 'cafe' },
+            { psbt: 'beef', encoding: 'OP_RETURN', compression: { compressed: true, data: 'x', rawData: 'y' } },
+            { psbt: 'beef', encoding: 'P2SH' },
+        ];
+        for (const tx of variants) {
+            const client = await connectWith((network) => composeStub(network, { encodeTx: async () => tx }));
+            const res = await compose(client);
+            expect(res.isError, JSON.stringify(tx)).to.equal(true);
+            expect(JSON.parse(res.content[0].text).code).to.equal('ENCODING_TWO_PHASE_UNSUPPORTED');
+        }
+    });
+
+    it('keeps the refusal when reservation release fails', async () => {
+        const id = 'b'.repeat(32);
+        const client = await connectWith((network) => composeStub(network, {
+            encodeTx: async () => ({ psbt: 'beef', encoding: 'P2SH', reservation: { id } }),
+            requireEncoder: () => ({ releaseInputs: async () => { throw new Error('release failed'); } }),
+        }));
+        const res = await compose(client);
+        const body = JSON.parse(res.content[0].text);
+        expect(body.code).to.equal('ENCODING_TWO_PHASE_UNSUPPORTED');
+        expect(body.error).to.contain(id);
+    });
+}
+
 describe('MCP compose_action runs the submit-path checks before the encoder', () => {
     registerNativeFeeTests();
     registerHaltGateTests();
     registerLaunchGateTests();
+    registerUnsupportedCarrierTests();
 });

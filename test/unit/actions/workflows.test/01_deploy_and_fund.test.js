@@ -115,13 +115,43 @@ describe('Workflows', function () {
         it('funds from the polling waiter shape ({ actions: [...] })', async function () {
             const depositCalls = [];
             const sdk = makeSdk({
-                deploy:  async () => ({ txid: 'deploy_tx', indexed: { actions: [{ action_index: 99 }] } }),
+                deploy:  async () => ({ txid: 'deploy_tx', indexed: { actions: [{ action: 'DEPLOY', action_index: 99 }] } }),
                 deposit: async (p) => { depositCalls.push(p); return { txid: 'dep' }; }
             });
             const wf = new Workflows(sdk);
             const result = await wf.deployAndFund(FAKE_WIF, { code: 'x' }, [{ tick: 'TOK', quantity: '50' }]);
             assert.strictEqual(result.deposits.length, 1);
             assert.strictEqual(depositCalls[0].contractActionIndex, 99);
+        });
+
+        it('funds the DEPLOY row when constructor emissions sort first', async function () {
+            const depositCalls = [];
+            const indexed = { actions: [
+                { action: 'ISSUE', action_index: 12 },
+                { action: 'ISSUE', action_index: 11 },
+                { action: 'DEPLOY', action_index: 10 },
+            ] };
+            const sdk = makeSdk({
+                deploy: async () => ({ txid: 'deploy_tx', indexed }),
+                deposit: async (p) => { depositCalls.push(p); return { txid: 'dep' }; },
+            });
+            await new Workflows(sdk).deployAndFund(FAKE_WIF, { code: 'x' }, [{ tick: 'TOK', quantity: '1' }]);
+            assert.strictEqual(depositCalls[0].contractActionIndex, 10);
+        });
+
+        it('refuses to fund when transaction rows contain no DEPLOY', async function () {
+            const depositCalls = [];
+            const sdk = makeSdk({
+                deploy: async () => ({ txid: 'deploy_tx', indexed: { actions: [{ action: 'ISSUE', action_index: 12 }] } }),
+                deposit: async (p) => { depositCalls.push(p); return { txid: 'dep' }; },
+            });
+            let err;
+            try {
+                await new Workflows(sdk).deployAndFund(FAKE_WIF, { code: 'x' }, [{ tick: 'TOK', quantity: '1' }]);
+            } catch (e) { err = e; }
+            assert.match(err.message, /DEPLOY action_index unavailable/);
+            assert.strictEqual(err.partial.deploy.txid, 'deploy_tx');
+            assert.strictEqual(depositCalls.length, 0);
         });
 
         it('funds on action_index 0, which is a valid index and not a missing one', async function () {
