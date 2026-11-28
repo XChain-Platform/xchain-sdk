@@ -75,6 +75,14 @@ describe('Workflows', function () {
             assert.deepStrictEqual(reads, [10]);
             assert.strictEqual(out.contractActionIndex, 15);
         });
+    });
+});
+
+describe('Workflows', function () {
+
+    afterEach(() => sinon.restore());
+
+    describe('deployContract() chunked funding leg', function () {
 
         it('carries the single-shot contract index on the result without an explorer read', async function () {
             let reads = 0;

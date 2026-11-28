@@ -153,6 +153,14 @@ describe('Workflows', function () {
             assert.strictEqual(err.partial.deploy.txid, 'deploy_tx');
             assert.strictEqual(depositCalls.length, 0);
         });
+    });
+});
+
+describe('Workflows', function () {
+
+    afterEach(() => sinon.restore());
+
+    describe('deployAndFund()', function () {
 
         it('funds on action_index 0, which is a valid index and not a missing one', async function () {
             const depositCalls = [];
