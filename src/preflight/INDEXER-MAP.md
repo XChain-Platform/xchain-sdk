@@ -660,7 +660,7 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `302ff0ba22c0ce8953db67b2eea23223162e4823302bd191ad8058ac52824cdc` |
 | `checks/trading.js` (ORDER) | `src/actions/order/` | `faa64e31b2a882a6f337db72069b5b5bb8e0ef253f8a15916d5c1626b5d1088b` |
 | `checks/trading.js` (SWAP) | `src/actions/swap/` | `93af1143be284be5bd2007ab4b8f0df509065ece59367bcbd737648d7134939e` |
-| `checks/airdrop.js` | `src/actions/airdrop/` | `188c409ef4027a2291657c4db6050f72c3921bd0ae43f01d7ea03dfc6f7d7ace` |
+| `checks/airdrop.js` | `src/actions/airdrop/` | `c3b5f928bc4d0587fc8356bc75be9b11f807b4523ef8f7b84266d45e08d65a74` |
 | `checks/dividend.js` | `src/actions/dividend/` | `6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c` |
 | `checks/batch.js` | `src/actions/batch/` | `ffabf6745abe572be6405f939424612e42c399dcbf40704a5bb38f812ed73bae` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31` |
@@ -4206,3 +4206,12 @@ mirrored yet. When the gate is armed, the matching `checks/` modules should reje
 same non-integer values; that is a client change to make with the arming, not before.
 All three hashes re-pinned at indexer `090a25136`; the trunk before `be3a5277b` was
 clean against the previous pins.
+
+### 2026-11-29 - AIRDROP dry-run native fee probe legs
+
+Indexer `3abcef85b` changes `src/actions/airdrop/fees.js` and `legs.js` for review-round finding
+20613. A read-only `DRY_RUN` that takes BTC's XCHAIN-balance fee fallback now records the
+native leg it would owe in `PROBE_NATIVE_FEE_LEGS`, and the tally eligibility test moves
+into `airdropNativeFeeTallyEligible` with the same `!inBatch && active` rule. No
+validity rule and no verdict moves, so no `checks/` module changes. **Direction:
+NEUTRAL.** The `airdrop` pin moves from `188c409e` to `c3b5f928`.

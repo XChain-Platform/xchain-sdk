@@ -46,7 +46,7 @@ function dispenserPinChainEnd() {
 function airdropFeeTallyReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/airdrop/').hash)
-        .to.equal('188c409ef4027a2291657c4db6050f72c3921bd0ae43f01d7ea03dfc6f7d7ace');
+        .to.equal('c3b5f928bc4d0587fc8356bc75be9b11f807b4523ef8f7b84266d45e08d65a74');
     const heading = '### 2026-10-18 - AIRDROP_NATIVE_FEE_TALLY gate is added';
     expect(text).to.include(heading);
     expect(entryOf(text, heading)).to.include('**Direction: TIGHTENING at the gate height only.**');
@@ -106,7 +106,7 @@ function october23GatesReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     expect(rows.find((r) => r.handler === 'src/actions/airdrop/').hash)
-        .to.equal('188c409ef4027a2291657c4db6050f72c3921bd0ae43f01d7ea03dfc6f7d7ace');
+        .to.equal('c3b5f928bc4d0587fc8356bc75be9b11f807b4523ef8f7b84266d45e08d65a74');
     expect(rows.find((r) => r.handler === 'src/actions/dividend/').hash)
         .to.equal('6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c');
     expect(rows.find((r) => r.handler.startsWith('src/actions/order_match')), 'no ORDER_MATCH row').to.equal(undefined);
@@ -307,7 +307,7 @@ function airdropLegParseReview() {
         'src/actions/send/': '3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8',
         'src/actions/destroy/': 'a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348',
         'src/actions/dispenser/': '65209162a134ea9d067ccff5e0ed5127bdc3397ec72ff9efde2ef7cb86542a3a',
-        'src/actions/airdrop/': '188c409ef4027a2291657c4db6050f72c3921bd0ae43f01d7ea03dfc6f7d7ace',
+        'src/actions/airdrop/': 'c3b5f928bc4d0587fc8356bc75be9b11f807b4523ef8f7b84266d45e08d65a74',
     };
     for (const [handler, hash] of Object.entries(pins))
         expect(rows.find((r) => r.handler === handler).hash, handler).to.equal(hash);
@@ -334,7 +334,7 @@ function guardGasBillingReview() {
         'src/actions/dispenser/': '65209162a134ea9d067ccff5e0ed5127bdc3397ec72ff9efde2ef7cb86542a3a',
         'src/actions/order/': 'faa64e31b2a882a6f337db72069b5b5bb8e0ef253f8a15916d5c1626b5d1088b',
         'src/actions/swap/': '93af1143be284be5bd2007ab4b8f0df509065ece59367bcbd737648d7134939e',
-        'src/actions/airdrop/': '188c409ef4027a2291657c4db6050f72c3921bd0ae43f01d7ea03dfc6f7d7ace',
+        'src/actions/airdrop/': 'c3b5f928bc4d0587fc8356bc75be9b11f807b4523ef8f7b84266d45e08d65a74',
         'src/actions/dividend/': '6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c',
         'src/actions/batch/': BATCH_PIN,
         'src/actions/deposit.js': '2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31',

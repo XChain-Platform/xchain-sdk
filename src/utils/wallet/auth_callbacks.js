@@ -5,6 +5,7 @@
 
 const ExplorerClient = require('../../clients/explorer.js');
 const { getNetwork } = require('../../protocol/networks.js');
+const { SDKExplorerError } = require('../errors.js');
 const AuthUtils = require('../auth.js');
 const { publicDefaults } = require('../endpoints.js');
 const { installMethods } = require('../install_methods.js');
@@ -14,6 +15,7 @@ const { parseLoginChallenge } = require('./login_challenge.js');
 
 const REQUEST_ID = /^[A-Za-z0-9_-]{22}$/;
 const CLAIM = /^[A-Za-z0-9_-]{22}$/;
+const BALANCE_PAGE_CAP = 20;
 const defaultStores = new WeakMap();
 const fallbackStore = createMemoryCallbackStore();
 
@@ -64,6 +66,54 @@ function balanceRows(response) {
     throw new TypeError('Explorer balances response must contain a data array');
 }
 
+function balanceTotal(response, rows) {
+    if (Array.isArray(response) || response.total === undefined) return rows.length;
+    if (!Number.isSafeInteger(response.total) || response.total < 0) {
+        throw new TypeError('Explorer balances response total must be a non-negative safe integer');
+    }
+    return response.total;
+}
+
+function completeTickOnPage(rows, tick) {
+    return rows.some((row) => row && row.tick === tick)
+        && rows.length > 0 && (!rows[rows.length - 1] || rows[rows.length - 1].tick !== tick);
+}
+
+function truncatedBalances(address, tick, total, rows, requests) {
+    throw new SDKExplorerError('BALANCES_READ_TRUNCATED',
+        'Explorer balance pages ended before the requested holding could be decided',
+        { address, tick, total, scanned: rows.length, requests });
+}
+
+async function readBalanceRows(explorer, address, tick) {
+    const first = await explorer.getBalances(address);
+    const rows = balanceRows(first).slice();
+    const total = balanceTotal(first, rows);
+    if (rows.length >= total || completeTickOnPage(rows, tick)) return rows;
+    if (!rows.length) return truncatedBalances(address, tick, total, rows, 1);
+
+    const limit = rows.length;
+    const seenTicks = new Set(rows.map((row) => row && row.tick));
+    for (let page = 2; page <= BALANCE_PAGE_CAP; page++) {
+        const response = await explorer.getBalances(address, { page, limit });
+        const pageRows = balanceRows(response);
+        const pageTotal = balanceTotal(response, pageRows);
+        if (pageTotal !== total || !pageRows.length) {
+            return truncatedBalances(address, tick, total, rows, page);
+        }
+        for (const row of pageRows) {
+            const rowTick = row && row.tick;
+            if (seenTicks.has(rowTick)) {
+                return truncatedBalances(address, tick, total, rows, page);
+            }
+            seenTicks.add(rowTick);
+        }
+        rows.push(...pageRows);
+        if (rows.length >= total || completeTickOnPage(pageRows, tick)) return rows;
+    }
+    return truncatedBalances(address, tick, total, rows, BALANCE_PAGE_CAP);
+}
+
 function resolveExplorer(receiver, chainId, options) {
     if (options.explorer && typeof options.explorer.getBalances === 'function') {
         return options.explorer;
@@ -86,8 +136,8 @@ async function holdsAtLeast(address, tick, min, options = {}) {
     }
     getNetwork(chainId);
     const explorer = resolveExplorer(this, chainId, options);
-    const response = await explorer.getBalances(address);
-    return holdingFromBalances(balanceRows(response), tick, min);
+    const rows = await readBalanceRows(explorer, address, tick);
+    return holdingFromBalances(rows, tick, min);
 }
 
 function loginResult(body) {

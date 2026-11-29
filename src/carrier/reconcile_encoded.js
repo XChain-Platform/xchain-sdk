@@ -104,11 +104,11 @@ function witnessAmountIsBound(psbt, i, trusted, deny) {
 // Read signer-owned funding state once so output authorization uses proven scripts.
 // A P2SH input paying the caller key's P2SH-P2WPKH script is single-key as well.
 function readInputs(psbt, deny, intent) {
-    const nestedOwn = callerNestedScripts(intent.callerIdentities, intent.network);
     const trusted = trustedPrevTxMap(intent, deny);
-    // Funding scripts authorize change only when unsigned AND single-key: the WIF must
-    // finalize every input, so it alone controls them; a shared-key script (1-of-2) never qualifies.
-    const fundingScripts = [];
+    // Scoped signing can release one caller signature while leaving another unsigned
+    // input for a foreign key. Only a sole unsigned single-key input proves that
+    // input-derived change cannot be completed by combining partial signatures.
+    const singleKeyScripts = [];
     let unsignedInputs = 0;
     const spent = [];
     let totalIn = 0n;
@@ -130,7 +130,7 @@ function readInputs(psbt, deny, intent) {
         }
         if (!inputPresigned(psbt, i)) {
             unsignedInputs++;
-            if (singleKeyInput(psbt, i, script) || nestedOwn.some((s) => bytesEqual(s, script))) fundingScripts.push(script);
+            if (singleKeyInput(psbt, i, script)) singleKeyScripts.push(script);
         }
         const value = inputValue(psbt, i);
         if (value === null) feeComputable = false; else totalIn += value;
@@ -150,6 +150,7 @@ function readInputs(psbt, deny, intent) {
     if (!unsignedInputs) return deny('NO_SIGNER_OWNED_INPUT',
         'every input in the encoder response already carries a signature, so none of them is the local signer\'s');
 
+    const fundingScripts = unsignedInputs === 1 ? singleKeyScripts : [];
     return { fundingScripts, spent, totalIn, feeComputable };
 }
 
@@ -197,6 +198,9 @@ function readChangeScripts(intent) {
     for (const id of (Array.isArray(intent.callerIdentities) ? intent.callerIdentities : [intent.callerIdentities])) {
         for (const script of callerScripts(id, intent.network)) changeScripts.push(script);
     }
+    for (const script of callerNestedScripts(intent.callerIdentities, intent.network)) {
+        changeScripts.push(script);
+    }
     return changeScripts;
 }
 
@@ -214,8 +218,9 @@ function reconcileOutput(out, i, inputs, outputs, deny) {
         if (value > 0n) return deny('OP_RETURN_CARRIES_VALUE', { index: i, value: String(value) });
         return;
     }
-    // (b) Change to a single-key unsigned funding script, a submitted change address or a caller-identity
-    //     script, checked BEFORE the shape rule since a submitted P2SH change address matches a chunk leg shape.
+    // (b) Change to the sole unsigned single-key funding script, or to a destination
+    //     the caller submitted. Multiple unsigned inputs authorize no input-derived
+    //     change because scoped partial signatures can be combined by another key.
     if (inputs.fundingScripts.some((s) => bytesEqual(script, s))) return;
     if (inputs.changeScripts.some((s) => bytesEqual(script, s))) return;
     // (c) An output the caller itself asked for, capped at what it asked for.

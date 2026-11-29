@@ -53,6 +53,96 @@ function callback(result, claim) {
     return body;
 }
 
+function balanceListing(total, accessIndex = -1) {
+    return Array.from({ length: total }, (_, index) => ({
+        tick: index === accessIndex ? 'ACCESS' : 'T' + String(index).padStart(5, '0'),
+        amount: '1',
+    }));
+}
+
+function pagedExplorer(rows) {
+    const calls = [];
+    return {
+        calls,
+        async getBalances(address, opts) {
+            calls.push({ address, opts });
+            const limit = (opts && opts.limit) || 500;
+            const page = (opts && opts.page) || 1;
+            return { data: rows.slice((page - 1) * limit, page * limit), total: rows.length };
+        },
+    };
+}
+
+function registerPagedBalanceReadCases() {
+    it('reads the page holding the requested token and keeps the first call compatible', async function () {
+        const explorer = pagedExplorer(balanceListing(501, 500));
+        const result = await authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        });
+        assert.strictEqual(result.holds, true);
+        assert.deepStrictEqual(explorer.calls, [
+            { address: 'address', opts: undefined },
+            { address: 'address', opts: { page: 2, limit: 500 } },
+        ]);
+    });
+
+    it('stops after page one when that page decides the requested token', async function () {
+        const explorer = pagedExplorer(balanceListing(501, 0));
+        const result = await authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        });
+        assert.strictEqual(result.holds, true);
+        assert.strictEqual(explorer.calls.length, 1);
+    });
+
+    it('returns zero only after reading a complete paged listing', async function () {
+        const explorer = pagedExplorer(balanceListing(501));
+        const result = await authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        });
+        assert.strictEqual(result.holds, false);
+        assert.strictEqual(result.amount.eq(0), true);
+        assert.strictEqual(explorer.calls.length, 2);
+    });
+}
+
+function registerPagedBalanceFailureCases() {
+    it('rejects empty and repeated pages instead of treating them as zero', async function () {
+        const first = { data: balanceListing(500), total: 501 };
+        for (const second of [{ data: [], total: 501 }, first]) {
+            let calls = 0;
+            const explorer = { async getBalances() { return ++calls === 1 ? first : second; } };
+            await assert.rejects(authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+                chainId: NETWORK, explorer,
+            }), (error) => error.code === 'BALANCES_READ_TRUNCATED');
+            assert.strictEqual(calls, 2);
+        }
+    });
+
+    it('caps an incomplete walk at twenty balance requests', async function () {
+        const explorer = pagedExplorer(balanceListing(20_000));
+        await assert.rejects(authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        }), (error) => error.code === 'BALANCES_READ_TRUNCATED');
+        assert.strictEqual(explorer.calls.length, 20);
+    });
+
+    it('rejects a repeated token row instead of granting from a shifted listing', async function () {
+        let calls = 0;
+        const firstRows = balanceListing(499);
+        firstRows.push({ tick: 'ACCESS', amount: '0.6' });
+        const pages = [
+            { data: firstRows, total: 501 },
+            { data: [{ tick: 'ACCESS', amount: '0.6' }], total: 501 },
+        ];
+        const explorer = { async getBalances() { return pages[calls++]; } };
+        await assert.rejects(authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        }), (error) => error.code === 'BALANCES_READ_TRUNCATED');
+        assert.strictEqual(calls, 2);
+    });
+}
+
 describe('AuthUtils.holdsAtLeast()', function () {
     it('is exposed on sdk.auth through the production wallet entry', function () {
         const auth = authUtils();
@@ -100,6 +190,9 @@ describe('AuthUtils.holdsAtLeast()', function () {
             explorer: { getBalances: async () => ({ rows: [] }) },
         }), /data array/);
     });
+
+    registerPagedBalanceReadCases();
+    registerPagedBalanceFailureCases();
 });
 
 function callbackSetup() {

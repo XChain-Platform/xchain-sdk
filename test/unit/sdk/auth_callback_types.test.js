@@ -63,7 +63,7 @@ describe('wallet holding callback types', function () {
             'export interface HoldsAtLeastOptions {',
             '    chainId: string;',
             '    explorer?: {',
-            '        getBalances(address: string): Promise<unknown>;',
+            '        getBalances(address: string, opts?: { page?: number; limit?: number }): Promise<unknown>;',
             '    };',
         ].join('\n'));
     });

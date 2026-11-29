@@ -37,6 +37,7 @@
 'use strict';
 
 const checkpoint = require('../../checkpoint.js');
+const { parseCoinCode } = require('../../utils/endpoints.js');
 // Anchor gates are registry rows read by their literal keys (W5). The CHECKPOINT_COMMITMENT
 // flag day is not read here: checkpoint.commitmentActive is the one predicate for it.
 const gateRegistry = require('../../consensus/gate_registry');
@@ -250,7 +251,7 @@ const ANCHOR_VERSION_RE = /^\d+$/;
 
 // Verify a DOGE-anchored checkpoint as a trust root. `checkpoint` is the normalized
 // object (a v0 section from anchorBundleSection, or anchorToCheckpoint on an
-// explorer section row), which MUST carry the committed roots;
+// explorer section row), which MUST carry the committed roots and match `network` when supplied;
 // `confirmations` is the DOGE depth the caller obtained from its own DOGE source.
 // Returns { verified, reason, checkpoint, confirmations, minDepth, quorum, weighted }.
 function verifyAnchoredCheckpoint(opts){
@@ -261,6 +262,9 @@ function verifyAnchoredCheckpoint(opts){
     const safeConf = Number.isFinite(confirmations) ? confirmations : 0;
     if (!cp) return { verified: false, reason: 'NO_CHECKPOINT', checkpoint: null, confirmations: 0, minDepth, quorum: null, weighted: null };
     const reject = (reason) => ({ verified: false, reason, checkpoint: cp, confirmations: safeConf, minDepth, quorum: null, weighted: null });
+    const expectedNetwork = String(opts.network || '').toLowerCase().split('-').pop();
+    if (expectedNetwork && String(cp.network).toLowerCase() !== expectedNetwork)
+        return reject('ANCHOR_NETWORK_MISMATCH');
     // Every v0 section is root-bearing by construction; a rootless row (a pre-launch
     // retired per-chain shape, or a section the hub should have skipped) cannot serve SPV trust.
     // Empty counts as absent: the parser maps a missing wire field to '', not null.
@@ -292,12 +296,25 @@ function verifyAnchoredCheckpoint(opts){
     return Object.assign({ verified: true, reason: null }, base);
 }
 
-function anchoredCheckpointRows(body, targetChain){
+function anchoredCheckpointRows(body, targetChain, network){
     const rows = Array.isArray(body) ? body : ((body && (body.data || body.results || body.rows)) || []);
-    const matching = rows.filter(r => r && isCheckpointSectionRow(r, r.block_index_doge) && r.state_root &&
+    const matching = rows.filter(r => r && String(r.network).toLowerCase() === network &&
+        isCheckpointSectionRow(r, r.block_index_doge) && r.state_root &&
         String(r.chain).toUpperCase() === String(targetChain).toUpperCase());
     matching.sort((a, b) => Number(b.checkpoint_seq) - Number(a.checkpoint_seq));
     return matching;
+}
+
+function requestedNetwork(opts, dogeCoin){
+    const dogePlane = parseCoinCode(dogeCoin);
+    if (!dogePlane || dogePlane.coin !== 'DOGE') throw new Error('LightClient: dogeCoin ' + dogeCoin + ' does not name a DOGE network');
+    const explicit = String(opts.network || '').toLowerCase().split('-').pop();
+    if (opts.network != null && explicit !== dogePlane.network) throw new Error('LightClient: network does not match dogeCoin');
+    if (opts.targetCoin != null && String(opts.targetCoin) !== '') {
+        const targetPlane = parseCoinCode(opts.targetCoin);
+        if (!targetPlane || targetPlane.network !== dogePlane.network) throw new Error('LightClient: targetCoin network does not match dogeCoin');
+    }
+    return dogePlane.network;
 }
 
 // Convenience: fetch the latest root-bearing ANCHOR section for `targetChain` from the
@@ -327,6 +344,7 @@ function anchoredCheckpointRows(body, targetChain){
 async function fetchAnchoredCheckpoint(opts){
     opts = opts || {};
     const dogeCoin = networkContextCoin(opts, 'dogeCoin', 'DOGE');
+    const network = requestedNetwork(opts, dogeCoin);
     const f = resolveFetch(opts.fetchImpl);
     const minDepth = (opts.minDepth != null) ? Number(opts.minDepth) : DEFAULT_ANCHOR_MIN_DEPTH;
     const url = baseUrl(opts.explorerUrl) + '/' + encodeURIComponent(String(dogeCoin)) +
@@ -337,7 +355,7 @@ async function fetchAnchoredCheckpoint(opts){
     // as is any pre-launch retired per-chain shape, by version rather than by root
     // presence, so a replayed pre-launch anchor cannot serve as a trust root; the
     // state_root check still guards a malformed section.
-    const rows = anchoredCheckpointRows(body, opts.targetChain);
+    const rows = anchoredCheckpointRows(body, opts.targetChain, network);
     if (!rows.length)
         return { verified: false, reason: 'NO_ROOT_ANCHOR', checkpoint: null, anchor: null, dogeTxid: null, confirmations: 0, minDepth, quorum: null, weighted: null };
     const rec = rows[0];
@@ -372,7 +390,7 @@ async function fetchAnchoredCheckpoint(opts){
         await attachFoldArchiveFromExplorer(f, opts, dogeCoin, rec, cp);
     const targetCoin = (opts.targetCoin == null || String(opts.targetCoin) === '') ? null : opts.targetCoin;
     const validators = await resolveValidatorSet(f, opts, cp, targetCoin);
-    const res = verifyAnchoredCheckpoint({ checkpoint: cp, validators, confirmations, minDepth });
+    const res = verifyAnchoredCheckpoint({ checkpoint: cp, validators, confirmations, minDepth, network });
     return Object.assign({}, res, supersession,
         { anchor: rec, dogeTxid: rec.tx_hash || null, depthSource });
 }

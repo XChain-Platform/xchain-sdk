@@ -2716,7 +2716,7 @@ export type HoldingMinimum = string | number;
 export interface HoldsAtLeastOptions {
     chainId: string;
     explorer?: {
-        getBalances(address: string): Promise<unknown>;
+        getBalances(address: string, opts?: { page?: number; limit?: number }): Promise<unknown>;
     };
 }
 
@@ -2844,6 +2844,7 @@ export declare class AuthUtils {
     verifyOwnership(address: string, message: string, signature: string, network?: XChainNetwork, opts?: { format?: MessageSignatureFormat }): VerifyResult;
     verifyMessage(address: string, message: string, signature: string, network?: XChainNetwork, opts?: { format?: MessageSignatureFormat }): VerifyResult;
     verifyLogin(result: LoginResult, expected: LoginExpected): LoginVerifyResult;
+    /** Reads balance pages until the holding is decided; rejects with BALANCES_READ_TRUNCATED if the listing cannot be completed. */
     holdsAtLeast(address: string, tick: string, min: HoldingMinimum, options: HoldsAtLeastOptions): Promise<HoldingResult>;
     receiveCallback(body: CallbackBody, options?: ReceiveCallbackOptions): Promise<ReceiveCallbackResult>;
 }

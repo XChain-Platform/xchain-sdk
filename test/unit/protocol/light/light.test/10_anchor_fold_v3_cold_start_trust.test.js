@@ -78,7 +78,7 @@ function fetchRows(...rows) {
     const fetchImpl = async (url) => url.includes('/api/anchors/')
         ? { ok: true, status: 200, json: async () => ({ data: rows }) }
         : { ok: false, status: 404, json: async () => ({}) };
-    return (extra = {}) => light.fetchAnchoredCheckpoint(Object.assign({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+    return (extra = {}) => light.fetchAnchoredCheckpoint(Object.assign({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
         targetChain: 'BTC', validators: VALIDATORS, dogeTipHeight: 2500, minDepth: 60, fetchImpl }, extra));
 }
 
@@ -225,7 +225,7 @@ function fetchStored(stored, { detail = 'ok' } = {}) {
         if (url.includes('/api/anchor/') && detail === 'ok') return { ok: true, status: 200, json: async () => stored.detail };
         return { ok: false, status: 404, json: async () => ({}) };
     };
-    const run = (targetChain) => light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+    const run = (targetChain) => light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
         targetChain, validators: VALIDATORS, dogeTipHeight: 2500, minDepth: 60, fetchImpl });
     return { run, calls };
 }
@@ -240,7 +240,7 @@ describe('ANCHOR v3 fold: the wrapper fold is read from the action archive row t
             assert.strictEqual(result.verified, true, result.reason);
             assert.deepStrictEqual(result.checkpoint.fold_archive,
                 { match_batch_seq: 42, match_count: 17, batch_crc32: '9c4e1b22', total_chunks: 1 });
-            assert.ok(calls.some((url) => url.endsWith('/DOGE/api/anchor/123')), calls.join(', '));
+            assert.ok(calls.some((url) => url.endsWith('/RDOGE/api/anchor/123')), calls.join(', '));
         });
     });
 

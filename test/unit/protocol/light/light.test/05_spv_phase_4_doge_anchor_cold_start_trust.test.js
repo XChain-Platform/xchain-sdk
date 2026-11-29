@@ -176,7 +176,7 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
             ? { ok: true, status: 200, json: async () => ({ data: [a.record] }) }
             : { ok: false, status: 404, json: async () => ({}) };
         const seen = [];
-        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: CHAIN, validators: a.validators, dogeTipHeight: 1010, minDepth: 60, fetchImpl,
             getDogeTxHeight: async (txid) => { seen.push(txid); return 1000; } });
         assert.deepStrictEqual(seen, ['dd'.repeat(32)], 'the anchor txid must be handed to the caller lookup');
@@ -191,7 +191,7 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
         const fetchImpl = async (url) => url.includes('/api/anchors/')
             ? { ok: true, status: 200, json: async () => ({ data: [a.record] }) }
             : { ok: false, status: 404, json: async () => ({}) };
-        const base = { explorerUrl: 'https://x', dogeCoin: 'DOGE', targetChain: CHAIN,
+        const base = { explorerUrl: 'https://x', dogeCoin: 'RDOGE', targetChain: CHAIN,
             validators: a.validators, dogeTipHeight: 1200, minDepth: 60, fetchImpl };
         const loose = await light.fetchAnchoredCheckpoint(base);
         assert.strictEqual(loose.verified, true, loose.reason);  // convenience tier unchanged
@@ -237,10 +237,10 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
         };
         // Control: the identical call WITH the set verifies, so nothing else in the
         // fixture (depth, roots, signatures) is what fails below.
-        const withSet = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+        const withSet = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: CHAIN, validators: a.validators, dogeTipHeight: 1200, minDepth: 60, fetchImpl });
         assert.strictEqual(withSet.verified, true, withSet.reason);
-        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: CHAIN, targetCoin: COIN, dogeTipHeight: 1200, minDepth: 60, fetchImpl });
         assert.ok(seen.some(u => u.includes('/api/checkpoint/')),
             'no set was supplied, so the convenience tier must resolve one; instead an EMPTY set was verified');
@@ -269,7 +269,7 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
             }
             return { ok: false, status: 404, json: async () => ({}) };
         };
-        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'TDOGE',
+        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: 'LTC', targetCoin: 'RLTC', dogeTipHeight: 1200, minDepth: 60, fetchImpl });
         assert.strictEqual(r.verified, true, r.reason);
         assert.deepStrictEqual(verifyUrls, ['https://x/RLTC/api/checkpoint/100/verify']);
@@ -286,7 +286,7 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
         };
         // targetCoin present too, so the absence of a /verify call is the explicit
         // set winning and not a missing coin prefix.
-        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: CHAIN, targetCoin: COIN, validators: a.validators,
             dogeTipHeight: 1200, minDepth: 60, fetchImpl });
         assert.strictEqual(r.verified, true, r.reason);
@@ -314,7 +314,7 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
                 return { ok: true, status: 200, json: async () => ({ validators: [{ pubkey: 'ff'.repeat(32), source: 'ff'.repeat(32), weight: '100' }] }) };
             return { ok: false, status: 404, json: async () => ({}) };
         };
-        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: CHAIN, targetCoin: COIN, dogeTipHeight: 1200, minDepth: 60, fetchImpl,
             pinnedResolver: (coin) => { askedFor.push(coin); return { checkpoint: a.cp, validators: a.validators }; } });
         assert.deepStrictEqual(askedFor, [COIN], 'the pinned lookup keys on the TARGET coin');
@@ -336,7 +336,7 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
                 return { ok: true, status: 200, json: async () => ({ validators: a.validators }) };
             return { ok: false, status: 404, json: async () => ({}) };
         };
-        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: CHAIN, dogeTipHeight: 1200, minDepth: 60, fetchImpl });
         assert.strictEqual(r.verified, false);
         assert.strictEqual(r.reason, 'CHECKPOINT_QUORUM_FAILED');
@@ -363,7 +363,7 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
                 return { ok: true, status: 200, json: async () => ({ validators: other.validators }) };
             return { ok: false, status: 404, json: async () => ({}) };
         };
-        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: CHAIN, targetCoin: COIN, dogeTipHeight: 1200, minDepth: 60, fetchImpl });
         assert.strictEqual(r.verified, false);
         assert.strictEqual(r.reason, 'CHECKPOINT_QUORUM_FAILED');

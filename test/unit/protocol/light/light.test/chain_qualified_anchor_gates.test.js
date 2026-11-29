@@ -61,9 +61,9 @@ function descendingBundle() {
         '04'.repeat(32), 0].join('|');
 }
 
-function foldRow() {
+function anchorRow(network = 'testnet', version = 3) {
     return {
-        version: 3, network: 'testnet', chain: 'BTC', block_index: 123,
+        version, network, chain: 'BTC', block_index: 123,
         block_index_doge: 2000, checkpoint_seq: 7, snapshot_block: 2000,
         state_root: '05'.repeat(32), state_root_version: 1,
         block_merkle_root: '06'.repeat(32), block_merkle_version: 1,
@@ -84,13 +84,49 @@ describe('chain-qualified ANCHOR gate fixtures', function () {
     it('admits a v3 row through the DOGE-qualified fold cut', async function () {
         await withChainQualifiedGates(async ({ anchor, calls }) => {
             const fetchImpl = async () => ({ ok: true, status: 200,
-                json: async () => ({ data: [foldRow()] }) });
+                json: async () => ({ data: [anchorRow()] }) });
             const result = await anchor.fetchAnchoredCheckpoint({
-                explorerUrl: 'https://fixture.invalid', dogeCoin: 'DOGE', targetChain: 'BTC',
+                explorerUrl: 'https://fixture.invalid', dogeCoin: 'TDOGE', targetChain: 'BTC',
                 validators: [], dogeTipHeight: 2100, minDepth: 60, fetchImpl
             });
             assert.strictEqual(result.reason, 'ROOTS_NOT_SIGNED');
             assert.strictEqual(calls[0].coin, 'DOGE');
+        });
+    });
+
+    it('refuses an anchor row from a network other than the requested DOGE tier', async function () {
+        await withChainQualifiedGates(async ({ anchor }) => {
+            const fetchImpl = async () => ({ ok: true, status: 200,
+                json: async () => ({ data: [
+                    Object.assign(anchorRow('mainnet', 0), { checkpoint_seq: 8 }),
+                    anchorRow('testnet', 0),
+                ] }) });
+            const result = await anchor.fetchAnchoredCheckpoint({ explorerUrl: 'https://fixture.invalid',
+                dogeCoin: 'TDOGE', targetChain: 'BTC', validators: [], fetchImpl });
+            assert.strictEqual(result.anchor.network, 'testnet');
+            assert.strictEqual(result.checkpoint.checkpoint_seq, 7);
+        });
+    });
+
+    it('binds direct anchor verification to the expected network', async function () {
+        await withChainQualifiedGates(async ({ anchor }) => {
+            const result = anchor.verifyAnchoredCheckpoint({
+                checkpoint: anchorRow('regtest', 0), network: 'mainnet', validators: [],
+            });
+            assert.strictEqual(result.reason, 'ANCHOR_NETWORK_MISMATCH');
+        });
+    });
+
+    it('refuses conflicting DOGE and target network context before fetching', async function () {
+        await withChainQualifiedGates(async ({ anchor }) => {
+            let calls = 0;
+            const base = { explorerUrl: 'https://fixture.invalid', dogeCoin: 'RDOGE',
+                targetChain: 'BTC', validators: [], fetchImpl: async () => { calls++; } };
+            await assert.rejects(anchor.fetchAnchoredCheckpoint(
+                Object.assign({ network: 'mainnet' }, base)), /network does not match dogeCoin/);
+            await assert.rejects(anchor.fetchAnchoredCheckpoint(
+                Object.assign({ targetCoin: 'TBTC' }, base)), /targetCoin network/);
+            assert.strictEqual(calls, 0);
         });
     });
 });
