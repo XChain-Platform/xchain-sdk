@@ -5,11 +5,12 @@
 # already shipped, with no commit here, so the audit needs its own cadence rather
 # than riding on push.
 #
-# The gate runs npm audit with --omit=dev, then evaluates only high/critical
-# records after applying documented exceptions. Dev-toolchain advisories never
-# reach a user, and failing on low/moderate trains people to ignore the gate. A
-# red run means an unaccepted high/critical advisory affects a production
-# dependency.
+# The gate runs npm audit with --omit=dev against both published production
+# trees: the SDK lockfile at the repository root and the MCP server lockfile in
+# mcp/. It then evaluates only high/critical records after applying documented
+# exceptions. Dev-toolchain advisories never reach a user, and failing on
+# low/moderate trains people to ignore the gate. A red run means an unaccepted
+# high/critical advisory affects a production dependency in either package.
 #
 # Triage convention when this goes red: bump / override / replace, or a
 # documented accept-with-justification. Pre-launch, no high/critical prod
@@ -38,6 +39,8 @@ on:
     paths:
       - package.json
       - package-lock.json
+      - mcp/package.json
+      - mcp/package-lock.json
       - AUDIT-EXCEPTIONS.md
       - bin/audit_gate.js
       - .github/workflows/audit.yml
@@ -53,10 +56,10 @@ jobs:
         with:
           node-version: "22"
 
-      # `npm audit` builds the tree from package-lock.json and queries the
+      # `npm audit` builds each tree from its package-lock.json and queries the
       # registry advisory endpoint; it needs no install, so skip `npm ci` for
       # speed and so private deps never need registry auth here.
-      - name: Audit production dependencies
+      - name: Audit SDK and MCP production dependencies
         run: node bin/audit_gate.js
 
   # Post-flip both-branch sweep.
@@ -84,7 +87,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: master
-      - name: Audit production dependencies (master)
+      - name: Audit SDK and MCP production dependencies (master)
         run: node bin/audit_gate.js
 
   audit-develop:
@@ -94,5 +97,5 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: develop
-      - name: Audit production dependencies (develop)
+      - name: Audit SDK and MCP production dependencies (develop)
         run: node bin/audit_gate.js
