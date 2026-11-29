@@ -2,16 +2,34 @@
 
 `npm audit` findings that are known, judged, and deliberately not acted on.
 
-The scheduled audit (`.github/workflows/audit.yml`) fails only on **high or
-critical advisories in production dependencies**, and its triage convention is
-"bump / override / replace, or a documented accept-with-justification". This
-file is where the last option is written down. An entry here is not a dismissal
-of the finding; it is a record of the reasoning, so the next person to run
-`npm audit` and see a red line does not re-derive it from scratch or, worse,
-"fix" it by taking advice that makes things worse.
+The scheduled audit (`.github/workflows/audit.yml`) checks both published
+production trees: the SDK's root `package-lock.json` and
+`mcp/package-lock.json`. It fails only on **high or critical advisories in
+production dependencies**, and its triage convention is "bump / override /
+replace, or a documented accept-with-justification". This file is where the
+last option is written down. An entry here is not a dismissal of the finding;
+it is a record of the reasoning, so the next person to run `npm audit` and see
+a red line does not re-derive it from scratch or, worse, "fix" it by taking
+advice that makes things worse.
 
 Each entry states what would change the verdict. Review them when that changes,
 not on a calendar.
+
+## MCP production-tree coverage
+
+**Decision 2026-11-29: the audit prerequisite for correcting the root
+dependency declarations is satisfied.** The SDK package currently declares
+`zod` and `@modelcontextprotocol/sdk` as runtime dependencies even though only
+the separately published MCP package uses them. Moving those root declarations
+to `devDependencies` will no longer hide their shipped exposure: the gate now
+audits the MCP package's own production lockfile independently.
+
+The declaration move and an MCP lockfile refresh are still required before the
+dependency-declaration finding is resolved. At this decision, a live audit of
+the root production tree reports no advisories. The MCP production tree reports
+four low records, all in the already documented `elliptic` chain carried by its
+older locked SDK package, and no high or critical records. No new exception is
+therefore accepted here.
 
 ---
 
