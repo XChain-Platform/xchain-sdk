@@ -11,11 +11,34 @@
 // so a change to one branch is caught by a case that names it.
 
 const { expect } = require('chai');
+const fs = require('fs');
+const path = require('path');
+const acorn = require('acorn');
 const tier1Findings = require('../../../../src/preflight/index/tier1_findings.js');
 const preflight = require('../../../../src/preflight/index.js');
 const { FINDING_CODES: FC } = require('../../../../src/preflight/constants.js');
+const { digestSource } = require('../../../../bin/preflight_handler_dirs.js');
 
 const { applyTier1, classifySubCommands, pushSubCommandFindings } = tier1Findings;
+const TIER1_SOURCE = path.join(__dirname, '..', '..', '..', '..', 'src', 'preflight', 'index', 'tier1_findings.js');
+const TIER1_CODE_DIGEST = '6ad549499ba44f93ba39e35499bf2f91b3d8e5448bd94c292fc201f8411dbbad';
+
+function commentBlocks(source) {
+    const comments = [];
+    const tokenizer = acorn.tokenizer(source, { ecmaVersion: 'latest', locations: true,
+        onComment: (block, text, start, end, startLoc, endLoc) => {
+            comments.push({ block, start: startLoc.line, end: endLoc.line });
+        } });
+    while (tokenizer.getToken().type.label !== 'eof') {}
+    const blocks = [];
+    for (const comment of comments) {
+        const previous = blocks[blocks.length - 1];
+        if (!comment.block && previous && !previous.block && comment.start === previous.end + 1)
+            previous.end = comment.end;
+        else blocks.push(comment);
+    }
+    return blocks;
+}
 
 function clientError(code, data) {
     return { code, severity: 'error', source: 'client', overridable: true, message: 'x', data: data || {} };
@@ -24,6 +47,18 @@ function clientError(code, data) {
 function byCode(findings, code) {
     return findings.filter((f) => f.code === code);
 }
+
+describe('pre-flight Tier-1 findings: source constraints', function () {
+
+    it('keeps comment blocks within three lines without changing executable source', function () {
+        const source = fs.readFileSync(TIER1_SOURCE, 'utf8');
+        expect(digestSource(source)).to.equal(TIER1_CODE_DIGEST);
+        const overlong = commentBlocks(source)
+            .filter((comment) => comment.end - comment.start + 1 > 3)
+            .map((comment) => `${comment.start}-${comment.end}`);
+        expect(overlong).to.deep.equal([]);
+    });
+});
 
 describe('pre-flight Tier-1 findings: entry and empty input', function () {
 
