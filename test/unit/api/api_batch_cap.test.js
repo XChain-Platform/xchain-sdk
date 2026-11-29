@@ -31,10 +31,12 @@
 'use strict';
 
 const assert = require('assert');
+const crypto = require('crypto');
 const fs     = require('fs');
 const path   = require('path');
 const http   = require('http');
 const os     = require('os');
+const acorn  = require('acorn');
 const { execFile } = require('child_process');
 const express = require('express');
 const bodyParser = require('body-parser');
@@ -71,6 +73,34 @@ async function request(app, body) {
 function pings(n) {
     return Array.from({ length: n }, (_, i) => ({ jsonrpc: '2.0', id: i, method: 'ping' }));
 }
+
+function codeTokenDigest(source) {
+    const tokenizer = acorn.tokenizer(source, { ecmaVersion: 'latest' });
+    const tokens = [];
+    for (;;) {
+        const token = tokenizer.getToken();
+        if (token.type === acorn.tokTypes.eof) break;
+        tokens.push(token.type.label + ':' + source.slice(token.start, token.end));
+    }
+    return crypto.createHash('sha256').update(tokens.join('\0')).digest('hex');
+}
+
+describe('API guard comment constraints', function () {
+    it('keeps block comments within three lines without changing code tokens', () => {
+        const source = fs.readFileSync(path.join(__dirname, '../../../src/utils/api_guards.js'), 'utf8');
+        const comments = [];
+        acorn.parse(source, {
+            ecmaVersion: 'latest', sourceType: 'script', locations: true, onComment: comments
+        });
+        const overlong = comments
+            .filter(comment => comment.type === 'Block' && comment.loc.end.line - comment.loc.start.line >= 3)
+            .map(comment => comment.loc.start.line + '-' + comment.loc.end.line);
+
+        assert.deepStrictEqual(overlong, [], 'block comments longer than three lines: ' + overlong.join(', '));
+        assert.strictEqual(codeTokenDigest(source),
+            '317f2c60801806e6f4b658f7da8ef2336f5e3371460dbcf39e658154ada818a0');
+    });
+});
 
 describe('API JSON-RPC batch fan-out cap', function () {
     this.timeout(10000);
