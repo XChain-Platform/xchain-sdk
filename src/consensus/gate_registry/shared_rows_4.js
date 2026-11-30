@@ -15,7 +15,7 @@
  * The SHARED block, part 4 of 5: stateHash to token_bridge_activation
  *
  * This file is a whole-file byte twin copied unchanged into five consumers:
- * xchain-indexer, xchain-sync, xchain-hub, xchain-explorer and xchain-sdk.
+ * xchain-indexer, xchain-sync, xchain-hub, xchain-explorer and xchain-documentation.
  * The identical bytes include the header, queue require, markers and rows.
  * Between the markers may live `addGate(key, unit, table)` calls with LITERAL
  * values (a table, a number, a string or literals joined by +, a RegExp, an
