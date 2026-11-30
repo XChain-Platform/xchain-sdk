@@ -16,6 +16,7 @@ const {
     classifyAssembly,
     assemblyTimeoutError
 } = require('../../../../src/utils/action_waiter/file_assembly_wait.js');
+const { waitForFileComplete } = require('../../../../src/actions/workflows/file_multipart_publish.js');
 const { SDKActionError, SDKConfigError } = require('../../../../src/utils/errors.js');
 
 describe('file assembly argument validation', function () {
@@ -62,12 +63,28 @@ describe('file assembly classification', function () {
         assert.strictEqual(outcome.observed, multipart);
     });
 
-    it('does not satisfy a null read', function () {
-        const outcome = classifyAssembly(null, 'action-1');
+    it('rejects a missing multipart body and an invalid manifest status', function () {
+        for (const multipart of [null, { status: 'invalid: FILE_HASH' }]) {
+            assert.throws(() => classifyAssembly(multipart, 'action-1'), error => {
+                assert.ok(error instanceof SDKActionError);
+                assert.strictEqual(error.code, 'INVALID_ACTION_INDEX');
+                assert.strictEqual(error.details.actionIndex, 'action-1');
+                assert.strictEqual(error.details.multipart, multipart);
+                return true;
+            });
+        }
+    });
 
-        assert.strictEqual(outcome.satisfied, false);
-        assert.strictEqual(outcome.result.multipart, null);
-        assert.strictEqual(outcome.observed, null);
+    it('makes waitForFileComplete reject non-FILE and invalid manifest reads at once', async function () {
+        for (const multipart of [null, { status: 'invalid: FILE_HASH' }]) {
+            let reads = 0;
+            const sdk = { getFileAssembly: async () => { reads++; return multipart; } };
+
+            await assert.rejects(
+                () => waitForFileComplete.call(sdk, 'action-1', { timeout: 100, pollInterval: 20 }),
+                error => error instanceof SDKActionError && error.code === 'INVALID_ACTION_INDEX');
+            assert.strictEqual(reads, 1);
+        }
     });
 });
 
