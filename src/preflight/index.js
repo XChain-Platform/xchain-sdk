@@ -187,6 +187,20 @@ function computeVerdict(findings) {
 // Bound the elapsed clock without a bare Date.now sprinkled everywhere.
 function nowMs() { return Date.now(); }
 
+function isPlainObject(value) {
+    if (value === null || typeof value !== 'object') return false;
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+}
+
+function frozenCopy(value) {
+    if (Array.isArray(value)) return Object.freeze(value.map(frozenCopy));
+    if (!isPlainObject(value)) return value;
+    const out = {};
+    for (const key of Object.keys(value)) out[key] = frozenCopy(value[key]);
+    return Object.freeze(out);
+}
+
 // What the shared-report key names for a normalized input. A ParsedAction the caller
 // built is passed through untouched, so its actionString alone does not say what Tier 2
 // will read from it; a digest of the fields the checks read joins the key, which keeps two
@@ -292,7 +306,7 @@ async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
         elapsedMs: nowMs() - started,
         _stampedAt: nowMs(),
     };
-    return report;
+    return frozenCopy(report);
 }
 
 function summarizeErrors(findings) {
