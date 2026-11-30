@@ -26,7 +26,161 @@ const { WS_OPEN, WS_SCHEMA_VERSION, COIN_PREFIX_MAP } = require('./socket_consta
 const catchUp = require('./catch_up.js');
 const pacing  = require('./pacing.js');
 const onceKeys = require('./once_keys.js');
-
+const subscriptions = require('./subscriptions.js');
+const ACTION_STATE = Symbol('actionState');
+function canonicalActionIndex(raw) {
+    if (raw === null || raw === undefined) return null;
+    const index = String(raw);
+    return /^[0-9]+$/.test(index) ? index : null;
+}
+function actionChannelEntries(channels, params) {
+    const entries = new Map();
+    if (!Array.isArray(channels)) return entries;
+    for (const channel of channels) {
+        if (channel !== 'actions' && channel !== 'address') continue;
+        for (const entity of onceKeys.keysOf(channel, params)) {
+            const key = channel + ':' + entity.id;
+            entries.set(key, { channel, id: entity.id, params: params || {} });
+        }
+    }
+    return entries;
+}
+function actionParties(msg) {
+    const data = msg.data || {};
+    if (!Object.prototype.hasOwnProperty.call(data, 'source') || !Array.isArray(data.destinations)) return null;
+    const parties = new Set();
+    if (data.source) parties.add(onceKeys.addressId(data.source));
+    for (const address of data.destinations)
+        if (address) parties.add(onceKeys.addressId(address));
+    return parties;
+}
+function actionMatches(entry, msg, parties) {
+    const types = entry.params && entry.params.types;
+    const data = msg.data || {};
+    if (Array.isArray(types) && Object.prototype.hasOwnProperty.call(data, 'action') &&
+        !types.includes(data.action) && !types.includes(msg.type)) return false;
+    return entry.channel !== 'address' || parties === null || parties.has(entry.id);
+}
+function activeActionChannels(client) {
+    const active = new Map();
+    for (const sub of client['_subscriptions'] || []) {
+        for (const [key, entry] of actionChannelEntries(sub.channels, sub.params)) {
+            if (sub.spent && sub.spent[key]) continue;
+            if (!active.has(key)) active.set(key, []);
+            active.get(key).push(entry);
+        }
+    }
+    return active;
+}
+function matchingActionChannels(client, msg) {
+    const active = activeActionChannels(client);
+    const current = msg.catch_up === true && client['_catchUp'] && client['_catchUp'].current;
+    if (current && !client['_catchUp'].lateFrames) {
+        const replayed = actionChannelEntries(current.sub.channels, current.sub.params);
+        for (const key of active.keys()) if (!replayed.has(key)) active.delete(key);
+    }
+    const parties = actionParties(msg);
+    for (const [key, entries] of active)
+        if (!entries.some(entry => actionMatches(entry, msg, parties))) active.delete(key);
+    return active;
+}
+function actionState(client) {
+    if (!client[ACTION_STATE])
+        client[ACTION_STATE] = { registrations: [], deliveries: null, unclaimed: new Map() };
+    return client[ACTION_STATE];
+}
+function bindActionChannels(client, channels, params) {
+    const entries = actionChannelEntries(channels, params);
+    if (entries.size === 0) return;
+    const state = actionState(client);
+    const record = state.registrations[state.registrations.length - 1];
+    if (!record) {
+        for (const [key, entry] of entries) state.unclaimed.set(key, entry);
+        return;
+    }
+    record.bound = true;
+    for (const [key, entry] of entries) record.channels.set(key, entry);
+}
+function clearChannelDeliveries(client, keys) {
+    const deliveries = actionState(client).deliveries;
+    if (!deliveries) return;
+    for (const [index, channels] of deliveries) {
+        for (const key of keys) channels.delete(key);
+        if (channels.size === 0) deliveries.delete(index);
+    }
+}
+function cleanUnsubscribedChannels(client, channels, params) {
+    const requested = actionChannelEntries(channels, params);
+    if (requested.size === 0) return;
+    const active = new Set(activeActionChannels(client).keys());
+    const removed = new Set([...requested.keys()].filter(key => !active.has(key)));
+    if (removed.size === 0) return;
+    const state = actionState(client);
+    for (const record of state.registrations)
+        for (const key of removed) record.channels.delete(key);
+    for (const key of removed) state.unclaimed.delete(key);
+    clearChannelDeliveries(client, removed);
+}
+function actionDelivery(client, msg) {
+    const state = actionState(client);
+    if (msg.type === 'REORG') {
+        const firstInvalid = canonicalActionIndex(msg.data && msg.data.first_invalid_action_index);
+        if (!state.deliveries || firstInvalid === null) state.deliveries = null;
+        else for (const index of state.deliveries.keys())
+            if (BigInt(index) >= BigInt(firstInvalid)) state.deliveries.delete(index);
+        return null;
+    }
+    if (msg.type !== 'NEW_ACTION') return null;
+    const index = canonicalActionIndex(msg.data && msg.data.action_index);
+    if (index === null) return null;
+    if (!state.deliveries) state.deliveries = new Map();
+    if (!state.deliveries.has(index)) state.deliveries.set(index, new Map());
+    return state.deliveries.get(index);
+}
+function deliverOnce(delivery, channel, callback, msg) {
+    let callbacks = delivery.get(channel);
+    if (!callbacks) {
+        callbacks = new Set();
+        delivery.set(channel, callbacks);
+    }
+    if (callbacks.has(callback)) return;
+    callbacks.add(callback);
+    try { callback(msg); } catch (e) {}
+}
+function dispatchActionHandlers(client, msg, delivery) {
+    const handlers = client['_handlers'].NEW_ACTION;
+    if (!handlers) return;
+    if (!delivery) {
+        for (const callback of handlers.slice()) {
+            try { callback(msg); } catch (e) {}
+        }
+        return;
+    }
+    const state = actionState(client);
+    const records = state.registrations.slice();
+    if (records.length === 0) {
+        for (const callback of handlers.slice())
+            deliverOnce(delivery, 'unbound:NEW_ACTION', callback, msg);
+        return;
+    }
+    if (msg.catch_up === true && client['_catchUp'] && client['_catchUp'].lateFrames) {
+        for (const callback of handlers.slice())
+            deliverOnce(delivery, 'late:NEW_ACTION', callback, msg);
+        return;
+    }
+    const matches = matchingActionChannels(client, msg);
+    for (const record of records) {
+        if (!state.registrations.includes(record)) continue;
+        if (!record.bound) {
+            deliverOnce(delivery, 'unbound:NEW_ACTION', record.callback, msg);
+            continue;
+        }
+        for (const key of record.channels.keys()) {
+            if (matches.has(key)) deliverOnce(delivery, key, record.callback, msg);
+            if (!state.registrations.includes(record)) break;
+        }
+    }
+}
 // Envelope schema gate: the server stamps every frame with schema_version.
 // If it speaks a NEWER envelope schema than this SDK build understands,
 // payload shapes may have changed; warn once per connection instead of
@@ -59,25 +213,19 @@ function noteSystemFrame(client, msg) {
 
 module.exports = {
     // Internal methods
-
     onMessage(msg) {
         warnOnSchemaMismatch(this, msg);
-
         // Track action indexes for catch-up. WELCOME seeds only an unset cursor, and a
         // reconnect replay holds it until every queued catch-up closes (catch_up.js).
         catchUp.trackCursor(this, msg);
-
         noteSystemFrame(this, msg);
-
         // A COMPLETE or an error carrying the pending catch-up's id moves the reconnect on.
         if (this._catchUp && (msg.type === 'CATCH_UP_COMPLETE' || msg.type === 'error')) {
             catchUp.answerCatchUp(this, msg);
         }
-
         // A frame dropped over the message rate is sent again, a pending request under its
         // own id so its promise settles on the real answer (pacing.js answerRateLimited).
         const retried = pacing.answerRateLimited(this, msg);
-
         // Resolve pending request-response (unless it was just sent again above)
         if (!retried && msg.id && Object.prototype.hasOwnProperty.call(this._pending, msg.id)) {
             const pending = this._pending[msg.id];
@@ -89,28 +237,56 @@ module.exports = {
                 pending.resolve(msg);
             }
         }
-
         // Dispatch hooks
         if (this.hooks.onWsMessage) {
             try { this.hooks.onWsMessage(msg); } catch (e) {}
         }
-
+        const delivery = actionDelivery(this, msg);
         // Dispatch to registered handlers
-        if (msg.type && this._handlers[msg.type]) {
+        if (msg.type === 'NEW_ACTION') {
+            dispatchActionHandlers(this, msg, delivery);
+        } else if (msg.type && this._handlers[msg.type]) {
             const handlers = this._handlers[msg.type].slice(); // copy to avoid mutation during iteration
             for (const cb of handlers) {
                 try { cb(msg); } catch (e) {}
             }
         }
-
         // Wildcard handlers
         if (this._handlers['*']) {
             for (const cb of this._handlers['*']) {
-                try { cb(msg); } catch (e) {}
+                if (delivery) deliverOnce(delivery, 'unbound:*', cb, msg);
+                else try { cb(msg); } catch (e) {}
             }
         }
     },
-
+    subscribe(channels, params) {
+        const answer = subscriptions.subscribe.call(this, channels, params);
+        bindActionChannels(this, channels, params);
+        return answer;
+    },
+    unsubscribe(channels, params) {
+        const answer = subscriptions.unsubscribe.call(this, channels, params);
+        cleanUnsubscribedChannels(this, channels, params);
+        return answer;
+    },
+    on(type, callback) {
+        subscriptions.on.call(this, type, callback);
+        if (type !== 'NEW_ACTION') return;
+        const state = actionState(this);
+        const record = { callback, channels: new Map(state.unclaimed), bound: state.unclaimed.size > 0 };
+        state.unclaimed.clear();
+        state.registrations.push(record);
+    },
+    off(type, callback) {
+        subscriptions.off.call(this, type, callback);
+        if (type !== 'NEW_ACTION') return;
+        const state = actionState(this);
+        state.registrations = state.registrations.filter(record => record.callback !== callback);
+        if (!state.deliveries) return;
+        for (const channels of state.deliveries.values()) {
+            for (const callbacks of channels.values()) callbacks.delete(callback);
+        }
+    },
     // Queue a message for the server, paced under the server's message rate
     // (websocket/pacing.js); under the rate it still goes out synchronously.
     send(data) {
@@ -118,7 +294,6 @@ module.exports = {
             pacing.sendPaced(this, data);
         }
     },
-
     sendWithResponse(id, msg, timeoutMs) {
         timeoutMs = timeoutMs || 10000;
         return new Promise((resolve, reject) => {
@@ -132,7 +307,6 @@ module.exports = {
             this.send(msg);
         });
     },
-
     rejectAllPending(reason) {
         for (const id of Object.keys(this._pending)) {
             const p = this._pending[id];
@@ -141,7 +315,6 @@ module.exports = {
             delete this._pending[id];
         }
     },
-
     reconnect() {
         if (this.intentionalClose) return;
         if (this.reconnectAttempts >= this.maxReconnectAttempts) {
@@ -177,7 +350,6 @@ module.exports = {
             }
         }, delay);
     },
-
     // Advance the catch-up cursor to `raw` when it is higher, comparing as BigInt so
     // two consecutive indices above 2^53 stay distinct. Stores the wire's own decimal
     // string: nothing here converts to Number, and nothing serializes a BigInt (which
@@ -190,27 +362,23 @@ module.exports = {
         if (this.lastActionIndex === null || BigInt(val) > BigInt(this.lastActionIndex))
             this.lastActionIndex = val;
     },
-
     // Replay every tracked subscription after a reconnect, sending the catch-ups one at a
     // time because the server refuses an overlapping one (catch_up.js).
     resubscribe() {
         catchUp.resubscribe(this);
     },
-
     startPing() {
         this.stopPing();
         this._pingTimer = setInterval(() => {
             this.send({ action: 'ping' });
         }, this._pingIntervalMs);
     },
-
     stopPing() {
         if (this._pingTimer) {
             clearInterval(this._pingTimer);
             this._pingTimer = null;
         }
     },
-
     emit(type, data) {
         const msg = { type, timestamp: Date.now(), data };
         if (this._handlers[type]) {
