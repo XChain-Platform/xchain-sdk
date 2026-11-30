@@ -94,6 +94,30 @@ function initializeNetworkUtilities(sdk, network) {
     sdk.compression = new CompressionUtils();
 }
 
+// Link auth balance reads to the SDK's live explorer and transport settings.
+function linkAuthExplorer(sdk) {
+    const options = sdk.options;
+    Object.defineProperties(sdk.auth, {
+        explorer: {
+            get: () => sdk.explorer,
+            enumerable: false,
+            configurable: true,
+        },
+        _explorerConfig: {
+            value: {
+                explorerUrl: options.explorerUrl,
+                explorerPort: options.explorerPort,
+                timeout: options.timeout,
+                hooks: options.hooks || {},
+                retry: options.retry !== undefined ? options.retry : {},
+                pool: options.pool || {},
+            },
+            enumerable: false,
+            configurable: true,
+        },
+    });
+}
+
 // Attach action helper namespaces together so related builders initialize together.
 function initializeActionHelpers(sdk) {
     // NFT helpers: pure builders for the NFT pattern (ISSUE with DECIMALS=0 +
@@ -235,6 +259,7 @@ class XChainSDK {
         }
 
         this.initClients(options);
+        linkAuthExplorer(this);
     }
 
 }

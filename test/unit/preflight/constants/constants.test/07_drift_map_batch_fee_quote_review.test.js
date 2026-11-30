@@ -31,10 +31,20 @@ function batchFeeQuoteReview() {
     expect(entry).to.include('The `batch` pin moves from `1c42ba29` to `ed92d5a2`');
     expect(entry).to.include('`fea02d561`');
     expect(entry).to.include('BATCH_FEE_QUOTE');
-    expect(text).to.include('**Pins taken at indexer commit:** `441c6c84e`');
     expect(text).to.include('(Not re-anchored 2026-11-22.');
     expect(entry).to.include('NO CLIENT CHECK MOVES');
     expect(entry).to.include('**Direction: NEUTRAL for validity.**');
+}
+
+function airdropAnchorBookkeeping() {
+    const text = fs.readFileSync(REAL_MAP, 'utf8');
+    expect(text).to.include('**Pins taken at indexer commit:** `34b92689b`');
+    expect(text).to.include('git -C ../xchain-indexer diff 34b92689b..HEAD -- src/actions/<handler>.js');
+    expect(text).to.include('(Re-anchored 2026-11-30 to `34b92689b`');
+    expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
+    const log = text.slice(text.indexOf('## Review log'));
+    expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0])
+        .to.equal('### 2026-11-30 - restore AIRDROP anchor bookkeeping');
 }
 
 function batchFeeQuoteActivationReview() {
@@ -64,6 +74,7 @@ function batchMatchFeeReview() {
 }
 
 describe('pre-flight constants + registry drift map (§8.5) gate retirement reviews', function () {
+    it('records reachable AIRDROP anchor bookkeeping', airdropAnchorBookkeeping);
     it('pins and records the mandatory-native BATCH fee quote review', batchFeeQuoteReview);
     it('pins and records the filling-offer fee lookup review', batchMatchFeeReview);
     it('pins and records the BATCH fee quote activation review', batchFeeQuoteActivationReview);

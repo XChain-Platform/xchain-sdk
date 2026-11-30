@@ -83,7 +83,13 @@ a green gate here against an indexer tree WITHOUT that change as the finding it
 is: the nine rows will report drift, and the answer is the missing indexer
 commit, not a re-pin back.
 
-**Pins taken at indexer commit:** `441c6c84e`
+**Pins taken at indexer commit:** `34b92689b`
+
+(Re-anchored 2026-11-30 to `34b92689b`, the current reachable indexer develop tip. The
+`airdrop` pin previously moved from `188c409e` to `c3b5f928` for the review recorded in the
+2026-11-29 entry, and all sixteen mapped rows match this tree. The review commit `3abcef85b`
+is not reachable from develop; its AIRDROP changes landed there through `f59dcc0d9`. The
+previous anchor `441c6c84e` is an ancestor.)
 
 (Re-anchored 2026-11-27 to `441c6c84e`, the committed indexer tip containing the activation-bound
 mandatory-native BATCH fee quote review below. Only the `batch` pin moves, from `8047029e` to
@@ -579,7 +585,7 @@ stands and only its anchor is unreachable.)
 That anchor is the left-hand side of the review. To see what a drifted
 handler actually did since it was pinned:
 
-    git -C ../xchain-indexer diff 441c6c84e..HEAD -- src/actions/<handler>.js
+    git -C ../xchain-indexer diff 34b92689b..HEAD -- src/actions/<handler>.js
 
 Re-anchor this line whenever you re-pin the table, in the same edit. The gate
 asserts it: `checkAnchorConsistency` reads the commit id out of the command
@@ -693,6 +699,15 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-11-30 - restore AIRDROP anchor bookkeeping
+
+The AIRDROP review entry dated 2026-11-29 sits below the 2026-10-10 entry and records the
+`airdrop` pin move from `188c409e` to `c3b5f928` at review commit `3abcef85b`. That commit
+is not reachable from current indexer develop, where the equivalent AIRDROP change landed
+through `f59dcc0d9`. The map is therefore re-anchored to reachable develop tip `34b92689b`:
+the prior anchor `441c6c84e` is in its history, and the drift gate confirms that all sixteen
+mapped handlers match their pins there.
 
 ### 2026-11-27 - a mandatory-native BATCH quote dispatches EXECUTE only after activation
 

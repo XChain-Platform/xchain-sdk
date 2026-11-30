@@ -211,12 +211,10 @@ class X402Client {
         if (!offer) throw new SDKX402Error('X402_NO_USABLE_SCHEME', 'no xchain-send offer in challenge', { accepts });
         this.checkOffer(offer);
 
-        // Pay. A refusal BEFORE broadcast (policy denial, bad config) carries no
-        // txid and propagates unchanged (SDKPolicyError stays instanceof). A throw
-        // AFTER broadcast carries details.txid (CONFIRMATION_TIMEOUT on the indexer
-        // wait, a POLICY_DUPLICATE_SUBMIT refusal, a lost ACK): the money may have
-        // moved, so convert it to the single ambiguous signal rather than letting a
-        // naive retry pay twice.
+        // Propagate a refusal before broadcast when it carries no txid. Convert a
+        // throw after broadcast with a txid in details or at top level (reveal
+        // failure, indexer timeout, duplicate refusal, lost ACK) to the single
+        // ambiguous signal so a naive retry cannot pay twice.
         const zeroConf = Number(offer.minConfirmations) === 0;
         let payResult;
         try {
@@ -224,7 +222,7 @@ class X402Client {
                 { tick: offer.tick, amount: offer.amount, destination: offer.payTo, memo: offer.invoice },
                 {}, zeroConf ? { waitForIndexer: false } : {});
         } catch (err) {
-            const txid = err && err.details && err.details.txid;
+            const txid = err && ((err.details && err.details.txid) || err.txid);
             if (txid) throw this.ambiguous(url,
                 { invoice: offer.invoice, txid, coin: offer.coin, requireSignature: !!offer.requireSignature }, err);
             throw err;

@@ -4,6 +4,7 @@
 'use strict';
 
 const ExplorerClient = require('../../clients/explorer.js');
+const config = require('../../config.js');
 const { getNetwork } = require('../../protocol/networks.js');
 const { SDKExplorerError } = require('../errors.js');
 const AuthUtils = require('../auth.js');
@@ -114,15 +115,35 @@ async function readBalanceRows(explorer, address, tick) {
     return truncatedBalances(address, tick, total, rows, BALANCE_PAGE_CAP);
 }
 
+function receiverExplorer(receiver, chainId) {
+    const explorer = receiver && receiver.explorer;
+    if (!explorer || typeof explorer.getBalances !== 'function') return null;
+    if (!receiver._explorerConfig) return explorer;
+    if (typeof explorer.deriveCoinPrefix !== 'function') return null;
+    return explorer.coin === explorer.deriveCoinPrefix(chainId) ? explorer : null;
+}
+
+function fallbackExplorer(receiver, chainId) {
+    const bound = receiver && receiver._explorerConfig || {};
+    const explorerPort = bound.explorerPort || config.env.explorerPort();
+    const defaults = publicDefaults(chainId);
+    return new ExplorerClient({
+        network: chainId,
+        explorerUrl: bound.explorerUrl || config.env.explorerUrl()
+            || (explorerPort ? undefined : defaults.explorerUrl),
+        explorerPort: explorerPort ? parseInt(explorerPort, 10) : undefined,
+        timeout: bound.timeout,
+        hooks: bound.hooks,
+        retry: bound.retry,
+        pool: bound.pool,
+    });
+}
+
 function resolveExplorer(receiver, chainId, options) {
     if (options.explorer && typeof options.explorer.getBalances === 'function') {
         return options.explorer;
     }
-    if (receiver && receiver.explorer && typeof receiver.explorer.getBalances === 'function') {
-        return receiver.explorer;
-    }
-    const defaults = publicDefaults(chainId);
-    return new ExplorerClient({ network: chainId, explorerUrl: defaults.explorerUrl });
+    return receiverExplorer(receiver, chainId) || fallbackExplorer(receiver, chainId);
 }
 
 async function holdsAtLeast(address, tick, min, options = {}) {

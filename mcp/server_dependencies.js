@@ -20,36 +20,53 @@
 // package exists, so fall back to the sibling source tree). This file ships in the
 // package allowlist beside server.js, which requires it at load.
 
+function resolveFirst(ids) {
+    for (const id of ids) {
+        try { return require.resolve(id); } catch (err) {
+            if (!err || !['MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED'].includes(err.code)) throw err;
+        }
+    }
+    return null;
+}
+
+function requireFirst(ids) {
+    const resolved = resolveFirst(ids);
+    if (!resolved) throw new Error(`Cannot resolve any dependency candidate: ${ids.join(', ')}`);
+    return require(resolved);
+}
+
 // Deep require on purpose: the server needs only the class, not index.js and its
 // REPL/ws baggage.
-let XChainSDKClass;
-try {
-    XChainSDKClass = require('@dankest-llc/xchain-sdk/src/XChainSDK.js');
-} catch {
-    XChainSDKClass = require('../src/XChainSDK.js');
-}
+const XChainSDKClass = requireFirst([
+    '@dankest-llc/xchain-sdk/src/XChainSDK.js',
+    '../src/XChainSDK.js',
+]);
 
 // The ceiling gate must apply the evaluator's own notion of an enforceable cap,
 // not a second one. The installed form names the evaluator's older path, which
 // every published SDK release still resolves, so this package keeps working
 // against 0.18.0 as well.
-let hasEnforceableCap;
-try {
-    ({ hasEnforceableCap } = require('@dankest-llc/xchain-sdk/src/cosigner/policyEvaluator.js'));
-} catch {
-    ({ hasEnforceableCap } = require('../src/cosigner/policy_evaluator.js'));
+const { hasEnforceableCap } = requireFirst([
+    '@dankest-llc/xchain-sdk/src/cosigner/policyEvaluator.js',
+    '../src/cosigner/policy_evaluator.js',
+]);
+
+// Leave the matching check unrun when an installed SDK predates an optional
+// module or export. Propagate load errors from a resolved module.
+function optional(ids, member) {
+    const resolved = resolveFirst(ids);
+    if (!resolved) return null;
+    const loaded = require(resolved);
+    return member ? loaded[member] : loaded;
 }
 
-// Optional pieces: an installed SDK that predates a module or export leaves the
-// matching check unrun rather than throwing a TypeError on every call.
-function optional(ids, member) {
-    for (const id of ids) {
-        try {
-            const loaded = require(id);
-            return member ? loaded[member] : loaded;
-        } catch { /* try the next resolution */ }
-    }
-    return null;
+function submissionErrorExtra(err) {
+    const details = err && err.details;
+    const txid = err && ((details && details.txid) || err.txid);
+    if (!txid) return null;
+    const rawBroadcast = details && details.broadcast !== undefined ? details.broadcast : err.broadcast;
+    const broadcast = rawBroadcast === true || rawBroadcast === 'unknown' ? rawBroadcast : undefined;
+    return Object.assign({ txid }, broadcast === undefined ? {} : { broadcast });
 }
 
 // The serialized-boundary halt gate submitAction crosses before the encoder is
@@ -169,6 +186,8 @@ module.exports = {
     assertSinglePhaseCompose,
     assertMainnetLaunched,
     hasEnforceableCap,
+    optional,
+    submissionErrorExtra,
     unboundableActions,
     uncappedActions,
 };
