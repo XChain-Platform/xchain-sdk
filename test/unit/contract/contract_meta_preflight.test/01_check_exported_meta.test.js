@@ -178,3 +178,19 @@ describe('contract identity (meta): static read + deploy pre-flight', function (
         });
     });
 });
+
+describe('contract identity (meta): export flow resolution', function () {
+    let utils;
+    beforeEach(function () { utils = new ContractUtils(); });
+
+    it('resolves lexical shorthand and object reassignment export flows', function () {
+        const meta = "{ name: 'Escrow', description: 'Two-party escrow' }";
+        const shorthand = 'var meta = ' + meta + '; var c = { meta }; module.exports = c;';
+        const reassignedToMeta = 'var meta = ' + meta + '; var c = {}; c = { meta }; module.exports = c;';
+        const reassignedFromMeta = 'var meta = ' + meta + '; var c = { meta }; c = {}; module.exports = c;';
+
+        assert.strictEqual(utils.getExportedMeta(shorthand).status, 'present');
+        assert.strictEqual(utils.getExportedMeta(reassignedToMeta).status, 'present');
+        assert.deepStrictEqual(utils.getExportedMeta(reassignedFromMeta), { status: 'absent' });
+    });
+});

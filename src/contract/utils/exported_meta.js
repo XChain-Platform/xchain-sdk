@@ -43,47 +43,118 @@ const {
     readMetaLiterals,
 } = require('./meta_literals.js');
 
-function readExportAssignments(ast, walker) {
-    let exportObj  = null;   // module.exports = { ... }
-    let exportName = null;   // module.exports = someIdentifier
-    let seenExport = false;
-    let exportAssignments = 0;         // every module.exports assignment, any scope
-    let metaAssignments = new Map();   // identifier -> node assigned to <id>.meta
-    let metaAssignmentCounts = new Map();
+const UNKNOWN_VALUE = Object.freeze({});
 
-    walker.simple(ast, {
-        AssignmentExpression(node) {
-            let l = node.left;
-            if (!l || l.type !== 'MemberExpression' || l.computed) return;
-            if (!l.object || l.object.type !== 'Identifier' || !l.property) return;
-            if (l.object.name === 'module' && l.property.name === 'exports') {
-                // First module.exports assignment wins; the count below decides
-                // whether that read may be trusted at all.
-                exportAssignments += 1;
-                if (seenExport) return;
-                seenExport = true;
-                if (node.right && node.right.type === 'ObjectExpression') exportObj = node.right;
-                else if (node.right && node.right.type === 'Identifier') exportName = node.right.name;
-                return;
-            }
-            // The function-export form (spec R1): `contract.meta = { ... }`, which the
-            // VM reads off a function export too.
-            if (l.property.name === 'meta') {
-                metaAssignmentCounts.set(l.object.name, (metaAssignmentCounts.get(l.object.name) || 0) + 1);
-                if (!metaAssignments.has(l.object.name)) metaAssignments.set(l.object.name, node.right);
-            }
-        }
-    });
-
-    return { exportObj, exportName, exportAssignments, metaAssignments, metaAssignmentCounts };
+function makeValue(node) {
+    return { node, properties: new Map(), invalid: false, metaWrites: 0 };
 }
 
-function lastObjectProperty(properties, name) {
-    for (let i = properties.length - 1; i >= 0; i--) {
-        let property = properties[i];
-        if ((property.key && (property.key.name || property.key.value)) === name) return property;
+function staticPropertyName(node) {
+    if (!node || node.type !== 'MemberExpression') return null;
+    let property = node.property;
+    if (!node.computed && property && property.type === 'Identifier') return property.name;
+    return node.computed && property && property.type === 'Literal' ? String(property.value) : null;
+}
+
+function assignValue(left, right, state) {
+    if (left.type === 'Identifier') return state.bindings.set(left.name, right);
+    let base = left.type === 'MemberExpression' ? evaluateValue(left.object, state) : UNKNOWN_VALUE;
+    let name = staticPropertyName(left);
+    if (base === UNKNOWN_VALUE || name === null || !base.properties) {
+        state.uncertain = true;
+        return;
     }
-    return null;
+    if (base === state.moduleValue && name === 'exports') {
+        state.exportObserved = true;
+        state.exportWrites += 1;
+    } else if (base === state.initialExports && name === 'meta') {
+        state.exportObserved = true;
+    }
+    if (name === 'meta' && ++base.metaWrites > 1) base.invalid = true;
+    if (name === 'name' || name === 'description' || name === 'version') base.invalid = true;
+    base.properties.set(name, right);
+}
+
+function evaluateValue(node, state) {
+    if (!node) return UNKNOWN_VALUE;
+    if (node.type === 'Identifier') return state.bindings.get(node.name) || UNKNOWN_VALUE;
+    if (node.type === 'ObjectExpression') {
+        let value = makeValue(node);
+        for (let property of node.properties) {
+            if (property.type !== 'Property' || property.computed) {
+                value.invalid = true;
+                continue;
+            }
+            let name = property.key.type === 'Identifier' ? property.key.name : String(property.key.value);
+            let child = property.kind === 'init' && !property.method
+                && !(name === 'meta' && property.value.type === 'Identifier' && !property.shorthand)
+                ? evaluateValue(property.value, state) : UNKNOWN_VALUE;
+            value.properties.set(name, child);
+        }
+        return value;
+    }
+    if (node.type === 'MemberExpression') {
+        let base = evaluateValue(node.object, state);
+        let name = staticPropertyName(node);
+        return base !== UNKNOWN_VALUE && name !== null && base.properties.has(name)
+            ? base.properties.get(name) : UNKNOWN_VALUE;
+    }
+    if (node.type === 'AssignmentExpression' && node.operator === '=') {
+        let right = evaluateValue(node.right, state);
+        assignValue(node.left, right, state);
+        return right;
+    }
+    if (node.type === 'SequenceExpression') {
+        let value = UNKNOWN_VALUE;
+        for (let expression of node.expressions) value = evaluateValue(expression, state);
+        return value;
+    }
+    return UNKNOWN_VALUE;
+}
+
+function resolveExportedMeta(ast) {
+    let initialExports = makeValue(null);
+    let moduleValue = makeValue(null);
+    moduleValue.properties.set('exports', initialExports);
+    let state = {
+        bindings: new Map([['module', moduleValue], ['exports', initialExports]]),
+        uncertain: false,
+        moduleValue,
+        initialExports,
+        exportObserved: false,
+        exportWrites: 0
+    };
+    for (let statement of ast.body) {
+        if (statement.type === 'FunctionDeclaration' && statement.id)
+            state.bindings.set(statement.id.name, makeValue(statement));
+    }
+    for (let statement of ast.body) {
+        if (statement.type === 'FunctionDeclaration' || statement.type === 'EmptyStatement') continue;
+        if (statement.type === 'ExpressionStatement') {
+            if (evaluateValue(statement.expression, state) === UNKNOWN_VALUE
+                && /^(Call|New)Expression$/.test(statement.expression.type)) state.uncertain = true;
+        } else if (statement.type === 'VariableDeclaration') {
+            for (let declaration of statement.declarations) {
+                if (declaration.id.type !== 'Identifier') {
+                    state.uncertain = true;
+                } else {
+                    if (declaration.init && /^(Call|New)Expression$/.test(declaration.init.type))
+                        state.uncertain = true;
+                    state.bindings.set(declaration.id.name, evaluateValue(declaration.init, state));
+                }
+            }
+        } else {
+            state.uncertain = true;
+        }
+    }
+    let exported = moduleValue.properties.get('exports');
+    if (!state.exportObserved || state.exportWrites > 1 || state.uncertain || exported === UNKNOWN_VALUE
+        || !exported || !exported.properties || exported.invalid) return { status: 'undecidable' };
+    if (!exported.properties.has('meta')) return { status: 'absent' };
+    let meta = exported.properties.get('meta');
+    if (meta === UNKNOWN_VALUE || !meta || !meta.node || meta.node.type !== 'ObjectExpression' || meta.invalid)
+        return { status: 'undecidable' };
+    return readMetaLiterals(meta.node);
 }
 
 module.exports = {
@@ -159,37 +230,7 @@ module.exports = {
             return { status: 'undecidable' };
         }
 
-        let { exportObj, exportName, exportAssignments, metaAssignments, metaAssignmentCounts } =
-            readExportAssignments(ast, walker);
-
-        // More than one export assignment: the isolate evaluates whichever runs LAST,
-        // and a source-order walk cannot say which that is (an assignment may sit in a
-        // function, a branch or a loop). `error` here is the exact consensus refusal
-        // string, so a first-wins guess can refuse a deploy the chain would accept.
-        // Say undecidable and advise instead; the VM toolkit gate carries the twin.
-        if (exportAssignments > 1) return { status: 'undecidable' };
-
-        if (exportObj) {
-            for (let p of exportObj.properties) {
-                if (p.type !== 'Property' || p.computed) return { status: 'undecidable' };
-            }
-            let metaProp = lastObjectProperty(exportObj.properties, 'meta');
-            if (!metaProp) return { status: 'absent' };
-            if (!metaProp.value || metaProp.value.type !== 'ObjectExpression') return { status: 'undecidable' };
-            return readMetaLiterals(metaProp.value);
-        }
-
-        if (exportName) {
-            if (!metaAssignments.has(exportName)) return { status: 'absent' };
-            // Same reasoning one level down: two `<id>.meta` assignments leave the
-            // first read unprovable, so it advises rather than refusing.
-            if ((metaAssignmentCounts.get(exportName) || 0) > 1) return { status: 'undecidable' };
-            let right = metaAssignments.get(exportName);
-            if (!right || right.type !== 'ObjectExpression') return { status: 'undecidable' };
-            return readMetaLiterals(right);
-        }
-
-        return { status: 'undecidable' };
+        return resolveExportedMeta(ast);
     },
 
     // Pre-flight verdict for contract identity, shared by every SDK deploy seam
