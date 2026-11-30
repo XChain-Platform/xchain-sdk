@@ -24,92 +24,99 @@ function stubBalanceReads() {
     return clients;
 }
 
+function saveAndClearExplorerEnv() {
+    savedEnv = {};
+    for (const key of ENV_KEYS) {
+        savedEnv[key] = process.env[key];
+        delete process.env[key];
+    }
+}
+
+function restoreExplorerEnv() {
+    sinon.restore();
+    for (const key of ENV_KEYS) {
+        if (savedEnv[key] === undefined) delete process.env[key];
+        else process.env[key] = savedEnv[key];
+    }
+}
+
+async function usesConfiguredSdkExplorer() {
+    const clients = stubBalanceReads();
+    const httpsAgent = new https.Agent();
+    const sdk = new XChainSDK({
+        network: NETWORK,
+        explorerUrl: 'https://127.0.0.1:1443',
+        pool: { httpsAgent },
+    });
+
+    const result = await sdk.auth.holdsAtLeast('address', 'ACCESS', '1', {
+        chainId: NETWORK,
+    });
+
+    assert.strictEqual(result.holds, true);
+    assert.deepStrictEqual(clients, [sdk.explorer]);
+    assert.strictEqual(sdk.explorer.client.defaults.baseURL, 'https://127.0.0.1:1443');
+    assert.strictEqual(sdk.explorer.client.defaults.httpsAgent, httpsAgent);
+    assert.strictEqual(Object.keys(sdk.auth).includes('explorer'), false);
+}
+
+function keepsSdkExplorerLinkLive() {
+    const sdk = new XChainSDK({ network: NETWORK });
+    const replacement = new ExplorerClient({
+        network: NETWORK,
+        explorerUrl: 'https://127.0.0.1:2443',
+    });
+
+    sdk.explorer = replacement;
+
+    assert.strictEqual(sdk.auth.explorer, replacement);
+}
+
+async function usesEnvironmentExplorerForStandaloneAuth() {
+    const clients = stubBalanceReads();
+    process.env.EXPLORER_URL = 'https://127.0.0.1:3443';
+    const auth = new AuthUtils('bitcoin-regtest');
+
+    await auth.holdsAtLeast('address', 'ACCESS', '1', {
+        chainId: 'bitcoin-regtest',
+    });
+
+    assert.strictEqual(clients.length, 1);
+    assert.strictEqual(clients[0].client.defaults.baseURL, 'https://127.0.0.1:3443');
+}
+
+async function buildsChainSpecificClientWithSdkTransport() {
+    const clients = stubBalanceReads();
+    const hooks = {};
+    const pool = { httpsAgent: {} };
+    const sdk = new XChainSDK({
+        network: NETWORK,
+        explorerUrl: 'https://127.0.0.1:1443',
+        timeout: 1234,
+        hooks,
+        retry: false,
+        pool,
+    });
+
+    await sdk.auth.holdsAtLeast('address', 'ACCESS', '1', {
+        chainId: 'litecoin-mainnet',
+    });
+
+    assert.strictEqual(clients.length, 1);
+    assert.notStrictEqual(clients[0], sdk.explorer);
+    assert.strictEqual(clients[0].coin, 'LTC');
+    assert.strictEqual(clients[0].client.defaults.baseURL, 'https://127.0.0.1:1443');
+    assert.strictEqual(clients[0]._pool, pool);
+    assert.strictEqual(clients[0].hooks, hooks);
+    assert.strictEqual(clients[0].retry, false);
+    assert.strictEqual(clients[0].timeout, 1234);
+}
+
 describe('AuthUtils.holdsAtLeast() default explorer', function () {
-    beforeEach(function () {
-        savedEnv = {};
-        for (const key of ENV_KEYS) {
-            savedEnv[key] = process.env[key];
-            delete process.env[key];
-        }
-    });
-
-    afterEach(function () {
-        sinon.restore();
-        for (const key of ENV_KEYS) {
-            if (savedEnv[key] === undefined) delete process.env[key];
-            else process.env[key] = savedEnv[key];
-        }
-    });
-
-    it('uses the configured SDK explorer and its connection pool', async function () {
-        const clients = stubBalanceReads();
-        const httpsAgent = new https.Agent();
-        const sdk = new XChainSDK({
-            network: NETWORK,
-            explorerUrl: 'https://127.0.0.1:1443',
-            pool: { httpsAgent },
-        });
-
-        const result = await sdk.auth.holdsAtLeast('address', 'ACCESS', '1', {
-            chainId: NETWORK,
-        });
-
-        assert.strictEqual(result.holds, true);
-        assert.deepStrictEqual(clients, [sdk.explorer]);
-        assert.strictEqual(sdk.explorer.client.defaults.baseURL, 'https://127.0.0.1:1443');
-        assert.strictEqual(sdk.explorer.client.defaults.httpsAgent, httpsAgent);
-        assert.strictEqual(Object.keys(sdk.auth).includes('explorer'), false);
-    });
-
-    it('keeps the SDK explorer link live', function () {
-        const sdk = new XChainSDK({ network: NETWORK });
-        const replacement = new ExplorerClient({
-            network: NETWORK,
-            explorerUrl: 'https://127.0.0.1:2443',
-        });
-
-        sdk.explorer = replacement;
-
-        assert.strictEqual(sdk.auth.explorer, replacement);
-    });
-
-    it('uses the environment explorer for standalone regtest auth', async function () {
-        const clients = stubBalanceReads();
-        process.env.EXPLORER_URL = 'https://127.0.0.1:3443';
-        const auth = new AuthUtils('bitcoin-regtest');
-
-        await auth.holdsAtLeast('address', 'ACCESS', '1', {
-            chainId: 'bitcoin-regtest',
-        });
-
-        assert.strictEqual(clients.length, 1);
-        assert.strictEqual(clients[0].client.defaults.baseURL, 'https://127.0.0.1:3443');
-    });
-
-    it('builds a chain-specific client with the SDK transport settings', async function () {
-        const clients = stubBalanceReads();
-        const hooks = {};
-        const pool = { httpsAgent: {} };
-        const sdk = new XChainSDK({
-            network: NETWORK,
-            explorerUrl: 'https://127.0.0.1:1443',
-            timeout: 1234,
-            hooks,
-            retry: false,
-            pool,
-        });
-
-        await sdk.auth.holdsAtLeast('address', 'ACCESS', '1', {
-            chainId: 'litecoin-mainnet',
-        });
-
-        assert.strictEqual(clients.length, 1);
-        assert.notStrictEqual(clients[0], sdk.explorer);
-        assert.strictEqual(clients[0].coin, 'LTC');
-        assert.strictEqual(clients[0].client.defaults.baseURL, 'https://127.0.0.1:1443');
-        assert.strictEqual(clients[0]._pool, pool);
-        assert.strictEqual(clients[0].hooks, hooks);
-        assert.strictEqual(clients[0].retry, false);
-        assert.strictEqual(clients[0].timeout, 1234);
-    });
+    beforeEach(saveAndClearExplorerEnv);
+    afterEach(restoreExplorerEnv);
+    it('uses the configured SDK explorer and its connection pool', usesConfiguredSdkExplorer);
+    it('keeps the SDK explorer link live', keepsSdkExplorerLinkLive);
+    it('uses the environment explorer for standalone regtest auth', usesEnvironmentExplorerForStandaloneAuth);
+    it('builds a chain-specific client with the SDK transport settings', buildsChainSpecificClientWithSdkTransport);
 });
