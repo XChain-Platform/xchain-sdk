@@ -26,6 +26,11 @@ function validateAssemblyArgs(actionIndex) {
 
 function classifyAssembly(multipart, actionIndex) {
     let status = multipart && multipart.status;
+    if (!multipart || !['pending', 'complete', 'mismatch'].includes(status)) {
+        throw new SDKActionError('INVALID_ACTION_INDEX',
+            'Action ' + actionIndex + ' is not a valid FILE manifest',
+            { actionIndex, multipart });
+    }
     let satisfied = status === 'complete' || status === 'mismatch';
 
     return {
