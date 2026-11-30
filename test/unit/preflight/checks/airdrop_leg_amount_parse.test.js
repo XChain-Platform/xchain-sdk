@@ -41,8 +41,9 @@ describe('pre-flight Tier-2 per-action matrix', function () {
 
         it('is halt-class, so a network dry-run answering valid never demotes it', async function () {
             const r = await reportFor('AIRDROP|1|55|JDOG|1|JDOG|1.+5', explorer, MAINNET);
-            applyTier1(r.findings, { kind: 'verdict', valid: true });
-            expect(amountErrors(r)).to.have.length(1);
+            const findings = r.findings.map(f => ({ ...f, data: { ...f.data } }));
+            applyTier1(findings, { kind: 'verdict', valid: true });
+            expect(amountErrors({ findings })).to.have.length(1);
         });
 
         it('refuses a format-2 leg of 1.-5 where representability is unarmed', async function () {

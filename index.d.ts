@@ -392,8 +392,8 @@ export interface PreflightUnverified {
 
 export interface PreflightReport {
     /** REPORT_SCHEMA_VERSION at the time of the run; additive-only by convention. */
-    schemaVersion: number;
-    verdict: PreflightVerdict;
+    readonly schemaVersion: number;
+    readonly verdict: PreflightVerdict;
     /**
      * True means the report covers a proper SUBSET of the checks the action
      * warrants. Never a completeness claim either way. The engine this type
@@ -401,17 +401,17 @@ export interface PreflightReport {
      * reading a report cannot know that without being told, and because the
      * partial producers outside the SDK stamp true (constants.js names them).
      */
-    restricted: boolean;
+    readonly restricted: boolean;
     /** Codes of every check that ran, including those that produced no finding. */
-    checksRun: string[];
-    findings: PreflightFinding[];
-    unverified: PreflightUnverified[];
+    readonly checksRun: readonly string[];
+    readonly findings: readonly PreflightFinding[];
+    readonly unverified: readonly PreflightUnverified[];
     /** Tier-1 answer when one was obtained, else null. Untyped because it is a preflight verdict or a fee quote, whichever the explorer served. */
-    quote: unknown;
+    readonly quote: unknown;
     /** Block height the network answered at, or null when Tier-1 gave no verdict. */
-    stateHeight: number | null;
+    readonly stateHeight: number | null;
     /** Wall-clock cost of the run, in ms. */
-    elapsedMs: number;
+    readonly elapsedMs: number;
     /**
      * When the engine stamped this report (`nowMs()`), for staleness.
      *
@@ -425,7 +425,7 @@ export interface PreflightReport {
      * to read; omitting it from this declaration would describe a report the
      * engine does not produce.
      */
-    _stampedAt: number;
+    readonly _stampedAt: number;
 }
 
 
