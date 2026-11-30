@@ -166,6 +166,17 @@ describe('contract identity (meta): static read + deploy pre-flight', function (
             assert.strictEqual(r.advisories.length, 1);
         });
 
+        it('resolves lexical shorthand and object reassignment export flows', function () {
+            const meta = "{ name: 'Escrow', description: 'Two-party escrow' }";
+            const shorthand = 'var meta = ' + meta + '; var c = { meta }; module.exports = c;';
+            const reassignedToMeta = 'var meta = ' + meta + '; var c = {}; c = { meta }; module.exports = c;';
+            const reassignedFromMeta = 'var meta = ' + meta + '; var c = { meta }; c = {}; module.exports = c;';
+
+            assert.strictEqual(utils.getExportedMeta(shorthand).status, 'present');
+            assert.strictEqual(utils.getExportedMeta(reassignedToMeta).status, 'present');
+            assert.deepStrictEqual(utils.getExportedMeta(reassignedFromMeta), { status: 'absent' });
+        });
+
         it('accepts every template the SDK ships (row 5 gave all of them a meta)', function () {
             const names = Object.keys(TEMPLATES.templates);
             assert.ok(names.length > 0, 'no templates embedded');
