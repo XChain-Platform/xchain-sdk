@@ -254,8 +254,7 @@ module.exports = {
         // Wildcard handlers
         if (this._handlers['*']) {
             for (const cb of this._handlers['*']) {
-                if (delivery) deliverOnce(delivery, 'unbound:*', cb, msg);
-                else try { cb(msg); } catch (e) {}
+                try { cb(msg); } catch (e) {}
             }
         }
     },

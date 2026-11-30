@@ -96,9 +96,20 @@ function testReorgReleasesInvalidatedDeliveries() {
     assert.equal(seen.length, 6);
 }
 
+function testWildcardReceivesEveryFrame() {
+    const client = clientWithImmediateSubscriptions();
+    const seen = [];
+    client.on('*', msg => seen.push(msg.data.action_index));
+
+    client.onMessage(action(21));
+    client.onMessage(action(21));
+    assert.deepEqual(seen, ['21', '21']);
+}
+
 describe('WebSocket message pump multi-channel action delivery', function () {
     it('delivers one incoming action once for every matching channel', testDeliveryPerMatchingChannel);
     it('releases only the removed channel delivery when re-added', testRemovedChannelCanBeReadded);
     it('re-adds a callback for another active channel', testCallbackCanBeReaddedForAnotherChannel);
     it('releases invalidated channel deliveries after a reorg', testReorgReleasesInvalidatedDeliveries);
+    it('delivers repeated action frames to wildcard handlers', testWildcardReceivesEveryFrame);
 });
