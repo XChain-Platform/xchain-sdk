@@ -15,9 +15,13 @@
 const assert = require('assert');
 const crypto = require('crypto');
 const Checkpoint = require('../../../src/checkpoint.js');
+const gateRegistry = require('../../../src/consensus/gate_registry.js');
 const Anchored = require('../../../src/protocol/light_client/anchored_checkpoint.js');
 
 const RULES_DIGEST = 'CD'.repeat(32);
+const CHECKPOINT_SUPERSEDE_KEY =
+    'checkpoint_supersede_activation.CHECKPOINT_SUPERSEDE_ACTIVATION';
+const CHECKPOINT_SUPERSEDE_ACTIVATION = gateRegistry.get(CHECKPOINT_SUPERSEDE_KEY);
 
 function makeKeypair() {
     const pair = crypto.generateKeyPairSync('ed25519');
@@ -152,10 +156,34 @@ describe('checkpoint supersede compatibility @regression @tier1', function () {
         const plain = Object.assign({}, cp);
         delete plain.supersedes_from; delete plain.rules_digest;
         const canonical = Checkpoint.canonicalCheckpoint(plain);
-        assert.throws(() => Checkpoint.canonicalCheckpoint(cp), /not active/);
-        assert.strictEqual(Checkpoint.tryCanonicalCheckpoint(cp), null);
+        const mainnetActive = gateRegistry.activeAt(
+            CHECKPOINT_SUPERSEDE_KEY, cp.network, 'BTC', cp.snapshot_block, null
+        );
+        let mainnetCanonical = null;
+        let mainnetError = null;
+        try { mainnetCanonical = Checkpoint.canonicalCheckpoint(cp); }
+        catch (e) { mainnetError = e; }
+        assert.strictEqual(mainnetError === null, mainnetActive);
+        assert.strictEqual(
+            mainnetError === null ? null : mainnetError.message,
+            mainnetActive
+                ? null
+                : 'checkpoint supersession fields are not active for snapshot_block 900120'
+        );
+        assert.strictEqual(mainnetCanonical, mainnetActive
+            ? canonical + '|SUPERSEDE|900000|' + RULES_DIGEST.toLowerCase()
+            : null);
+        assert.strictEqual(Checkpoint.tryCanonicalCheckpoint(cp) !== null, mainnetActive);
         cp.validator_signatures = [{ pubkey: key.pubkey, sig: sign(key.privateKey, canonical) }];
         assert.strictEqual(Checkpoint.verifyCheckpoint(cp, [key.pubkey]).valid, false);
+
+        const testnetCp = Object.assign({}, cp, {
+            network: 'testnet',
+            snapshot_block: CHECKPOINT_SUPERSEDE_ACTIVATION['BTC:testnet'] - 1
+        });
+        assert.throws(() => Checkpoint.canonicalCheckpoint(testnetCp), /not active/);
+        assert.strictEqual(Checkpoint.tryCanonicalCheckpoint(testnetCp), null);
+        assert.strictEqual(Checkpoint.verifyCheckpoint(testnetCp, [key.pubkey]).valid, false);
     });
 
     it('fails closed when active supersession fields are malformed', function () {
