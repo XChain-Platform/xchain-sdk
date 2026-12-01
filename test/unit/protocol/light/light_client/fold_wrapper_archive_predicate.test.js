@@ -20,8 +20,12 @@
 
 const assert = require('assert');
 const gateRegistry = require('../../../../../src/consensus/gate_registry.js');
-// The BTC:testnet height the cut armed for the archive roll-call presence gate.
-const ARCHIVE_TESTNET_HEIGHT = gateRegistry.get('archive_rollcall_presence_activation.ARCHIVE_ROLLCALL_PRESENCE_ACTIVATION')['BTC:testnet'];
+const ARCHIVE_ROLLCALL_PRESENCE_KEY =
+    'archive_rollcall_presence_activation.ARCHIVE_ROLLCALL_PRESENCE_ACTIVATION';
+const ARCHIVE_ROLLCALL_PRESENCE_ACTIVATION = gateRegistry.get(ARCHIVE_ROLLCALL_PRESENCE_KEY);
+const STAKE_WEIGHTED_QUORUM_ACTIVATION =
+    gateRegistry.get('stake_weighted_quorum.STAKE_WEIGHTED_QUORUM_ACTIVATION');
+const ARCHIVE_TESTNET_HEIGHT = ARCHIVE_ROLLCALL_PRESENCE_ACTIVATION['BTC:testnet'];
 const { usesArchiveSet, clearValidatorSetCache, explorerValidators } =
     require('../../../../../src/protocol/light_client/quorum_resolution.js');
 
@@ -46,8 +50,14 @@ describe('fold wrapper archive predicate @regression @tier1', function () {
     it('uses the archive set only for a fold wrapper above both gates', function () {
         assert.strictEqual(usesArchiveSet(checkpoint()), true);
         assert.strictEqual(usesArchiveSet(checkpoint({ fold_archive: null })), false);
-        for (const snapshot_block of [0, 961000, Number.MAX_SAFE_INTEGER]) {
-            assert.strictEqual(usesArchiveSet(checkpoint({ network: 'mainnet', snapshot_block })), false);
+        for (const snapshotBlock of [0, 961000, Number.MAX_SAFE_INTEGER]) {
+            const expected = Number.isFinite(ARCHIVE_ROLLCALL_PRESENCE_ACTIVATION.mainnet)
+                && snapshotBlock >= ARCHIVE_ROLLCALL_PRESENCE_ACTIVATION.mainnet
+                && snapshotBlock >= STAKE_WEIGHTED_QUORUM_ACTIVATION.mainnet;
+            assert.strictEqual(
+                usesArchiveSet(checkpoint({ network: 'mainnet', snapshot_block: snapshotBlock })),
+                expected
+            );
         }
         assert.strictEqual(usesArchiveSet(checkpoint({
             network: 'testnet', snapshot_block: ARCHIVE_TESTNET_HEIGHT - 1

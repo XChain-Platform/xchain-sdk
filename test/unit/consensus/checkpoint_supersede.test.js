@@ -15,9 +15,13 @@
 const assert = require('assert');
 const crypto = require('crypto');
 const Checkpoint = require('../../../src/checkpoint.js');
+const gateRegistry = require('../../../src/consensus/gate_registry.js');
 const Anchored = require('../../../src/protocol/light_client/anchored_checkpoint.js');
 
 const RULES_DIGEST = 'CD'.repeat(32);
+const CHECKPOINT_SUPERSEDE_KEY =
+    'checkpoint_supersede_activation.CHECKPOINT_SUPERSEDE_ACTIVATION';
+const CHECKPOINT_SUPERSEDE_ACTIVATION = gateRegistry.get(CHECKPOINT_SUPERSEDE_KEY);
 
 function makeKeypair() {
     const pair = crypto.generateKeyPairSync('ed25519');
@@ -117,63 +121,94 @@ describe('checkpoint supersede integration @regression @tier1', function () {
     });
 });
 
-describe('checkpoint supersede compatibility @regression @tier1', function () {
-    it('keeps plain checkpoint canonical bytes and verification unchanged', async function () {
-        const key = makeKeypair();
-        const cp = {
-            chain: 'BTC', network: 'mainnet', block_index: 900123,
-            block_hash: 'ab'.repeat(32), ledger_hash: 'cd'.repeat(32),
-            actions_hash: 'ef'.repeat(32), contract_hash: '01'.repeat(32),
-            checkpoint_seq: 417, snapshot_block: 900120
-        };
-        const canonical = 'XCHECKPOINT|BTC|mainnet|900123|' + 'ab'.repeat(32) + '|' +
-            'cd'.repeat(32) + '|' + 'ef'.repeat(32) + '|' + '01'.repeat(32) + '|417|900120';
-        assert.strictEqual(Checkpoint.canonicalCheckpoint(cp), canonical);
-        cp.validator_signatures = [{ pubkey: key.pubkey, sig: sign(key.privateKey, canonical) }];
-        assert.strictEqual(Checkpoint.verifyCheckpoint(cp, [key.pubkey]).valid, true);
+async function keepsPlainCheckpointCompatibility() {
+    const key = makeKeypair();
+    const cp = {
+        chain: 'BTC', network: 'mainnet', block_index: 900123,
+        block_hash: 'ab'.repeat(32), ledger_hash: 'cd'.repeat(32),
+        actions_hash: 'ef'.repeat(32), contract_hash: '01'.repeat(32),
+        checkpoint_seq: 417, snapshot_block: 900120
+    };
+    const canonical = 'XCHECKPOINT|BTC|mainnet|900123|' + 'ab'.repeat(32) + '|' +
+        'cd'.repeat(32) + '|' + 'ef'.repeat(32) + '|' + '01'.repeat(32) + '|417|900120';
+    assert.strictEqual(Checkpoint.canonicalCheckpoint(cp), canonical);
+    cp.validator_signatures = [{ pubkey: key.pubkey, sig: sign(key.privateKey, canonical) }];
+    assert.strictEqual(Checkpoint.verifyCheckpoint(cp, [key.pubkey]).valid, true);
 
-        const row = checkpointRow(key, { supersedes_from: null, rules_digest: null });
-        const fetched = await fetchRow(row, key);
-        assert.strictEqual(fetched.verified, true);
-        assert.strictEqual(fetched.supersedes_from, null);
-        assert.strictEqual(fetched.rules_digest, null);
-        assert.strictEqual(fetched.superseded_by_seq, null);
+    const row = checkpointRow(key, { supersedes_from: null, rules_digest: null });
+    const fetched = await fetchRow(row, key);
+    assert.strictEqual(fetched.verified, true);
+    assert.strictEqual(fetched.supersedes_from, null);
+    assert.strictEqual(fetched.rules_digest, null);
+    assert.strictEqual(fetched.superseded_by_seq, null);
+}
+
+function refusesPreActivationSupersessionFields() {
+    const key = makeKeypair();
+    const cp = {
+        chain: 'BTC', network: 'mainnet', block_index: 900123,
+        block_hash: 'ab'.repeat(32), ledger_hash: 'cd'.repeat(32),
+        actions_hash: 'ef'.repeat(32), contract_hash: '01'.repeat(32),
+        checkpoint_seq: 417, snapshot_block: 900120,
+        supersedes_from: 900000, rules_digest: RULES_DIGEST
+    };
+    const plain = Object.assign({}, cp);
+    delete plain.supersedes_from; delete plain.rules_digest;
+    const canonical = Checkpoint.canonicalCheckpoint(plain);
+    const mainnetActive = gateRegistry.activeAt(
+        CHECKPOINT_SUPERSEDE_KEY, cp.network, 'BTC', cp.snapshot_block, null
+    );
+    let mainnetCanonical = null;
+    let mainnetError = null;
+    try { mainnetCanonical = Checkpoint.canonicalCheckpoint(cp); }
+    catch (e) { mainnetError = e; }
+    assert.strictEqual(mainnetError === null, mainnetActive);
+    assert.strictEqual(
+        mainnetError === null ? null : mainnetError.message,
+        mainnetActive
+            ? null
+            : 'checkpoint supersession fields are not active for snapshot_block 900120'
+    );
+    assert.strictEqual(mainnetCanonical, mainnetActive
+        ? canonical + '|SUPERSEDE|900000|' + RULES_DIGEST.toLowerCase()
+        : null);
+    assert.strictEqual(Checkpoint.tryCanonicalCheckpoint(cp) !== null, mainnetActive);
+    cp.validator_signatures = [{ pubkey: key.pubkey, sig: sign(key.privateKey, canonical) }];
+    assert.strictEqual(Checkpoint.verifyCheckpoint(cp, [key.pubkey]).valid, false);
+
+    const testnetCp = Object.assign({}, cp, {
+        network: 'testnet',
+        snapshot_block: CHECKPOINT_SUPERSEDE_ACTIVATION['BTC:testnet'] - 1
     });
+    assert.throws(() => Checkpoint.canonicalCheckpoint(testnetCp), /not active/);
+    assert.strictEqual(Checkpoint.tryCanonicalCheckpoint(testnetCp), null);
+    assert.strictEqual(Checkpoint.verifyCheckpoint(testnetCp, [key.pubkey]).valid, false);
+}
 
-    it('refuses supersession fields below the activation gate', function () {
-        const key = makeKeypair();
-        const cp = {
-            chain: 'BTC', network: 'mainnet', block_index: 900123,
-            block_hash: 'ab'.repeat(32), ledger_hash: 'cd'.repeat(32),
-            actions_hash: 'ef'.repeat(32), contract_hash: '01'.repeat(32),
-            checkpoint_seq: 417, snapshot_block: 900120,
-            supersedes_from: 900000, rules_digest: RULES_DIGEST
-        };
-        const plain = Object.assign({}, cp);
-        delete plain.supersedes_from; delete plain.rules_digest;
-        const canonical = Checkpoint.canonicalCheckpoint(plain);
-        assert.throws(() => Checkpoint.canonicalCheckpoint(cp), /not active/);
+function failsClosedForMalformedSupersessionFields() {
+    const key = makeKeypair();
+    const base = checkpointRow(key, { supersedes_from: null, rules_digest: null });
+    const malformed = [
+        { supersedes_from: 5 },
+        { rules_digest: RULES_DIGEST },
+        { supersedes_from: -1, rules_digest: RULES_DIGEST },
+        { supersedes_from: 5, rules_digest: 'zz' }
+    ];
+    for (const fields of malformed) {
+        const cp = Object.assign({}, Anchored.anchorToCheckpoint(base), fields);
         assert.strictEqual(Checkpoint.tryCanonicalCheckpoint(cp), null);
-        cp.validator_signatures = [{ pubkey: key.pubkey, sig: sign(key.privateKey, canonical) }];
-        assert.strictEqual(Checkpoint.verifyCheckpoint(cp, [key.pubkey]).valid, false);
-    });
+        const result = Checkpoint.verifyCheckpoint(cp, validators(key));
+        assert.strictEqual(result.valid, false);
+        assert.strictEqual(result.validSigs, 0);
+        assert.strictEqual(result.canonical, null);
+    }
+}
 
-    it('fails closed when active supersession fields are malformed', function () {
-        const key = makeKeypair();
-        const base = checkpointRow(key, { supersedes_from: null, rules_digest: null });
-        const malformed = [
-            { supersedes_from: 5 },
-            { rules_digest: RULES_DIGEST },
-            { supersedes_from: -1, rules_digest: RULES_DIGEST },
-            { supersedes_from: 5, rules_digest: 'zz' }
-        ];
-        for (const fields of malformed) {
-            const cp = Object.assign({}, Anchored.anchorToCheckpoint(base), fields);
-            assert.strictEqual(Checkpoint.tryCanonicalCheckpoint(cp), null);
-            const result = Checkpoint.verifyCheckpoint(cp, validators(key));
-            assert.strictEqual(result.valid, false);
-            assert.strictEqual(result.validSigs, 0);
-            assert.strictEqual(result.canonical, null);
-        }
-    });
+describe('checkpoint supersede compatibility @regression @tier1', function () {
+    it('keeps plain checkpoint canonical bytes and verification unchanged',
+        keepsPlainCheckpointCompatibility);
+    it('refuses supersession fields below the activation gate',
+        refusesPreActivationSupersessionFields);
+    it('fails closed when active supersession fields are malformed',
+        failsClosedForMalformedSupersessionFields);
 });

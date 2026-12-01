@@ -15,7 +15,12 @@
 'use strict';
 
 const assert = require('assert');
+const gateRegistry = require('../../../../../src/consensus/gate_registry.js');
 const { parseAnchorV0 } = require('../../../../../src/protocol/light_client/anchored_checkpoint.js');
+
+const BUNDLE_ORDER_KEY = 'anchor_bundle_order_activation.ANCHOR_BUNDLE_ORDER_ACTIVATION';
+const BUNDLE_ORDER_ACTIVATION = gateRegistry.get(BUNDLE_ORDER_KEY);
+const MAINNET_TEST_HEIGHT = 70000000;
 
 function makeSection(chain, pubkeys) {
     const fields = [
@@ -34,27 +39,55 @@ function makeWire(network, sections) {
     ].join('|');
 }
 
-function assertParsesWithoutAndWithHeight(wire) {
+function assertParsesWithoutAndWithHeight(wire, blockIndex = MAINNET_TEST_HEIGHT) {
     assert.doesNotThrow(() => parseAnchorV0(wire));
-    assert.doesNotThrow(() => parseAnchorV0(wire, { blockIndex: 70000000 }));
+    assert.doesNotThrow(() => parseAnchorV0(wire, { blockIndex }));
+}
+
+function assertMainnetOrderingOutcome(wire, refusal) {
+    assert.doesNotThrow(() => parseAnchorV0(wire));
+    let actual = null;
+    try { parseAnchorV0(wire, { blockIndex: MAINNET_TEST_HEIGHT }); }
+    catch (e) { actual = e.message; }
+    const expected = MAINNET_TEST_HEIGHT >= BUNDLE_ORDER_ACTIVATION.mainnet
+        ? refusal
+        : null;
+    assert.strictEqual(actual, expected);
 }
 
 describe('ANCHOR bundle ordering before enforcement', function () {
-    // mainnet stays unarmed; testnet arms bundle order at the v0.21.3 heights.
     it('accepts sections that are not CHAIN-ascending', function () {
-        const wire = makeWire('mainnet', [
+        const wire = makeWire('testnet', [
             makeSection('DOGE', ['aa', 'bb']),
             makeSection('BTC', ['aa', 'bb'])
         ]);
-        assertParsesWithoutAndWithHeight(wire);
+        assertParsesWithoutAndWithHeight(
+            wire, BUNDLE_ORDER_ACTIVATION['DOGE:testnet'] - 1
+        );
+        assertMainnetOrderingOutcome(
+            makeWire('mainnet', [
+                makeSection('DOGE', ['aa', 'bb']),
+                makeSection('BTC', ['aa', 'bb'])
+            ]),
+            'LightClient: ANCHOR sections not CHAIN-ascending'
+        );
     });
 
     it('accepts section signature pairs that are not PUBKEY-ascending', function () {
-        const wire = makeWire('mainnet', [
+        const wire = makeWire('testnet', [
             makeSection('BTC', ['bb', 'aa']),
             makeSection('DOGE', ['aa', 'bb'])
         ]);
-        assertParsesWithoutAndWithHeight(wire);
+        assertParsesWithoutAndWithHeight(
+            wire, BUNDLE_ORDER_ACTIVATION['DOGE:testnet'] - 1
+        );
+        assertMainnetOrderingOutcome(
+            makeWire('mainnet', [
+                makeSection('BTC', ['bb', 'aa']),
+                makeSection('DOGE', ['aa', 'bb'])
+            ]),
+            'LightClient: ANCHOR section 0 signatures not PUBKEY-ascending'
+        );
     });
 });
 
