@@ -55,7 +55,7 @@ function airdropFeeTallyReview() {
 function sendHandoffRetirementReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8');
+        .to.equal('6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed');
     const heading = '### 2026-10-18 - GATED_HANDOFF_REF gate is retired';
     expect(text).to.include(heading);
     expect(entryOf(text, heading)).to.include('**Direction: NEUTRAL.**');
@@ -84,7 +84,7 @@ function gasBalanceReadReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const moves = [
-        ['send', '`ee30f903` to `0cbeede9`', '3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8'],
+        ['send', '`ee30f903` to `0cbeede9`', '6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed'],
         ['destroy', '`597c2728` to `b172b6cc`', 'a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348'],
         ['mint', '`f69fdb91` to `998c2d88`', '8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53']
     ];
@@ -134,7 +134,7 @@ function notNullAmountWidthReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const moves = [
-        ['send', '`6bd08ac4` to `82c77168`', '3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8'],
+        ['send', '`6bd08ac4` to `82c77168`', '6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed'],
         ['destroy', '`56a05750` to `f6423fc8`', 'a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348'],
         ['stake', '`eef1360e` to `b38ea784`', '791da27d6f8a49fc3498344b8a6bc4044bf9bdf4ff5811d88c9503077845e025'],
     ];
@@ -257,7 +257,7 @@ function batchLegFoldReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     expect(rows.find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8');
+        .to.equal('6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed');
     const heading = '### 2026-11-14 - a BATCH probe answers a multi-leg SEND sub-command with its first refused leg';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -304,7 +304,7 @@ function airdropLegParseReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const pins = {
-        'src/actions/send/': '3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8',
+        'src/actions/send/': '6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed',
         'src/actions/destroy/': 'a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348',
         'src/actions/dispenser/': '65209162a134ea9d067ccff5e0ed5127bdc3397ec72ff9efde2ef7cb86542a3a',
         'src/actions/airdrop/': 'c3b5f928bc4d0587fc8356bc75be9b11f807b4523ef8f7b84266d45e08d65a74',
@@ -328,7 +328,7 @@ function guardGasBillingReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const pins = {
-        'src/actions/send/': '3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8',
+        'src/actions/send/': '6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed',
         'src/actions/destroy/': 'a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348',
         'src/actions/mint/': '8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53',
         'src/actions/dispenser/': '65209162a134ea9d067ccff5e0ed5127bdc3397ec72ff9efde2ef7cb86542a3a',

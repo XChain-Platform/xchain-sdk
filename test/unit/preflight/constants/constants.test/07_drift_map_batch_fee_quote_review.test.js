@@ -44,7 +44,7 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
     expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0])
-        .to.equal('### 2026-11-30 - restore AIRDROP anchor bookkeeping');
+        .to.equal('### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk');
 }
 
 function batchFeeQuoteActivationReview() {
@@ -73,7 +73,21 @@ function batchMatchFeeReview() {
     expect(entry).to.include('**Direction: NEUTRAL for validity.**');
 }
 
+// The bulk multi-leg SEND moves the send pin alone and holds the anchor.
+function sendBulkLegReview() {
+    const text = fs.readFileSync(REAL_MAP, 'utf8');
+    expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
+        .to.equal('6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed');
+    const heading = '### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk';
+    expect(text).to.include(heading);
+    const entry = entryOf(text, heading).replace(/\s+/g, ' ');
+    expect(entry).to.include('The `send` pin moves from `3e4d1e27` to `6b817d5a`');
+    expect(entry).to.include('NO CLIENT CHECK MOVES.');
+    expect(text).to.include('(Not re-anchored 2026-12-01. The `send` pin alone moves to `6b817d5a`');
+}
+
 describe('pre-flight constants + registry drift map (§8.5) gate retirement reviews', function () {
+    it('pins and records the bulk multi-leg SEND review', sendBulkLegReview);
     it('records reachable AIRDROP anchor bookkeeping', airdropAnchorBookkeeping);
     it('pins and records the mandatory-native BATCH fee quote review', batchFeeQuoteReview);
     it('pins and records the filling-offer fee lookup review', batchMatchFeeReview);

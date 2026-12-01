@@ -243,7 +243,7 @@ function registerTextAmountRefusalReviewTest() {
         expect(send, 'send directory row').to.exist;
         expect(destroy, 'destroy directory row').to.exist;
         expect(dividend, 'dividend directory row').to.exist;
-        expect(send.hash).to.equal('3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8');
+        expect(send.hash).to.equal('6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed');
         expect(destroy.hash).to.equal('a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348');
         expect(dividend.hash).to.equal('6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c');
         const heading = '### 2026-10-15 - SEND, DESTROY and DIVIDEND refuse text amounts and unknown-tick legs';
@@ -299,7 +299,7 @@ function registerConsolidationLegGateReviewTest() {
     it('pins and records the SEND and DESTROY consolidation leg gate retirement review', function () {
         const text = fs.readFileSync(REAL_MAP, 'utf8');
         const rows = parseMap(REAL_MAP);
-        expect(rows.find((r) => r.handler === 'src/actions/send/').hash).to.equal('3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8');
+        expect(rows.find((r) => r.handler === 'src/actions/send/').hash).to.equal('6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed');
         expect(rows.find((r) => r.handler === 'src/actions/destroy/').hash).to.equal('a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348');
         const heading = '### 2026-10-18 - CONSOLIDATION_LEG_AMOUNT gate is retired';
         expect(text).to.include(heading);
