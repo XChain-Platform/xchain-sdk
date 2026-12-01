@@ -85,6 +85,10 @@ commit, not a re-pin back.
 
 **Pins taken at indexer commit:** `34b92689b`
 
+(Not re-anchored 2026-12-01. The `send` pin alone moves to `6b817d5a`, the hash of indexer
+`ae7609e22`, where a multi-leg SEND reads and writes its legs in bulk; the review log below
+says what was read. The anchor stays on `34b92689b`.)
+
 (Re-anchored 2026-11-30 to `34b92689b`, the current reachable indexer develop tip. The
 `airdrop` pin previously moved from `188c409e` to `c3b5f928` for the review recorded in the
 2026-11-29 entry, and all sixteen mapped rows match this tree. The review commit `3abcef85b`
@@ -658,7 +662,7 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348` |
 | `checks/mint.js` | `src/actions/mint/` | `8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53` |
 | `checks/issue.js` | `src/actions/issue/` | `259d00551b5985147a3f253245fb6705362dd53fc248d468b69979f77f93c978` |
@@ -699,6 +703,26 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk
+
+The `send` pin moves from `3e4d1e27` to `6b817d5a`, hashed from the committed indexer tree at
+`ae7609e22` by `node bin/preflight_handler_dirs.js <indexer> src/actions/send/` and read against
+the anchor `34b92689b`. The whole mapped diff is one commit, `a4755c1d8`, which touches `index.js`,
+`prefetch.js` and `settle.js`:
+
+- `prefetch.js` reads balances, policies and recipient addresses for all legs of one SEND in one
+  bulk read per table, and `settle.js` stages the ledger rows and writes them in one bulk write per
+  table.
+- `index.js` installs the action-wide controller-policy snapshot around the leg loop and skips
+  `runSendGuards` when the snapshot shows no controller, which yields the same error, fee and tick
+  result the guard returns for a token without one.
+- No admission predicate, error text, amount rule or fee rule moves; the indexer pins its ledger
+  rows against the pre-change code in `test/unit/actions/send/multi_leg_query_count.test.js`.
+
+**Client side:** `checks/send.js` judges the same predicates in the same order. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity.** One row re-pins and the anchor stays.
 
 ### 2026-11-30 - restore AIRDROP anchor bookkeeping
 
