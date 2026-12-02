@@ -159,7 +159,7 @@ function notNullAmountWidthReview() {
 function tickNormalizeReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('259d00551b5985147a3f253245fb6705362dd53fc248d468b69979f77f93c978');
+        .to.equal('3651b42a47157dda4465e95c3e8e84b1de1be3f32d643ad9c5bf72882a6598d4');
     const heading = '### 2026-10-23 - ISSUE caret TICK ids must be canonical behind TICK_NORMALIZE';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -242,7 +242,7 @@ function prefixedIntegerReview() {
 function mintWindowReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('259d00551b5985147a3f253245fb6705362dd53fc248d468b69979f77f93c978');
+        .to.equal('3651b42a47157dda4465e95c3e8e84b1de1be3f32d643ad9c5bf72882a6598d4');
     const heading = '### 2026-11-02 - ISSUE refuses a hexadecimal, binary or octal mint window';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');

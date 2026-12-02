@@ -203,7 +203,7 @@ function registerSupplyBoundReviewTest() {
         expect(mint, 'mint directory row').to.exist;
         expect(issue, 'issue directory row').to.exist;
         expect(mint.hash).to.equal('8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53');
-        expect(issue.hash).to.equal('259d00551b5985147a3f253245fb6705362dd53fc248d468b69979f77f93c978');
+        expect(issue.hash).to.equal('3651b42a47157dda4465e95c3e8e84b1de1be3f32d643ad9c5bf72882a6598d4');
         const heading = '### 2026-10-14 - MINT and ISSUE total supply bound behind an activation';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);

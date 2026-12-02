@@ -41,7 +41,8 @@ function indexerRoot(files) {
     return root;
 }
 
-const unarmed = (mirror, over = {}) => row(mirror, Object.assign({ mainnet: 'UNARMED', testnet: 'UNARMED' }, over));
+// Write the bare testnet column with the indexer's UNARMED identifier; mainnet keeps its armed 0 (MR-61).
+const unarmed = (mirror, over = {}) => row(mirror, Object.assign({ testnet: 'UNARMED' }, over));
 
 const allRows = (listOver, unit, nsOver = {}, bridgeOver = {}, gates1 = row(REPR) + row(CANCEL) + row(SAME_TOKEN)) => ({
     'gates_1.js': gates1,
@@ -83,8 +84,8 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
         expect(checkActivationMirrors(indexerRoot(rows))).to.equal(1);
     });
 
-    it('fails when mainnet is armed from genesis', function () {
-        expect(checkActivationMirrors(indexerRoot(allRows({ mainnet: 0 })))).to.equal(1);
+    it('fails when mainnet is disarmed off genesis', function () {
+        expect(checkActivationMirrors(indexerRoot(allRows({ mainnet: 'UNARMED' })))).to.equal(1);
     });
 
     it('fails when a key is added or removed', function () {
@@ -122,8 +123,8 @@ describe('pre-flight drift gate: tick-namespace and token-bridge rows', function
 
     it('still recognizes the legacy numeric UNARMED spelling', function () {
         expect(checkActivationMirrors(indexerRoot(allRows({}, undefined,
-            { mainnet: 9999999999, testnet: 9999999999 },
-            { mainnet: 9999999999, testnet: 9999999999 })))).to.equal(0);
+            { testnet: 9999999999 },
+            { testnet: 9999999999 })))).to.equal(0);
     });
 
     it('fails when a TICK_NAMESPACE or TOKEN_BRIDGE testnet height moves', function () {
@@ -131,9 +132,11 @@ describe('pre-flight drift gate: tick-namespace and token-bridge rows', function
         expect(checkActivationMirrors(indexerRoot(allRows({}, undefined, {}, { 'DOGE:testnet': 67951141 })))).to.equal(1);
     });
 
-    it('fails when the indexer arms mainnet for either row', function () {
+    it('fails when the indexer moves or disarms mainnet for either row', function () {
         expect(checkActivationMirrors(indexerRoot(allRows({}, undefined, { mainnet: 900000 })))).to.equal(1);
         expect(checkActivationMirrors(indexerRoot(allRows({}, undefined, {}, { mainnet: 900000 })))).to.equal(1);
+        expect(checkActivationMirrors(indexerRoot(allRows({}, undefined, { mainnet: 'UNARMED' })))).to.equal(1);
+        expect(checkActivationMirrors(indexerRoot(allRows({}, undefined, {}, { mainnet: 'UNARMED' })))).to.equal(1);
     });
 });
 
@@ -142,13 +145,13 @@ describe('pre-flight activation lookup', function () {
 
     it('resolves the network and per-coin keys with registry precedence', function () {
         expect(constants.activationThreshold('LIST_REFERENCE_VALIDITY', sdk('bitcoin-regtest'))).to.equal(0);
-        expect(constants.activationThreshold('LIST_REFERENCE_VALIDITY', sdk('bitcoin-mainnet'))).to.equal('UNARMED');
+        expect(constants.activationThreshold('LIST_REFERENCE_VALIDITY', sdk('bitcoin-mainnet'))).to.equal(0);
         expect(constants.activationThreshold('LIST_REFERENCE_VALIDITY', sdk(undefined, 'RLTC'))).to.equal(0);
         expect(constants.activationThreshold('LIST_REFERENCE_VALIDITY', sdk('nonsense'))).to.equal(undefined);
         expect(constants.activationThreshold('LIST_ADDRESS_REF', sdk('bitcoin-regtest'))).to.equal(0);
-        expect(constants.activationThreshold('LIST_ADDRESS_REF', sdk('bitcoin-mainnet'))).to.equal('UNARMED');
+        expect(constants.activationThreshold('LIST_ADDRESS_REF', sdk('bitcoin-mainnet'))).to.equal(0);
         expect(constants.activationThreshold('LIST_TICK_COIN', sdk('bitcoin-regtest'))).to.equal(0);
-        expect(constants.activationThreshold('LIST_TICK_COIN', sdk('bitcoin-mainnet'))).to.equal('UNARMED');
+        expect(constants.activationThreshold('LIST_TICK_COIN', sdk('bitcoin-mainnet'))).to.equal(0);
         // v0.21.1 arms both list rows per testnet chain; the bare testnet key stays dark.
         expect(constants.activationThreshold('LIST_ADDRESS_REF', sdk('bitcoin-testnet'))).to.equal(154777);
         expect(constants.activationThreshold('LIST_TICK_COIN', sdk('dogecoin-testnet'))).to.equal(67956922);
@@ -157,20 +160,24 @@ describe('pre-flight activation lookup', function () {
     it('resolves the tick-namespace and token-bridge rows per testnet chain', function () {
         expect(constants.activationThreshold('TICK_NAMESPACE', sdk('bitcoin-testnet'))).to.equal(154567);
         expect(constants.activationThreshold('TOKEN_BRIDGE', sdk('dogecoin-testnet'))).to.equal(67951140);
-        expect(constants.activationThreshold('TICK_NAMESPACE', sdk('bitcoin-mainnet'))).to.equal('UNARMED');
-        expect(constants.activationThreshold('TOKEN_BRIDGE', sdk('bitcoin-mainnet'))).to.equal('UNARMED');
+        expect(constants.activationThreshold('TICK_NAMESPACE', sdk('bitcoin-mainnet'))).to.equal(0);
+        expect(constants.activationThreshold('TOKEN_BRIDGE', sdk('bitcoin-mainnet'))).to.equal(0);
         expect(constants.activationThreshold('TICK_NAMESPACE', sdk('bitcoin-regtest'))).to.equal(0);
         expect(constants.activationThreshold('TOKEN_BRIDGE', sdk('bitcoin-regtest'))).to.equal(0);
     });
 
     it('resolves the same-token refusal row and evaluates height gates', function () {
-        expect(constants.activationThreshold('SAME_TOKEN_OFFER_REFUSAL', sdk('bitcoin-mainnet'))).to.equal('UNARMED');
+        expect(constants.activationThreshold('SAME_TOKEN_OFFER_REFUSAL', sdk('bitcoin-mainnet'))).to.equal(0);
         // v0.27.0 arms the same-token row per testnet chain; the bare testnet key stays dark.
         expect(constants.activationThreshold('SAME_TOKEN_OFFER_REFUSAL', sdk('bitcoin-testnet'))).to.equal(158557);
         expect(constants.activationThreshold('SAME_TOKEN_OFFER_REFUSAL', sdk('bitcoin-regtest'))).to.equal(0);
         expect(constants.activeAtHeight('SAME_TOKEN_OFFER_REFUSAL', sdk('bitcoin-regtest'), 0)).to.equal(true);
         expect(constants.activeAtHeight('SAME_TOKEN_OFFER_REFUSAL', sdk('bitcoin-regtest'), null)).to.equal(undefined);
-        expect(constants.activeAtHeight('SAME_TOKEN_OFFER_REFUSAL', sdk('bitcoin-mainnet'), null)).to.equal(false);
+        // Mainnet is armed from genesis (MR-61): an unknown height is undecidable, any height is active.
+        expect(constants.activeAtHeight('SAME_TOKEN_OFFER_REFUSAL', sdk('bitcoin-mainnet'), null)).to.equal(undefined);
+        expect(constants.activeAtHeight('SAME_TOKEN_OFFER_REFUSAL', sdk('bitcoin-mainnet'), 0)).to.equal(true);
+        // The coinless testnet plane is the one still unarmed, so it answers false without a height.
+        expect(constants.activeAtHeight('SAME_TOKEN_OFFER_REFUSAL', sdk('testnet'), null)).to.equal(false);
         expect(constants.activeAtHeight('LIST_ADDRESS_REF', sdk('bitcoin-testnet'), 154776)).to.equal(false);
     });
 });

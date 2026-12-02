@@ -53,13 +53,27 @@ describe('pre-flight Tier-2 per-action matrix', function () {
             expect(has(r, 'LIST_NOT_FOUND', 'error')).to.equal(true);
         });
 
+        // Mainnet is armed from genesis (MR-61); the coinless testnet plane is the one still unarmed.
         it('an invalid LIST remains conditional where reference validity is unarmed', async function () {
             const r = await reportFor('AIRDROP|0|JDOG|1|55', {
                 getToken: () => ({ tick: 'JDOG' }),
                 getAction: () => ({ action: 'LIST', action_index: '55', status: 'invalid: TYPE' }),
-            }, { network: 'bitcoin-mainnet' });
+            }, { network: 'testnet' });
             expect(has(r, 'LIST_NOT_FOUND', 'error')).to.equal(false);
             expect(unverified(r, 'LIST_REFERENCE_VALIDITY')).to.equal(true);
+        });
+    });
+});
+
+describe('pre-flight Tier-2 per-action matrix', function () {
+
+    describe('AIRDROP (null AMOUNT is a warning, never an error)', function () {
+        it('an invalid LIST is an error on mainnet, where reference validity is active from genesis', async function () {
+            const r = await reportFor('AIRDROP|0|JDOG|1|55', {
+                getToken: () => ({ tick: 'JDOG' }),
+                getAction: () => ({ action: 'LIST', action_index: '55', status: 'invalid: TYPE' }),
+            }, { network: 'bitcoin-mainnet' });
+            expect(has(r, 'LIST_NOT_FOUND', 'error')).to.equal(true);
         });
     });
 });

@@ -29,7 +29,8 @@ function tokenClient(tokens, calls) {
 
 function harness(options = {}) {
     const network = options.network || 'bitcoin-regtest';
-    const coin = network.endsWith('-regtest') ? 'RBTC' : 'BTC';
+    // A null coin leaves a bare network plane, which reads the network-only activation row.
+    const coin = options.coin !== undefined ? options.coin : network.endsWith('-regtest') ? 'RBTC' : 'BTC';
     const btcCalls = [];
     const dogeCalls = [];
     let parentCalls = 0;
@@ -76,9 +77,11 @@ describe('LIST ticker item compaction', function () {
         assert.deepStrictEqual(h.btcCalls, [{ rest: 'FOO', options: { noRetry: true } }]);
     });
 
-    it('does not compact on an unarmed mainnet', async function () {
+    // Mainnet is armed from genesis (MR-61); the bare testnet row is the one still unarmed.
+    it('does not compact on the unarmed bare testnet plane', async function () {
         const h = harness({
-            network: 'bitcoin-mainnet',
+            network: 'testnet',
+            coin: null,
             btcTokens: { FOO: 5 },
             dogeTokens: { PEPE: 12 }
         });
@@ -88,6 +91,16 @@ describe('LIST ticker item compaction', function () {
         assert.strictEqual(h.statusCalls(), 0);
         assert.deepStrictEqual(h.btcCalls, []);
         assert.deepStrictEqual(h.dogeCalls, []);
+    });
+
+});
+
+describe('LIST ticker item compaction', function () {
+    it('compacts on mainnet, where the gate is active from genesis', async function () {
+        const h = harness({ network: 'bitcoin-mainnet', btcTokens: { FOO: 5 }, dogeTokens: { PEPE: 12 } });
+        const out = await h.resolver.resolveActionParams('LIST', { TYPE: '1', ITEM: ['DOGE:PEPE', 'BTC:FOO'] });
+
+        assert.deepStrictEqual(out.ITEM, ['DOGE:^12', 'BTC:^5']);
     });
 
     it('keeps names when a lookup fails or reaches the cap', async function () {

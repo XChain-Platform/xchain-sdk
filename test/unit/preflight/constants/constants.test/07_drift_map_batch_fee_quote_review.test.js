@@ -44,7 +44,20 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
     expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0])
-        .to.equal('### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk');
+        .to.equal('### 2026-12-01 - the MR-61 mainnet arming moves CHILD_TOKEN_INDEPENDENT_EDITS and the mirrored rows');
+}
+
+// The MR-61 lockstep arms the child independent-edit gate on mainnet, so the issue pin alone moves.
+function mainnetArmingReview() {
+    const text = fs.readFileSync(REAL_MAP, 'utf8');
+    expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
+        .to.equal('3651b42a47157dda4465e95c3e8e84b1de1be3f32d643ad9c5bf72882a6598d4');
+    const heading = '### 2026-12-01 - the MR-61 mainnet arming moves CHILD_TOKEN_INDEPENDENT_EDITS and the mirrored rows';
+    const entry = entryOf(text, heading).replace(/\s+/g, ' ');
+    expect(entry).to.include('The `issue` pin moves from `259d0055` to `3651b42a`');
+    expect(entry).to.include('`33be265e9`');
+    expect(entry).to.include('NO CLIENT CHECK MOVES for this row.');
+    expect(text).to.include('(Not re-anchored 2026-12-01. The `issue` pin alone moves to `3651b42a`');
 }
 
 function batchFeeQuoteActivationReview() {
@@ -87,6 +100,7 @@ function sendBulkLegReview() {
 }
 
 describe('pre-flight constants + registry drift map (§8.5) gate retirement reviews', function () {
+    it('pins and records the MR-61 mainnet arming review', mainnetArmingReview);
     it('pins and records the bulk multi-leg SEND review', sendBulkLegReview);
     it('records reachable AIRDROP anchor bookkeeping', airdropAnchorBookkeeping);
     it('pins and records the mandatory-native BATCH fee quote review', batchFeeQuoteReview);

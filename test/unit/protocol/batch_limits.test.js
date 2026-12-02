@@ -40,15 +40,15 @@ describe('batch_limits: AIRDROP weighs per leg at the BATCH_AIRDROP_LEG_WEIGHT g
     beforeEach(saveNetwork);
     afterEach(restoreNetwork);
 
-    it('mirrors the gate row: unarmed on mainnet and testnet, genesis on regtest', function () {
+    it('mirrors the gate row: genesis on mainnet and regtest, bare testnet unarmed', function () {
         const { mainnet, testnet, regtest } = BATCH_AIRDROP_LEG_WEIGHT_ACTIVATION;
-        expect({ mainnet, testnet, regtest }).to.deep.equal({ mainnet: UNARMED, testnet: UNARMED, regtest: 0 });
+        expect({ mainnet, testnet, regtest }).to.deep.equal({ mainnet: 0, testnet: UNARMED, regtest: 0 });
         expect(BATCH_COMMAND_WEIGHTS.AIRDROP).to.equal(25);
     });
 
     it('mirrors each coin-specific testnet activation height', function () {
         expect(BATCH_AIRDROP_LEG_WEIGHT_ACTIVATION).to.include({
-            mainnet: UNARMED,
+            mainnet: 0,
             'BTC:testnet': 157295,
             'LTC:testnet': 4930117,
             'DOGE:testnet': 68015000,
@@ -74,10 +74,12 @@ describe('batch_limits: AIRDROP weighs per leg at the BATCH_AIRDROP_LEG_WEIGHT g
         expect(subCommandWeight(wire('DROP', '1', '5', 'JDOG', '1', 'XCP', '2'), REGTEST)).to.equal(50);
     });
 
-    it('keeps a multi-leg AIRDROP flat at 25 below the gate, on testnet and mainnet', function () {
+    it('keeps a multi-leg AIRDROP flat at 25 on the unarmed bare testnet row, per leg on mainnet', function () {
         expect(subCommandWeight(TWO_LEG_BRIEF, TESTNET)).to.equal(25);
-        expect(subCommandWeight(THREE_LEG_FULL, MAINNET)).to.equal(25);
         expect(batchWeight([TWO_LEG_BRIEF, THREE_LEG_FULL], TESTNET)).to.equal(50);
+        // Mainnet is armed from genesis (MR-61), so every height weighs per leg.
+        expect(subCommandWeight(THREE_LEG_FULL, MAINNET)).to.equal(75);
+        expect(subCommandWeight(THREE_LEG_FULL, { network: 'mainnet', height: 0 })).to.equal(75);
     });
 
     it('keeps a multi-leg AIRDROP flat when neither the call nor NETWORK names a network', function () {
@@ -116,10 +118,10 @@ describe('batch_limits: AIRDROP weighs per leg at the BATCH_AIRDROP_LEG_WEIGHT g
         }
     });
 
-    it('uses coin-first lookup and stays flat for a bare or unarmed network', function () {
+    it('uses coin-first lookup, stays flat on the bare testnet row and weighs mainnet per leg', function () {
         expect(subCommandWeight(TWO_LEG_BRIEF, { network: 'testnet', coin: 'BTC', height: 157295 })).to.equal(50);
         expect(subCommandWeight(TWO_LEG_BRIEF, { network: 'testnet', height: 157295 })).to.equal(25);
-        expect(subCommandWeight(TWO_LEG_BRIEF, { network: 'bitcoin-mainnet' })).to.equal(25);
+        expect(subCommandWeight(TWO_LEG_BRIEF, { network: 'bitcoin-mainnet' })).to.equal(50);
     });
 
     it('lets decoder callers supply the confirmed network and height', function () {

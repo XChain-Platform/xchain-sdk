@@ -54,10 +54,12 @@ function registerPrefixBehaviorTests() {
         }
     });
 
-    it('passes the same prefixes while the gate is unarmed on mainnet', async function () {
-        for (const tick of ['BTC:FOO', 'eth:FOO']) {
+    it('blocks the same prefixes on mainnet, where the gate is active from genesis', async function () {
+        for (const [tick, root] of [['BTC:FOO', 'BTC'], ['eth:FOO', 'ETH']]) {
             const report = await reportFor(tick, { network: 'bitcoin-mainnet', coin: 'BTC' });
-            expect(reservedFinding(report), tick).to.equal(undefined);
+            const finding = reservedFinding(report);
+            expect(finding, tick).to.include({ severity: 'error', message: VERDICT, overridable: false });
+            expect(finding.data, tick).to.include({ field: 'TICK', tick, root, verdict: VERDICT });
         }
     });
 

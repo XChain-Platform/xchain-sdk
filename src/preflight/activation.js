@@ -31,43 +31,43 @@ const ACTIVATION_MIRRORS = Object.freeze({
     LIST_ADDRESS_REF: Object.freeze({
         key: 'list_address_ref_activation.LIST_ADDRESS_REF_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 154777, 'LTC:testnet': 4905004,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 154777, 'LTC:testnet': 4905004,
             'DOGE:testnet': 67956922, testnet: 'UNARMED', regtest: 0 }),
     }),
     LIST_TICK_COIN: Object.freeze({
         key: 'list_tick_coin_activation.LIST_TICK_COIN_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 154777, 'LTC:testnet': 4905004,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 154777, 'LTC:testnet': 4905004,
             'DOGE:testnet': 67956922, testnet: 'UNARMED', regtest: 0 }),
     }),
     LIST_REFERENCE_VALIDITY: Object.freeze({
         key: 'list_reference_validity_activation.LIST_REFERENCE_REQUIRES_VALID_LIST',
         unit: 'height',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 155001, 'LTC:testnet': 4906040,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 155001, 'LTC:testnet': 4906040,
             'DOGE:testnet': 67962387, testnet: 'UNARMED', regtest: 0 }),
     }),
     LIST_META: Object.freeze({
         key: 'list_meta_activation.LIST_META_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 155001, 'LTC:testnet': 4906040,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 155001, 'LTC:testnet': 4906040,
             'DOGE:testnet': 67962387, testnet: 'UNARMED', regtest: 0 }),
     }),
     DISPENSER_SETTLEMENT_PRICE: Object.freeze({
         key: 'dispenser_settlement_price_activation.DISPENSER_SETTLEMENT_PRICE_ACTIVATION',
         unit: 'time',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 1791061097, 'LTC:testnet': 1791061097,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 1791061097, 'LTC:testnet': 1791061097,
             'DOGE:testnet': 1791061097, testnet: 'UNARMED', regtest: 0 }),
     }),
     TICK_NAMESPACE: Object.freeze({
         key: 'tick_namespace_activation.TICK_NAMESPACE_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 154567, 'LTC:testnet': 4903068,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 154567, 'LTC:testnet': 4903068,
             'DOGE:testnet': 67951140, testnet: 'UNARMED', regtest: 0 }),
     }),
     TOKEN_BRIDGE: Object.freeze({
         key: 'token_bridge_activation.TOKEN_BRIDGE_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 154567, 'LTC:testnet': 4903068,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 154567, 'LTC:testnet': 4903068,
             'DOGE:testnet': 67951140, testnet: 'UNARMED', regtest: 0 }),
     }),
     // Pre-flight refuses a non-numeral amount where this is armed (numeric.js), so the
@@ -75,20 +75,20 @@ const ACTIVATION_MIRRORS = Object.freeze({
     AMOUNT_REPRESENTABILITY: Object.freeze({
         key: 'amount_representability_activation.AMOUNT_REPRESENTABILITY_ACTIVATION',
         unit: 'time',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 1791061097, 'LTC:testnet': 1791061097,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 1791061097, 'LTC:testnet': 1791061097,
             'DOGE:testnet': 1791061097, testnet: 'UNARMED', regtest: 0 }),
     }),
     // batch_limits/airdrop_legs.js reads this row when weighing AIRDROP sub-commands.
     BATCH_AIRDROP_LEG_WEIGHT: Object.freeze({
         key: 'batch_airdrop_leg_weight_activation.BATCH_AIRDROP_LEG_WEIGHT_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 157295, 'LTC:testnet': 4930117,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 157295, 'LTC:testnet': 4930117,
             'DOGE:testnet': 68015000, testnet: 'UNARMED', regtest: 0 }),
     }),
     SAME_TOKEN_OFFER_REFUSAL: Object.freeze({
         key: 'same_token_offer_refusal_activation.SAME_TOKEN_OFFER_REFUSAL_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:testnet': 158557, 'LTC:testnet': 4949697,
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 158557, 'LTC:testnet': 4949697,
             'DOGE:testnet': 68035864, testnet: 'UNARMED', regtest: 0 }),
     }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
@@ -129,7 +129,7 @@ const DISCLOSURE_MIRRORS = Object.freeze({
     ORDER_GET_ADDRESS_COIN: Object.freeze({
         key: 'ORDER_GET_ADDRESS_COIN',
         unit: 'time',
-        table: Object.freeze({ mainnet: 'UNARMED', testnet: 1794873600, regtest: 0 }),
+        table: Object.freeze({ mainnet: 0, testnet: 1794873600, regtest: 0 }),
     }),
 });
 

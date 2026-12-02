@@ -70,7 +70,7 @@ function canonicalExports(ctx, what = 'the archive MATCH_COUNT activation mirror
 describe('archive MATCH_COUNT activation mirror', function () {
     it('pins the activation map', function () {
         assert.deepStrictEqual(ARCHIVE_MATCH_COUNT_ACTIVATION, {
-            mainnet: 9999999999,
+            mainnet: 0,
             'BTC:testnet': 155001,
             'LTC:testnet': 4906040,
             'DOGE:testnet': 67962387,
@@ -82,7 +82,9 @@ describe('archive MATCH_COUNT activation mirror', function () {
             /const ARCHIVE_MATCH_COUNT_ACTIVATION = \{[\s\S]*?\n\};/
         )[0];
         assert.doesNotMatch(mapSource, /9999999999/);
-        assert.strictEqual((mapSource.match(/\bUNARMED\b/g) || []).length, 2);
+        // Mainnet is armed from genesis (MR-61); only the bare testnet fallback keeps the sentinel.
+        assert.match(mapSource, /\n {4}mainnet: 0,\n/);
+        assert.strictEqual((mapSource.match(/\bUNARMED\b/g) || []).length, 1);
     });
 
     it('matches the documentation canon', function () {

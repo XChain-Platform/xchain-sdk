@@ -312,7 +312,7 @@ const ANCHOR_ACTIVATION = {
 const { UNARMED } = require('../consensus/gate_registry/core.js');
 
 const ARCHIVE_MATCH_COUNT_ACTIVATION = {
-    mainnet: UNARMED,
+    mainnet: 0,
     'BTC:testnet': 155001,
     'LTC:testnet': 4906040,
     'DOGE:testnet': 67962387,

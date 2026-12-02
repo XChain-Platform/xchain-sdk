@@ -85,6 +85,10 @@ commit, not a re-pin back.
 
 **Pins taken at indexer commit:** `34b92689b`
 
+(Not re-anchored 2026-12-01. The `issue` pin alone moves to `3651b42a`, the hash of indexer
+`33be265e9`, where the MR-61 lockstep arms CHILD_TOKEN_INDEPENDENT_EDITS on mainnet; the review
+log below says what was read. The anchor stays on `34b92689b`.)
+
 (Not re-anchored 2026-12-01. The `send` pin alone moves to `6b817d5a`, the hash of indexer
 `ae7609e22`, where a multi-leg SEND reads and writes its legs in bulk; the review log below
 says what was read. The anchor stays on `34b92689b`.)
@@ -665,7 +669,7 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/send.js` (SEND) | `src/actions/send/` | `6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348` |
 | `checks/mint.js` | `src/actions/mint/` | `8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53` |
-| `checks/issue.js` | `src/actions/issue/` | `259d00551b5985147a3f253245fb6705362dd53fc248d468b69979f77f93c978` |
+| `checks/issue.js` | `src/actions/issue/` | `3651b42a47157dda4465e95c3e8e84b1de1be3f32d643ad9c5bf72882a6598d4` |
 | `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `65209162a134ea9d067ccff5e0ed5127bdc3397ec72ff9efde2ef7cb86542a3a` |
 | `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `302ff0ba22c0ce8953db67b2eea23223162e4823302bd191ad8058ac52824cdc` |
 | `checks/trading.js` (ORDER) | `src/actions/order/` | `faa64e31b2a882a6f337db72069b5b5bb8e0ef253f8a15916d5c1626b5d1088b` |
@@ -703,6 +707,28 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-01 - the MR-61 mainnet arming moves CHILD_TOKEN_INDEPENDENT_EDITS and the mirrored rows
+
+The `issue` pin moves from `259d0055` to `3651b42a`, hashed from the committed indexer tree at
+`33be265e9` (the MR-61 lockstep hand worktree) by
+`node bin/preflight_handler_dirs.js <indexer> src/actions/issue/` and read against the anchor
+`34b92689b`. The whole mapped diff is one line in `issue/tick_rules.js`: the
+`CHILD_TOKEN_INDEPENDENT_EDITS_ACTIVATION` height gate moves its mainnet entry from `UNARMED` to
+`0`, so the loosening described in the 2026-10-20 entry below is active from genesis on mainnet.
+Testnet and regtest entries do not move. `checks/issue.js` never judged parent ownership or parent
+escrow for a dotted child, so it raises no refusal this removes. NO CLIENT CHECK MOVES for this row.
+
+The same lockstep arms every mainnet entry of the mirrored activation rows at `0`, matching the
+armed indexer: LIST_ADDRESS_REF, LIST_TICK_COIN, LIST_REFERENCE_VALIDITY, LIST_META,
+DISPENSER_SETTLEMENT_PRICE, TICK_NAMESPACE, TOKEN_BRIDGE, AMOUNT_REPRESENTABILITY,
+BATCH_AIRDROP_LEG_WEIGHT and SAME_TOKEN_OFFER_REFUSAL in `activation.js`, and the
+ORDER_GET_ADDRESS_COIN time row (indexer `flag_times.js` `ORDER_GET_ADDRESS_COIN_MAINNET_TIME = 0`).
+Only the bare `testnet` key keeps `UNARMED`. This supersedes every earlier entry that calls one of
+these rows unarmed on mainnet, the 2026-11-27 LIST_TICK_COIN entry included.
+
+**Direction: WIDENS rejection on mainnet** for the mirrored rows, which now refuse there from
+genesis, and LOOSENS the dotted-child edit path on mainnet. One row re-pins and the anchor stays.
 
 ### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk
 
