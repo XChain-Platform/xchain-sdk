@@ -111,6 +111,38 @@ function createActionRequest(result, encoderOpts) {
     return request;
 }
 
+function actionVersion(sdk, params) {
+    if (!params || typeof params !== 'object') return null;
+    for (const key of Object.keys(params)) {
+        if (sdk.util.camelToUpperSnake(key) === 'VERSION') return String(params[key]);
+    }
+    return null;
+}
+
+function preservesXbridgeTick(sdk, action, params) {
+    if (String(action || '').toUpperCase() !== 'XBRIDGE') return false;
+    return actionVersion(sdk, params) === '3' || actionVersion(sdk, params) === '4';
+}
+
+function resolveActionTickParams(sdk, action, params) {
+    if (preservesXbridgeTick(sdk, action, params)) return params;
+    return sdk.tickResolver.resolveActionParams(action, params);
+}
+
+function scopeXbridgeTickResolution(sdk) {
+    const baseResolver = sdk.tickResolver;
+    const tickResolver = Object.create(baseResolver);
+    Object.defineProperty(tickResolver, 'resolveActionParams', {
+        value(action, params) {
+            if (preservesXbridgeTick(sdk, action, params)) return params;
+            return baseResolver.resolveActionParams(action, params);
+        }
+    });
+    const scoped = Object.create(sdk);
+    Object.defineProperty(scoped, 'tickResolver', { value: tickResolver });
+    return scoped;
+}
+
 // Keep action delegates together so the public action surface stays easy to audit.
 module.exports = {
 
@@ -128,7 +160,7 @@ module.exports = {
         // returns a fresh shallow copy, so chaining them never mutates the caller's
         // data object.
         if (data && data.params) {
-            let params = await this.tickResolver.resolveActionParams(data.action, data.params);
+            let params = await resolveActionTickParams(this, data.action, data.params);
             params = await this.addressResolver.resolveActionParams(data.action, params);
             data = Object.assign({}, data, { params });
         }
@@ -162,7 +194,8 @@ module.exports = {
     async submitAction(actionData, encoderOpts, opts) {
         let utxos = encoderOpts && encoderOpts.utxos;
         let scoped = Array.isArray(utxos) && utxos.length > 0 && !(opts && typeof opts.signer === 'function');
-        let mgr = new LifecycleManager(scoped ? scopeSigningToUtxos(this, utxos) : this);
+        let sdk = scoped ? scopeSigningToUtxos(this, utxos) : this;
+        let mgr = new LifecycleManager(scopeXbridgeTickResolution(sdk));
         return mgr.submitAction(actionData, encoderOpts, opts);
     },
 
