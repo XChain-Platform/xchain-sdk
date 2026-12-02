@@ -536,6 +536,54 @@
     },
     "test/unit/cosigner/cosigner_hardening2.test/01_g9_allowed_destinations_enforceability.test.js": {
       "G9: allowedDestinations enforceability pins the 8-of-72 figure the G9 rationale quotes, derived from the format table": "G9: allowedDestinations enforceability pins the decoder-reachable figure the G9 rationale quotes, derived from the format table"
+    },
+    "test/unit/consensus/anchor_fold_registry_rows.test.js": {
+      "anchor fold activation registry rows keeps both entries inactive below the sentinel": "anchor fold activation registry rows arms mainnet while keeping bare testnet inactive",
+      "anchor fold activation registry rows pins both activation maps inert by default": "anchor fold activation registry rows pins both activation maps with mainnet armed"
+    },
+    "test/unit/consensus/state_subtree_constants.test.js": {
+      "SPV sub-tree activation constants: client export @regression the maps carry EXACTLY the fleet-armed set, and NOTHING on mainnet": "SPV sub-tree activation constants: client export @regression the maps carry EXACTLY the fleet-armed set, including the per-coin mainnet keys armed at key collation"
+    },
+    "test/unit/preflight/activation/activation_disclosures.test.js": {
+      "pre-flight ISSUE disclosures read the tick-namespace and token-bridge mirrors the same create on mainnet says this chain is not armed": "pre-flight ISSUE disclosures read the tick-namespace and token-bridge mirrors the same create on mainnet says the rule is active from genesis there"
+    },
+    "test/unit/preflight/checks/trading_order_get_address_coin.test.js": {
+      "pre-flight ORDER cross-chain GET_ADDRESS against GET_COIN adds nothing on a network where the gate is unarmed": "pre-flight ORDER cross-chain GET_ADDRESS against GET_COIN refuses a local-chain GET_ADDRESS on mainnet, where the gate is active from genesis",
+      "pre-flight ORDER cross-chain GET_ADDRESS against GET_COIN pins the gate as unarmed on mainnet, armed on testnet and active from genesis on regtest": "pre-flight ORDER cross-chain GET_ADDRESS against GET_COIN pins the gate as active from genesis on mainnet and regtest, armed on testnet"
+    },
+    "test/unit/preflight/checks/trading_same_token_offer.test.js": {
+      "pre-flight ORDER and SWAP same-token offer refusal accepts equal token ids while the network is unarmed": "pre-flight ORDER and SWAP same-token offer refusal accepts equal token ids below the BTC testnet height gate"
+    },
+    "test/unit/preflight/constants/constants.test/05_mirrored_activation_rows.test.js": {
+      "pre-flight drift gate: mirrored activation rows fails when mainnet is armed from genesis": "pre-flight drift gate: mirrored activation rows fails when mainnet is disarmed off genesis",
+      "pre-flight drift gate: tick-namespace and token-bridge rows fails when the indexer arms mainnet for either row": "pre-flight drift gate: tick-namespace and token-bridge rows fails when the indexer moves or disarms mainnet for either row"
+    },
+    "test/unit/preflight/issue/issue_tick_coin_prefix.test.js": {
+      "ISSUE coin-qualified tick prefix pre-flight passes the same prefixes while the gate is unarmed on mainnet": "ISSUE coin-qualified tick prefix pre-flight blocks the same prefixes on mainnet, where the gate is active from genesis"
+    },
+    "test/unit/preflight/representability/amount_representability.test.js": {
+      "amount representability: refused where armed, declared where not ISSUE refuses a radix MAX_SUPPLY where armed and declares it on mainnet": "amount representability: refused where armed, declared where not ISSUE refuses a radix MAX_SUPPLY where armed, mainnet included, and declares it where unarmed",
+      "amount representability: refused where armed, declared where not MINT accepts it on mainnet, which is unarmed, and declares the rule": "amount representability: refused where armed, declared where not MINT refuses it on mainnet, active from genesis, and files no declaration",
+      "amount representability: the actions the lane measured as false accepts AIRDROP refuses a non-numeral amount where armed and declares it on mainnet": "amount representability: the actions the lane measured as false accepts AIRDROP refuses a non-numeral amount on regtest and mainnet and declares it where unarmed",
+      "amount representability: the actions the lane measured as false accepts DESTROY refuses a non-numeral amount where armed and declares it on mainnet": "amount representability: the actions the lane measured as false accepts DESTROY refuses a non-numeral amount on regtest and mainnet and declares it where unarmed",
+      "amount representability: the actions the lane measured as false accepts DIVIDEND refuses a non-numeral amount where armed and declares it on mainnet": "amount representability: the actions the lane measured as false accepts DIVIDEND refuses a non-numeral amount on regtest and mainnet and declares it where unarmed",
+      "amount representability: the actions the lane measured as false accepts ORDER refuses a non-numeral amount where armed and declares it on mainnet": "amount representability: the actions the lane measured as false accepts ORDER refuses a non-numeral amount on regtest and mainnet and declares it where unarmed",
+      "amount representability: the actions the lane measured as false accepts SEND refuses a non-numeral amount where armed and declares it on mainnet": "amount representability: the actions the lane measured as false accepts SEND refuses a non-numeral amount on regtest and mainnet and declares it where unarmed",
+      "amount representability: the actions the lane measured as false accepts SWAP refuses a non-numeral amount where armed and declares it on mainnet": "amount representability: the actions the lane measured as false accepts SWAP refuses a non-numeral amount on regtest and mainnet and declares it where unarmed"
+    },
+    "test/unit/protocol/batch_limits.test.js": {
+      "batch_limits: AIRDROP weighs per leg at the BATCH_AIRDROP_LEG_WEIGHT gate keeps a multi-leg AIRDROP flat at 25 below the gate, on testnet and mainnet": "batch_limits: AIRDROP weighs per leg at the BATCH_AIRDROP_LEG_WEIGHT gate keeps a multi-leg AIRDROP flat at 25 on the unarmed bare testnet row, per leg on mainnet",
+      "batch_limits: AIRDROP weighs per leg at the BATCH_AIRDROP_LEG_WEIGHT gate mirrors the gate row: unarmed on mainnet and testnet, genesis on regtest": "batch_limits: AIRDROP weighs per leg at the BATCH_AIRDROP_LEG_WEIGHT gate mirrors the gate row: genesis on mainnet and regtest, bare testnet unarmed",
+      "batch_limits: AIRDROP weighs per leg at the BATCH_AIRDROP_LEG_WEIGHT gate uses coin-first lookup and stays flat for a bare or unarmed network": "batch_limits: AIRDROP weighs per leg at the BATCH_AIRDROP_LEG_WEIGHT gate uses coin-first lookup, stays flat on the bare testnet row and weighs mainnet per leg"
+    },
+    "test/unit/protocol/light/light.test/anchor_bundle_order_helpers.test.js": {
+      "ANCHOR bundle order enforcement helper is inactive on unarmed networks and armed on testnet from the v0.21.3 DOGE height": "ANCHOR bundle order enforcement helper is armed on mainnet and on testnet from the v0.21.3 DOGE height"
+    },
+    "test/unit/utils/address_resolver_list_items.test.js": {
+      "AddressResolver LIST items leaves items untouched on an unarmed mainnet": "AddressResolver LIST items compacts TYPE 2 create items on mainnet, where the gate is active from genesis"
+    },
+    "test/unit/utils/list_tick_compaction.test.js": {
+      "LIST ticker item compaction does not compact on an unarmed mainnet": "LIST ticker item compaction does not compact on the unarmed bare testnet plane"
     }
   }
 }
