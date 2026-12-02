@@ -1968,10 +1968,10 @@
       "bridge: SDK/indexer address-parameter parity covers every coin the SDK registry knows, on every network",
       "bridge: SDK/indexer address-parameter parity the hand-written indexer table equals the hashed coin registry, byte for byte"
     ],
-    "39858f72b81694ad": [
+    "145ea73490e29c15": [
       "anchor fold activation registry rows arms both regtest entries from the shared variable",
-      "anchor fold activation registry rows keeps both entries inactive below the sentinel",
-      "anchor fold activation registry rows pins both activation maps inert by default",
+      "anchor fold activation registry rows arms mainnet while keeping bare testnet inactive",
+      "anchor fold activation registry rows pins both activation maps with mainnet armed",
       "anchor fold activation registry rows ships the shared row pair atomically"
     ],
     "39fe2ed29221c6ad": [
@@ -2416,9 +2416,9 @@
       "final numeric field validators rejects minimum depth \"1.5\"",
       "final numeric field validators uses the validator numeric predicate for VALUE"
     ],
-    "480d3f9cba3f934c": [
+    "f5fcbea232a591dc": [
       "ANCHOR bundle order enforcement helper is active on regtest at height zero and later",
-      "ANCHOR bundle order enforcement helper is inactive on unarmed networks and armed on testnet from the v0.21.3 DOGE height",
+      "ANCHOR bundle order enforcement helper is armed on mainnet and on testnet from the v0.21.3 DOGE height",
       "ANCHOR bundle order enforcement helper is inactive without a finite numeric height",
       "ANCHOR bundle order refusal helper accepts sorted sections and signature pairs",
       "ANCHOR bundle order refusal helper accepts tied sections and signature pairs",
@@ -8060,11 +8060,10 @@
       "XChainSDK createAction the shared option list covers every optional field createTx maps",
       "XChainSDK createAction withholds checked P2SH and P2WSH funding legs for managed submission"
     ],
-    "f9fd3e0e8a60cde7": [
+    "0910f2469ec80973": [
       "CheckpointVerifier (SDK) SPV Phase 2: a post-flag-day rooted checkpoint commits the roots and verifies",
       "CheckpointVerifier (SDK) a tampered field invalidates every signature",
       "CheckpointVerifier (SDK) an empty validator set can never be valid",
-      "CheckpointVerifier (SDK) canonical string matches the ANCHOR spec byte-for-byte",
       "CheckpointVerifier (SDK) fetchAndVerifyCheckpoint verifies locally and ignores the server verdict",
       "CheckpointVerifier (SDK) floors quorum at a simple majority: N=3 requires 2, not bare 2f+1=1",
       "CheckpointVerifier (SDK) rejects below quorum, unknown signers, and duplicated pubkeys",
@@ -8080,6 +8079,9 @@
       "CheckpointVerifier - stake-weighted quorum (SDK) weighted regime fails closed on a blank source or a negative weight",
       "CheckpointVerifier - stake-weighted quorum (SDK) weighted regime fails closed when only SOME of the set carries a weight",
       "CheckpointVerifier - stake-weighted quorum (SDK) weighted regime fails closed when the set carries no weight/source"
+    ],
+    "1a29796998486842": [
+      "CheckpointVerifier (SDK) canonical string matches the ANCHOR spec byte-for-byte"
     ],
     "fb72c4e596b1edf1": [
       "BATCH pre-flight (Tier 1 sub-command verdicts) end to end through sdk.preflight() THE TRAP: a batch whose only command the chain rejects does not report a pass",
@@ -8343,9 +8345,10 @@
         "test/unit/coins/fee_payment_mode_parity.test.js": "c1a216842cf0b824",
         "test/unit/coins/fee_payment_mode_registry.test.js": "42145816c16b7c8c",
         "test/unit/consensus/anchor_bundle_order_gate_pin.test.js": "4d1ead3895106afb",
-        "test/unit/consensus/anchor_fold_registry_rows.test.js": "39858f72b81694ad",
+        "test/unit/consensus/anchor_fold_registry_rows.test.js": "145ea73490e29c15",
         "test/unit/consensus/archive_match_count_mirror.test.js": "966436d371b81563",
-        "test/unit/consensus/checkpoint.test.js": "f9fd3e0e8a60cde7",
+        "test/unit/consensus/checkpoint.test.js": "0910f2469ec80973",
+        "test/unit/consensus/checkpoint.test/mainnet_armed.test.js": "1a29796998486842",
         "test/unit/consensus/checkpoint_commitment_twin_parity.test.js": "c8085a349f536188",
         "test/unit/consensus/checkpoint_forged_set.test.js": "eec351b69296258e",
         "test/unit/consensus/consensus_primitive_conformance.test.js": "a992e00386bec5d1",
@@ -8607,7 +8610,7 @@
         "test/unit/protocol/light/light.test/12_spv_phase_4_locked_balance_refusal_envelope.test.js": "95dc7d50624b5995",
         "test/unit/protocol/light/light.test/12_validator_set_exact_total.test.js": "7a3deedf53015c84",
         "test/unit/protocol/light/light.test/anchor_bundle_order.test.js": "e082fc71f6438b42",
-        "test/unit/protocol/light/light.test/anchor_bundle_order_helpers.test.js": "480d3f9cba3f934c",
+        "test/unit/protocol/light/light.test/anchor_bundle_order_helpers.test.js": "f5fcbea232a591dc",
         "test/unit/protocol/light/light.test/anchor_v3_bundle_order.test.js": "567b49dd3d5eae61",
         "test/unit/protocol/light/light.test/chain_qualified_anchor_gates.test.js": "c2f27b76bd90ffcd",
         "test/unit/protocol/light/light_anchor_v3.test.js": "8746fd5d70e8b944",
@@ -9006,9 +9009,10 @@
         "test/unit/coins/fee_payment_mode_parity.test.js": "c1a216842cf0b824",
         "test/unit/coins/fee_payment_mode_registry.test.js": "42145816c16b7c8c",
         "test/unit/consensus/anchor_bundle_order_gate_pin.test.js": "4d1ead3895106afb",
-        "test/unit/consensus/anchor_fold_registry_rows.test.js": "39858f72b81694ad",
+        "test/unit/consensus/anchor_fold_registry_rows.test.js": "145ea73490e29c15",
         "test/unit/consensus/archive_match_count_mirror.test.js": "966436d371b81563",
-        "test/unit/consensus/checkpoint.test.js": "f9fd3e0e8a60cde7",
+        "test/unit/consensus/checkpoint.test.js": "0910f2469ec80973",
+        "test/unit/consensus/checkpoint.test/mainnet_armed.test.js": "1a29796998486842",
         "test/unit/consensus/checkpoint_commitment_twin_parity.test.js": "c8085a349f536188",
         "test/unit/consensus/checkpoint_forged_set.test.js": "eec351b69296258e",
         "test/unit/consensus/consensus_primitive_conformance.test.js": "a992e00386bec5d1",
@@ -9269,7 +9273,7 @@
         "test/unit/protocol/light/light.test/12_spv_phase_4_locked_balance_refusal_envelope.test.js": "95dc7d50624b5995",
         "test/unit/protocol/light/light.test/12_validator_set_exact_total.test.js": "7a3deedf53015c84",
         "test/unit/protocol/light/light.test/anchor_bundle_order.test.js": "e082fc71f6438b42",
-        "test/unit/protocol/light/light.test/anchor_bundle_order_helpers.test.js": "480d3f9cba3f934c",
+        "test/unit/protocol/light/light.test/anchor_bundle_order_helpers.test.js": "f5fcbea232a591dc",
         "test/unit/protocol/light/light.test/anchor_v3_bundle_order.test.js": "567b49dd3d5eae61",
         "test/unit/protocol/light/light.test/chain_qualified_anchor_gates.test.js": "c2f27b76bd90ffcd",
         "test/unit/protocol/light/light_anchor_v3.test.js": "8746fd5d70e8b944",
