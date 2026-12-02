@@ -130,7 +130,7 @@ function fallbackExplorer(receiver, chainId) {
     return new ExplorerClient({
         network: chainId,
         explorerUrl: bound.explorerUrl || config.env.explorerUrl()
-            || (explorerPort ? undefined : defaults.explorerUrl),
+            || (bound.explorerPort ? undefined : defaults.explorerUrl),
         explorerPort: explorerPort ? parseInt(explorerPort, 10) : undefined,
         timeout: bound.timeout,
         hooks: bound.hooks,

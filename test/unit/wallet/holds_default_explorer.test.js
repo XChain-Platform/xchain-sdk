@@ -112,6 +112,45 @@ async function buildsChainSpecificClientWithSdkTransport() {
     assert.strictEqual(clients[0].timeout, 1234);
 }
 
+async function keepsPublicExplorerForStandaloneEnvPort() {
+    const clients = stubBalanceReads();
+    process.env.EXPLORER_PORT = '9999';
+    const expected = new XChainSDK({ network: NETWORK }).explorer.client.defaults.baseURL;
+    const auth = new AuthUtils(NETWORK);
+
+    await auth.holdsAtLeast('address', 'ACCESS', '1', { chainId: NETWORK });
+
+    assert.strictEqual(clients.length, 1);
+    assert.strictEqual(clients[0].client.defaults.baseURL, expected);
+    assert.strictEqual(expected, 'https://explorer.xchain.io');
+}
+
+async function keepsPublicExplorerForCrossChainEnvPort() {
+    const clients = stubBalanceReads();
+    process.env.EXPLORER_PORT = '9999';
+    const sdk = new XChainSDK({ network: NETWORK });
+    const expected = new XChainSDK({ network: 'litecoin-mainnet' }).explorer.client.defaults.baseURL;
+
+    await sdk.auth.holdsAtLeast('address', 'ACCESS', '1', { chainId: 'litecoin-mainnet' });
+
+    assert.strictEqual(clients.length, 1);
+    assert.notStrictEqual(clients[0], sdk.explorer);
+    assert.strictEqual(clients[0].coin, 'LTC');
+    assert.strictEqual(clients[0].client.defaults.baseURL, expected);
+    assert.strictEqual(expected, 'https://explorer.xchain.io');
+}
+
+async function keepsLocalhostForExplorerPortOption() {
+    const clients = stubBalanceReads();
+    const sdk = new XChainSDK({ network: NETWORK, explorerPort: 9999 });
+
+    await sdk.auth.holdsAtLeast('address', 'ACCESS', '1', { chainId: 'litecoin-mainnet' });
+
+    assert.strictEqual(clients.length, 1);
+    assert.notStrictEqual(clients[0], sdk.explorer);
+    assert.strictEqual(clients[0].client.defaults.baseURL, 'http://localhost:9999');
+}
+
 describe('AuthUtils.holdsAtLeast() default explorer', function () {
     beforeEach(saveAndClearExplorerEnv);
     afterEach(restoreExplorerEnv);
@@ -119,4 +158,7 @@ describe('AuthUtils.holdsAtLeast() default explorer', function () {
     it('keeps the SDK explorer link live', keepsSdkExplorerLinkLive);
     it('uses the environment explorer for standalone regtest auth', usesEnvironmentExplorerForStandaloneAuth);
     it('builds a chain-specific client with the SDK transport settings', buildsChainSpecificClientWithSdkTransport);
+    it('keeps the public explorer for a standalone env port', keepsPublicExplorerForStandaloneEnvPort);
+    it('keeps the public explorer for a cross-chain env port', keepsPublicExplorerForCrossChainEnvPort);
+    it('keeps localhost for an explorer port option', keepsLocalhostForExplorerPortOption);
 });

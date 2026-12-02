@@ -49,6 +49,8 @@ const { applyTier1 } = require('./index/tier1_findings.js');
 // lazy require to break. The INSTANCE stays lazy below; only the class moved.
 const Actions = require('../actions/index.js');
 
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 // Virtual actions have no user-encodable wire FORMAT (they are settled
 // on-chain by other means) but the wallet still needs a pre-flight for
 // them. DISPENSE (buying from a dispenser: the user sends native coin,
@@ -217,6 +219,13 @@ function coalesceIdentity(parsed, actionData) {
     return String(parsed.actionString) + '#' + crypto.createHash('sha256').update(body).digest('hex');
 }
 
+function normalizeTimeoutMs(value) {
+    const timeout = typeof value === 'number' ? value
+        : (typeof value === 'string' && value.trim() ? Number(value) : NaN);
+    if (!Number.isFinite(timeout) || timeout <= 0) return DEFAULT_TIMEOUT_MS;
+    return Math.min(timeout, MAX_TIMER_MS);
+}
+
 async function runPreflight(sdk, actionData, opts = {}) {
     const mode = resolveMode(opts.preflight, sdk._preflightMode);
     if (mode === false) return null;
@@ -226,7 +235,7 @@ async function runPreflight(sdk, actionData, opts = {}) {
     const identity = coalesceIdentity(parsed, actionData);
 
     const chain = opts.chain || opts.chainId || (sdk.config && sdk.config.network) || null;
-    const timeoutMs = opts.timeoutMs || DEFAULT_TIMEOUT_MS;
+    const timeoutMs = normalizeTimeoutMs(opts.timeoutMs);
 
     // The producer is shared by every coalesced joiner, so it must not run
     // under the signal of whichever caller happened to create it: that
@@ -326,4 +335,6 @@ function attach(sdk, option) {
     sdk.preflight.mode = sdk._preflightMode;
 }
 
-module.exports = { attach, runPreflight, normalizeInput, resolveMode, computeVerdict, applyTier1 };
+module.exports = {
+    attach, runPreflight, normalizeInput, resolveMode, computeVerdict, applyTier1, normalizeTimeoutMs,
+};

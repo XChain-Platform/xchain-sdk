@@ -15,6 +15,8 @@
 const { expect } = require('chai');
 const sinon = require('sinon');
 const { mockSdk } = require('./helpers/mock.js');
+const { normalizeTimeoutMs } = require('../../../src/preflight/index.js');
+const { DEFAULT_TIMEOUT_MS } = require('../../../src/preflight/constants.js');
 
 const DEST = 'mxNAZQtCRBG3dYu2ufVxSsc7V3c8jh9HDM';
 const SOURCE = 'n4LCDuwBxvTXAGQuswuTDAicNxtgUwxjDa';
@@ -55,6 +57,18 @@ function registerRealClockCases() {
         expect(checks).to.include('BALANCE_LOOKUP');
     });
 
+    it('a numeric string uses the same overall budget', async function () {
+        const budget = 300;
+        const { sdk, calls } = stalledSdk();
+        const r = await sdk.preflight(ACTION,
+            { source: SOURCE, bypassCache: true, preflight: 'report', timeoutMs: String(budget) });
+
+        expect(r.elapsedMs).to.be.below(budget * 1.5);
+        expect(calls.getToken).to.equal(1);
+        expect(calls.getBalances).to.equal(0);
+        expect(unverifiedChecks(r)).to.include('BALANCE_LOOKUP');
+    });
+
     it('a read due after the budget is spent is unverified at once and never sent', async function () {
         const { sdk, calls } = stalledSdk();
         const r = await sdk.preflight(ACTION,
@@ -89,7 +103,6 @@ function registerFakeClockCase() {
         afterEach(function () { clock.restore(); });
 
         it('the default 4000ms budget bounds the whole run, not each read', async function () {
-            const { DEFAULT_TIMEOUT_MS } = require('../../../src/preflight/constants.js');
             const { sdk, calls } = stalledSdk();
             const t0 = Date.now();
             const pending = sdk.preflight(ACTION,
@@ -110,4 +123,14 @@ function registerFakeClockCase() {
 describe('pre-flight timeout is one overall budget', function () {
     registerRealClockCases();
     registerFakeClockCase();
+
+    it('normalizes invalid and oversized timeout values', function () {
+        for (const value of [0, -1, NaN, Infinity, 'abc', '', null, undefined, true, {}]) {
+            expect(normalizeTimeoutMs(value), String(value)).to.equal(DEFAULT_TIMEOUT_MS);
+        }
+        for (const [value, expected] of [[3000, 3000], ['3000', 3000], [' 3000 ', 3000], [1.5, 1.5]]) {
+            expect(normalizeTimeoutMs(value), String(value)).to.equal(expected);
+        }
+        expect(normalizeTimeoutMs(1e12)).to.equal(2 ** 31 - 1);
+    });
 });
