@@ -41,11 +41,11 @@ describe('anchor fold activation registry rows', function () {
         assert.ok(present.length === 0 || present.length === 2);
     });
 
-    it('pins both activation maps inert by default', function () {
+    it('pins both activation maps with mainnet armed', function () {
         withEnv(undefined, () => {
             for (const key of KEYS) {
                 assert.deepStrictEqual(gates.get(key), {
-                    mainnet: 9999999999,
+                    mainnet: 0,
                     'BTC:testnet': 155001,
                     'LTC:testnet': 4906040,
                     'DOGE:testnet': 67962387,
@@ -62,10 +62,11 @@ describe('anchor fold activation registry rows', function () {
         });
     });
 
-    it('keeps both entries inactive below the sentinel', function () {
+    it('arms mainnet while keeping bare testnet inactive', function () {
         withEnv(undefined, () => {
             for (const key of KEYS) {
-                assert.strictEqual(gates.activeAt(key, 'mainnet', null, 99999999, null), false);
+                assert.strictEqual(gates.activeAt(key, 'mainnet', null, -1, null), false);
+                assert.strictEqual(gates.activeAt(key, 'mainnet', null, 0, null), true);
                 assert.strictEqual(gates.activeAt(key, 'testnet', null, 99999999, null), false);
             }
         });

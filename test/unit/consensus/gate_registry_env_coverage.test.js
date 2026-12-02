@@ -107,7 +107,8 @@ describe('gate registry env view covers the regtest arming grammar', function ()
         assert.strictEqual(gates.activeAt(key, 'regtest', 'BTC', 0, null), true);
         assert.strictEqual(gates.activeAt(key, 'testnet', 'BTC', 158556, null), false);
         assert.strictEqual(gates.activeAt(key, 'testnet', 'BTC', 158557, null), true);
-        assert.strictEqual(gates.activeAt(key, 'mainnet', 'BTC', 9999999999, null), false);
+        assert.strictEqual(gates.activeAt(key, 'mainnet', 'BTC', -1, null), false);
+        assert.strictEqual(gates.activeAt(key, 'mainnet', 'BTC', 0, null), true);
     });
 
     it('resolves the checkpoint supersede gate at the BTC snapshot block', function () {
@@ -115,6 +116,7 @@ describe('gate registry env view covers the regtest arming grammar', function ()
         assert.strictEqual(gates.activeAt(key, 'regtest', 'BTC', 0, null), true);
         assert.strictEqual(gates.activeAt(key, 'testnet', 'BTC', 158556, null), false);
         assert.strictEqual(gates.activeAt(key, 'testnet', 'BTC', 158557, null), true);
-        assert.strictEqual(gates.activeAt(key, 'mainnet', 'BTC', 9999999999, null), false);
+        assert.strictEqual(gates.activeAt(key, 'mainnet', 'BTC', -1, null), false);
+        assert.strictEqual(gates.activeAt(key, 'mainnet', 'BTC', 0, null), true);
     });
 });

@@ -25,7 +25,7 @@ describe('anchor bundle order activation registry pin', function () {
         assert.strictEqual(gates.has(KEY), true);
         assert.strictEqual(registry.unitOf(KEY), 'height');
         assert.deepStrictEqual(gates.get(KEY), {
-            mainnet: 9999999999,
+            mainnet: 0,
             'BTC:testnet': 155001,
             'LTC:testnet': 4906040,
             'DOGE:testnet': 67962387,
@@ -38,6 +38,7 @@ describe('anchor bundle order activation registry pin', function () {
         assert.strictEqual(gates.activeAt(KEY, 'testnet', null, 70000000, null), false);
         assert.strictEqual(gates.activeAt(KEY, 'testnet', 'DOGE', 67962386, null), false);
         assert.strictEqual(gates.activeAt(KEY, 'testnet', 'DOGE', 67962387, null), true);
-        assert.strictEqual(gates.activeAt(KEY, 'mainnet', null, 70000000, null), false);
+        assert.strictEqual(gates.activeAt(KEY, 'mainnet', null, -1, null), false);
+        assert.strictEqual(gates.activeAt(KEY, 'mainnet', null, 0, null), true);
     });
 });
