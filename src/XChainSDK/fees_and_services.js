@@ -72,14 +72,21 @@ function nativeFeeDisabled(quote) {
     return dest == null || dest === '' || /^X{34}$/.test(String(dest));
 }
 
+// A missing/stale oracle price prevents native conversion, but not XCHAIN balance payment.
+function nativeFeeOracleUnavailable(quote) {
+    if (!quote || quote.supported !== true || quote.valid !== false) return false;
+    return /^no current oracle price for [A-Z0-9._-]+\/USD \(missing or stale beyond \d+s\)$/.test(String(quote.error || ''));
+}
+
 // Decide one action's native fee outputs for every signing path, so estimateFees and submitAction cannot drift apart again.
-// An explicit payFeeInNativeCoin is strict; a registry-native chain default also tolerates a node with native fees off.
+// An explicit payFeeInNativeCoin is strict; a chain default can fall back to XCHAIN balance payment.
 async function resolveNativeFeeOutputs(sdk, actionData, opts, source) {
     if (!sdk.nativeFeeRequired(opts)) return { quote: null, outputs: [] };
     const quote = await sdk.quoteNativeFee(actionData, { source });
     const outputs = [];
     const chainDefault = typeof opts.payFeeInNativeCoin !== 'boolean';
-    if (chainDefault && nativeFeeDisabled(quote)) return { quote, outputs };
+    if (chainDefault && (nativeFeeDisabled(quote) || nativeFeeOracleUnavailable(quote)))
+        return { quote, outputs };
     appendNativeFeeOutput(quote, outputs,
         chainDefault ? ' (this chain requires a native-coin fee output by default; pass payFeeInNativeCoin:false to build without one)' : '',
         feePaymentConfig(sdk.explorer && sdk.explorer.coin));
@@ -157,8 +164,8 @@ module.exports = {
     },
 
     // Quote the native fee for an action and return the encoder customOutputs that pay it,
-    // or [] when this chain does not take the fee as a coin output. A refused quote throws
-    // before anything is composed, so no fee-forfeiting transaction is built.
+    // or [] when this chain takes the fee from XCHAIN balance. A refused quote throws unless
+    // a chain-default native quote lacks a current oracle price and can use that fallback.
     async nativeFeeOutputs(actionData, opts = {}) {
         return (await resolveNativeFeeOutputs(this, actionData, opts, opts.source)).outputs;
     },
@@ -178,10 +185,10 @@ module.exports = {
     // Native-coin protocol fee (added by default on registry-native chains, opt-in on others via
     // encoderOpts.payFeeInNativeCoin, and payFeeInNativeCoin:false opts out): pay the XCHAIN
     // protocol fee in BTC/LTC/DOGE at the USD-equivalent by adding a FEE_DESTINATION output.
-    // This runs the indexer pre-flight (quoteNativeFee) to size that output exactly and REFUSES
-    // to build a doomed tx (unsupported action / stale-or-missing oracle price). A failed
-    // native-fee action forfeits the fee on-chain, so we never produce one that can't be priced.
-    // The quote is attached as feeResult.nativeFeeQuote.
+    // This runs the indexer pre-flight (quoteNativeFee) to size that output exactly. Under the
+    // chain default, a missing/stale oracle price omits the output so the fee comes from XCHAIN
+    // balance; an explicit native opt-in and every other refusal still fail closed. The quote is
+    // attached as feeResult.nativeFeeQuote.
     async estimateFees(actionData, encoderOpts = {}) {
         let result = this.actions.createAction(actionData);
         let encoder = this.requireEncoder();
