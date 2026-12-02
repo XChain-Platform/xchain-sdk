@@ -7493,7 +7493,7 @@
       "VM Actions \u2013 round-trip serialize \u2192 verify EXECUTE fields match action string",
       "VM Actions \u2013 round-trip serialize \u2192 verify WITHDRAW fields match action string"
     ],
-    "f5126a755416b43c": [
+    "3e11df52ce67d2ac": [
       "SPV sub-tree activation constants: client export @regression GOLDEN: this repo's copy has not moved on its own",
       "SPV sub-tree activation constants: client export @regression a client reading the maps gets the SAME answer the fleet commits (arming is visible)",
       "SPV sub-tree activation constants: client export @regression answers \"off\" on every INERT chain and height, and \"on\" only for the armed one",
@@ -7501,7 +7501,7 @@
       "SPV sub-tree activation constants: client export @regression is byte-identical to xchain-indexer's copy (cross-repo consensus constant)",
       "SPV sub-tree activation constants: client export @regression is byte-identical to xchain-sync's copy (cross-repo consensus constant)",
       "SPV sub-tree activation constants: client export @regression no escrow shadow window is open, so a client never computes a leaf twice",
-      "SPV sub-tree activation constants: client export @regression the maps carry EXACTLY the fleet-armed set, including the bare mainnet key of the escrow leaf",
+      "SPV sub-tree activation constants: client export @regression the maps carry EXACTLY the fleet-armed set, including the per-coin mainnet keys armed at genesis",
       "SPV sub-tree activation constants: client export @regression the slot list matches this repo's merkle.STATE_SUBTREES tail"
     ],
     "e67939b659728f6b": [
@@ -8373,7 +8373,7 @@
         "test/unit/consensus/merkle_twin_parity.test.js": "2699736e26aa9505",
         "test/unit/consensus/regtest_env_twin.test.js": "cbad35bf1daff99f",
         "test/unit/consensus/served_checkpoint_final.test.js": "002477736b581b46",
-        "test/unit/consensus/state_subtree_constants.test.js": "f5126a755416b43c",
+        "test/unit/consensus/state_subtree_constants.test.js": "3e11df52ce67d2ac",
         "test/unit/contract/abi_core_drift.test.js": "8b4d2d1531598d1b",
         "test/unit/contract/chunk_helper.test.js": "e22290dc42295659",
         "test/unit/contract/chunk_helper/code_size.test.js": "80b9bd007d2ac9ff",
@@ -9037,7 +9037,7 @@
         "test/unit/consensus/merkle_twin_parity.test.js": "2699736e26aa9505",
         "test/unit/consensus/regtest_env_twin.test.js": "cbad35bf1daff99f",
         "test/unit/consensus/served_checkpoint_final.test.js": "002477736b581b46",
-        "test/unit/consensus/state_subtree_constants.test.js": "f5126a755416b43c",
+        "test/unit/consensus/state_subtree_constants.test.js": "3e11df52ce67d2ac",
         "test/unit/contract/abi_core_drift.test.js": "8b4d2d1531598d1b",
         "test/unit/contract/chunk_helper.test.js": "e22290dc42295659",
         "test/unit/contract/chunk_helper/code_size.test.js": "80b9bd007d2ac9ff",
