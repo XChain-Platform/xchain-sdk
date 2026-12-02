@@ -67,7 +67,7 @@ function sha256File(p){ return crypto.createHash('sha256').update(fs.readFileSyn
 
 describe('SPV sub-tree activation constants: client export @regression', function(){
 
-    it('the maps carry EXACTLY the fleet-armed set, including the per-coin mainnet keys armed at genesis', function(){
+    it('the maps carry EXACTLY the fleet-armed set, including the per-coin mainnet keys armed at key collation', function(){
         // Arming is a fleet code change that deploys before the height is reached.
         // A height arriving via an SDK release alone would tell clients a slot is
         // live on a chain whose indexers still commit it EMPTY, so this pins every
@@ -81,16 +81,17 @@ describe('SPV sub-tree activation constants: client export @regression', functio
             // Testnet armed at genesis 2026-08-20, replacing BTC:testnet's 146500 (left
             // inert by the 2026-08-10 re-genesis) and adding LTC and DOGE, which had no
             // entry at all and so were pinned by nothing before this line. The MR-61
-            // mainnet arming adds one coin-qualified mainnet key per coin at genesis.
-            contract_state_root: { 'BTC:mainnet': 0, 'LTC:mainnet': 0, 'DOGE:mainnet': 0,
+            // mainnet arming adds one coin-qualified mainnet key per coin at its key
+            // collation height, never below it, since the SMT forks over a folded key set.
+            contract_state_root: { 'BTC:mainnet': 962500, 'LTC:mainnet': 3160000, 'DOGE:mainnet': 6335000,
                                    'BTC:regtest': 10000, 'BTC:testnet': 0, 'LTC:testnet': 0, 'DOGE:testnet': 0 },
         });
         // Testnet armed at genesis 2026-08-18 (pre-launch: every feature live on testnet),
-        // and mainnet at genesis by the MR-61 arming. The gate reads only coin-qualified
-        // keys (map[coin + ':' + network]), so mainnet is armed with one key per coin,
-        // exactly as testnet; a bare `mainnet` key would be carried but read by nothing.
+        // and mainnet at each coin's Stage A (key collation) height by the MR-61 arming.
+        // The gate reads only coin-qualified keys (map[coin + ':' + network]), so mainnet is
+        // armed with one key per coin; a bare `mainnet` key would be read by nothing.
         assert.deepStrictEqual(SUB.ESCROW_LOCKED_LEAF_ACTIVATION,
-            { 'BTC:mainnet': 0, 'LTC:mainnet': 0, 'DOGE:mainnet': 0,
+            { 'BTC:mainnet': 962500, 'LTC:mainnet': 3160000, 'DOGE:mainnet': 6335000,
               'BTC:regtest': 11200, 'BTC:testnet': 0, 'LTC:testnet': 0, 'DOGE:testnet': 0 });
         // THE SHADOW MAPS ARE PINNED TOO, and they were not until A
         // shadow commits nothing, which is exactly why it looked safe to leave
@@ -101,23 +102,28 @@ describe('SPV sub-tree activation constants: client export @regression', functio
         // an unreviewed entry is a client-visible change either way.
         assert.deepStrictEqual(SUB.STATE_SUBTREE_SHADOW,
             { ownership_root: {}, tokens_root: {}, contract_state_root: {} });
-        // EMPTY on mainnet for the same reason as testnet: the leaf arms at genesis there,
-        // so ARMED WINS would leave any mainnet shadow height unreachable.
+        // EMPTY on mainnet: no shadow window was ever scheduled there, and an entry would
+        // start the source's journal writer on a chain nobody reviewed it for.
         assert.deepStrictEqual(SUB.ESCROW_LOCKED_LEAF_SHADOW, {});
     });
 });
 
-// MAINNET arms the escrow leaf at genesis under one coin-qualified key per coin (MR-61),
-// so the predicate answers true on every mainnet chain and height and mainnet reports
-// state_root_version 2 from block 0. A client that read this as false would refuse a
-// live locked-balance proof, which is why it is pinned per coin and per height.
+// MAINNET arms both stages at each coin's key collation height under one coin-qualified
+// key per coin (MR-61): OFF one block below it, ON at it, and state_root_version flips
+// there. A client that read this wrong would refuse a live proof or accept an absent one,
+// which is why the boundary is pinned per coin.
+const MAINNET_ARMED = { BTC: 962500, LTC: 3160000, DOGE: 6335000 };
 function assertMainnetEscrowLeafArmed(){
-    for(const coin of ['BTC', 'LTC', 'DOGE'])
-        for(const h of [0, 1, 999999999]){
-            assert.strictEqual(SUB.isEscrowLockedLeafActive(h, 'mainnet', coin), true,
-                coin + ':mainnet locked leaf must be live at ' + h);
-            assert.strictEqual(SUB.stateRootVersion(h, 'mainnet', coin), 2);
+    for(const coin of ['BTC', 'LTC', 'DOGE']){
+        const at = MAINNET_ARMED[coin];
+        for(const h of [0, at - 1, at, 999999999]){
+            assert.strictEqual(SUB.isEscrowLockedLeafActive(h, 'mainnet', coin), h >= at,
+                coin + ':mainnet locked leaf at ' + h);
+            assert.strictEqual(SUB.isSubtreeActive('contract_state_root', h, 'mainnet', coin), h >= at,
+                coin + ':mainnet contract_state_root at ' + h);
+            assert.strictEqual(SUB.stateRootVersion(h, 'mainnet', coin), h >= at ? 2 : 1);
         }
+    }
 }
 
 // THE NO-WINDOW INVARIANT, STATED AGAINST THE ARMED HEIGHTS. A shadow window exists only
