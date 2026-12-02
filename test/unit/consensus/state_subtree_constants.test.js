@@ -67,23 +67,29 @@ function sha256File(p){ return crypto.createHash('sha256').update(fs.readFileSyn
 
 describe('SPV sub-tree activation constants: client export @regression', function(){
 
-    it('the maps carry EXACTLY the fleet-armed set, and NOTHING on mainnet', function(){
+    it('the maps carry EXACTLY the fleet-armed set, including the bare mainnet key of the escrow leaf', function(){
         // Arming is a fleet code change that deploys before the height is reached.
         // A height arriving via an SDK release alone would tell clients a slot is
-        // live on a chain whose indexers still commit it EMPTY, so this pins the
-        // set exactly rather than asserting emptiness (which had to be relaxed the
-        // moment the fleet armed anything) or nothing (which would let a stray
-        // height ride out to clients unnoticed).
-        assert.deepStrictEqual(SUB.STATE_SUBTREE_ACTIVATION.ownership_root, {});
-        assert.deepStrictEqual(SUB.STATE_SUBTREE_ACTIVATION.tokens_root, {});
-        assert.deepStrictEqual(SUB.STATE_SUBTREE_ACTIVATION.contract_state_root,
+        // live on a chain whose indexers still commit it EMPTY, so this pins every
+        // map whole and exactly rather than asserting emptiness (which had to be
+        // relaxed the moment the fleet armed anything) or nothing (which would let
+        // a stray height ride out to clients unnoticed). Whole-object pins also
+        // refuse a new slot or a new network key in any map, mainnet keys included.
+        assert.deepStrictEqual(SUB.STATE_SUBTREE_ACTIVATION, {
+            ownership_root:      {},
+            tokens_root:         {},
             // Testnet armed at genesis 2026-08-20, replacing BTC:testnet's 146500 (left
             // inert by the 2026-08-10 re-genesis) and adding LTC and DOGE, which had no
             // entry at all and so were pinned by nothing before this line.
-            { 'BTC:regtest': 10000, 'BTC:testnet': 0, 'LTC:testnet': 0, 'DOGE:testnet': 0 });
+            contract_state_root: { 'BTC:regtest': 10000, 'BTC:testnet': 0, 'LTC:testnet': 0, 'DOGE:testnet': 0 },
+        });
+        // Testnet armed at genesis 2026-08-18 (pre-launch: every feature live on testnet).
+        // The MR-61 mainnet arming added the bare `mainnet: 0` key in all four carriers
+        // (indexer, sync, sdk, explorer). The gate reads only coin-qualified keys
+        // (map[coin + ':' + network]), so this key is carried but read by nothing:
+        // the next test pins that the mainnet predicate still answers false.
         assert.deepStrictEqual(SUB.ESCROW_LOCKED_LEAF_ACTIVATION,
-            // Testnet armed at genesis 2026-08-18 (pre-launch: every feature live on testnet).
-            { 'BTC:regtest': 11200, 'BTC:testnet': 0, 'LTC:testnet': 0, 'DOGE:testnet': 0 });
+            { mainnet: 0, 'BTC:regtest': 11200, 'BTC:testnet': 0, 'LTC:testnet': 0, 'DOGE:testnet': 0 });
         // THE SHADOW MAPS ARE PINNED TOO, and they were not until A
         // shadow commits nothing, which is exactly why it looked safe to leave
         // unasserted here; the cost showed up on 2026-08-11, when the escrow
@@ -93,40 +99,44 @@ describe('SPV sub-tree activation constants: client export @regression', functio
         // an unreviewed entry is a client-visible change either way.
         assert.deepStrictEqual(SUB.STATE_SUBTREE_SHADOW,
             { ownership_root: {}, tokens_root: {}, contract_state_root: {} });
-        assert.deepStrictEqual(SUB.ESCROW_LOCKED_LEAF_SHADOW, {});
-        // THE LAUNCH GUARD, and it is about MAINNET rather than about regtest.
-        // It read /:regtest$/ while regtest was the only armed network, which was
-        // the strictest form available then and the WRONG rule to keep: once the
-        // fleet armed BTC:testnet (2026-07-30), a client that refused to carry that
-        // height would report a live slot as inert, which §4 calls the same wrong
-        // answer as shipping no export at all. The client copy must EQUAL the
-        // fleet's. What must never ship armed in a client release is mainnet.
-        for(const slot of SUB.RESERVED_SUBTREES)
-            for(const key of Object.keys(SUB.STATE_SUBTREE_ACTIVATION[slot]))
-                assert.ok(!/:mainnet$/.test(key),
-                    slot + ' ships armed on MAINNET (' + key + ') in a CLIENT release');
-        for(const key of Object.keys(SUB.ESCROW_LOCKED_LEAF_ACTIVATION))
-            assert.ok(!/:mainnet$/.test(key),
-                'the escrow leaf ships armed on MAINNET (' + key + ') in a CLIENT release');
-        // The mainnet guard covers the shadow maps as well. A mainnet shadow
-        // commits nothing either, but it is still a chain nobody has approved
-        // appearing in a client release, and the guard is worthless if the
-        // easiest way to add a mainnet key is the one it does not look at.
-        for(const slot of SUB.RESERVED_SUBTREES)
-            for(const key of Object.keys(SUB.STATE_SUBTREE_SHADOW[slot]))
-                assert.ok(!/:mainnet$/.test(key),
-                    slot + ' ships SHADOWING on MAINNET (' + key + ') in a CLIENT release');
-        for(const key of Object.keys(SUB.ESCROW_LOCKED_LEAF_SHADOW))
-            assert.ok(!/:mainnet$/.test(key),
-                'the escrow leaf ships SHADOWING on MAINNET (' + key + ') in a CLIENT release');
+        // The same MR-61 arming wrote `mainnet: 0` here too, at the SAME height as the
+        // armed key above, so armed-wins closes it even if a lookup ever read it.
+        assert.deepStrictEqual(SUB.ESCROW_LOCKED_LEAF_SHADOW, { mainnet: 0 });
     });
 });
+
+// MAINNET carries only the bare `mainnet: 0` key from the MR-61 arming, and the gate
+// reads coin-qualified keys alone, so the predicate answers false on every mainnet chain
+// and height and mainnet stays a v1 balances_root. Pinned exactly, so a fix that makes
+// the key readable changes these lines on purpose.
+function assertMainnetEscrowKeyUnread(){
+    for(const coin of ['BTC', 'LTC', 'DOGE'])
+        for(const h of [0, 1, 999999999]){
+            assert.strictEqual(SUB.isEscrowLockedLeafActive(h, 'mainnet', coin), false,
+                coin + ':mainnet locked leaf read the bare mainnet key at ' + h);
+            assert.strictEqual(SUB.stateRootVersion(h, 'mainnet', coin), 1);
+        }
+}
+
+// THE NO-WINDOW INVARIANT, STATED AGAINST THE ARMED HEIGHTS. A shadow window exists only
+// where a shadow key sits BELOW the same key's armed height (armed wins at and above
+// it), so every shadow key must have an armed twin at or below it. The mainnet pair is
+// 0 and 0: no window, even for a lookup that read bare keys.
+function assertEveryShadowKeyClosedByItsArmedHeight(){
+    for(const key of Object.keys(SUB.ESCROW_LOCKED_LEAF_SHADOW)){
+        assert.ok(Object.prototype.hasOwnProperty.call(SUB.ESCROW_LOCKED_LEAF_ACTIVATION, key),
+            'escrow shadow key ' + key + ' has no armed height, so its window never closes');
+        assert.ok(SUB.ESCROW_LOCKED_LEAF_ACTIVATION[key] <= SUB.ESCROW_LOCKED_LEAF_SHADOW[key],
+            'escrow shadow key ' + key + ' opens a window below its armed height');
+    }
+}
 
 describe('SPV sub-tree activation constants: client export @regression', function(){
 
     it('no escrow shadow window is open, so a client never computes a leaf twice', function(){
-        // The map is empty. The BTC:testnet entry that sat at 148000 was dead the
-        // moment the leaf armed at genesis on all three testnets: ARMED WINS over a
+        // The map's one key is the bare mainnet key, read by nothing (pinned below). The
+        // BTC:testnet entry that sat at 148000 was dead the moment the leaf armed at
+        // genesis on all three testnets: ARMED WINS over a
         // shadow, so the predicate answered false on BOTH sides of its own threshold
         // while the surrounding prose still read as though a window were open. The
         // heights it straddled are checked explicitly, so re-adding it fails here.
@@ -135,8 +145,8 @@ describe('SPV sub-tree activation constants: client export @regression', functio
         // The property this case exists for is that A SHADOW IS NOT AN ARMING, so a
         // client can never accept a locked-balance proof at a height whose balances_root
         // does not cover the XCHAIN_ESC domain (the §4 mistake this file prevents).
-        // MAINNET is where that assertion still has teeth: it carries no arming at all.
-        assert.strictEqual(SUB.isEscrowLockedLeafActive(999999999, 'mainnet', 'BTC'), false);
+        assertMainnetEscrowKeyUnread();
+        assertEveryShadowKeyClosedByItsArmedHeight();
         // The committed side on testnet, which is what a client acts on now.
         for(const coin of ['BTC', 'LTC', 'DOGE'])
             for(const h of [0, 147999, 148000, 999999999]){
@@ -145,8 +155,8 @@ describe('SPV sub-tree activation constants: client export @regression', functio
                 assert.strictEqual(SUB.stateRootVersion(h, 'testnet', coin), 2);
             }
         // Nothing shadows, on either axis, at any height. Sweeping without a carve-out
-        // is the point: the predicate must be false because the MAP is empty, not
-        // because one chain happens to be armed over it.
+        // is the point: the predicate must be false because no coin-qualified shadow key
+        // exists, not because one chain happens to be armed over it.
         for(const coin of ['BTC', 'LTC', 'DOGE'])
             for(const network of ['mainnet', 'testnet', 'regtest'])
                 for(const h of [0, 1, 148000, 999999999])
@@ -178,7 +188,7 @@ describe('SPV sub-tree activation constants: client export @regression', functio
             if(hadArmed) SUB.ESCROW_LOCKED_LEAF_ACTIVATION['DOGE:regtest'] = priorArmed;
             else delete SUB.ESCROW_LOCKED_LEAF_ACTIVATION['DOGE:regtest'];
         }
-        assert.deepStrictEqual(SUB.ESCROW_LOCKED_LEAF_SHADOW, {}, 'the scratch window was not cleaned up');
+        assert.deepStrictEqual(SUB.ESCROW_LOCKED_LEAF_SHADOW, { mainnet: 0 }, 'the scratch window was not cleaned up');
     });
 });
 
