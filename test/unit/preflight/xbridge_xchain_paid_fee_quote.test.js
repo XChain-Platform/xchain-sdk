@@ -13,6 +13,11 @@ const ORACLE_REFUSAL = {
     valid: false,
     error: 'no current oracle price for BTC/USD (missing or stale beyond 4500s)',
 };
+const DOGE_ORACLE_REFUSAL = {
+    supported: true,
+    valid: false,
+    error: 'no current oracle price for DOGE/USD (missing or stale beyond 4500s)',
+};
 const LOCK = {
     action: 'XBRIDGE',
     params: {
@@ -34,10 +39,10 @@ function estimatePsbt() {
     return psbt.toHex();
 }
 
-function makeSdk(quote = ORACLE_REFUSAL) {
-    const sdk = new XChainSDK({ network: 'bitcoin-testnet' });
+function makeSdk(quote = ORACLE_REFUSAL, network = 'bitcoin-testnet', coin = 'TBTC') {
+    const sdk = new XChainSDK({ network });
     const explorer = {
-        coin: 'TBTC',
+        coin,
         calls: 0,
         async getFeeQuote() {
             this.calls += 1;
@@ -91,6 +96,24 @@ describe('XBRIDGE XCHAIN-paid fee quote', function () {
         expect(error.message).to.include(ORACLE_REFUSAL.error);
         expect(explorer.calls).to.equal(1);
         expect(encoder.requests).to.deep.equal([]);
+    });
+
+    it('refuses a chain-default oracle failure on DOGE', async function () {
+        const { sdk, explorer, encoder } = makeSdk(DOGE_ORACLE_REFUSAL, 'dogecoin-testnet', 'TDOGE');
+        const error = await refusal(sdk.nativeFeeOutputs('XBRIDGE'));
+
+        expect(error).to.have.property('code', 'NATIVE_FEE_INVALID');
+        expect(error.message).to.include(DOGE_ORACLE_REFUSAL.error);
+        expect(explorer.calls).to.equal(1);
+        expect(encoder.requests).to.deep.equal([]);
+    });
+
+    it('still tolerates disabled native fees under the DOGE chain default', async function () {
+        const quote = { supported: false, feeDestination: null };
+        const { sdk, explorer } = makeSdk(quote, 'dogecoin-testnet', 'TDOGE');
+
+        expect(await sdk.nativeFeeOutputs('XBRIDGE')).to.deep.equal([]);
+        expect(explorer.calls).to.equal(1);
     });
 
     it('still refuses a different failure under the chain default', async function () {

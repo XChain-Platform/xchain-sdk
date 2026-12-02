@@ -85,7 +85,9 @@ async function resolveNativeFeeOutputs(sdk, actionData, opts, source) {
     const quote = await sdk.quoteNativeFee(actionData, { source });
     const outputs = [];
     const chainDefault = typeof opts.payFeeInNativeCoin !== 'boolean';
-    if (chainDefault && (nativeFeeDisabled(quote) || nativeFeeOracleUnavailable(quote)))
+    const route = parseCoinCode(sdk.explorer && sdk.explorer.coin);
+    const btcOracleFallback = route && route.coin === 'BTC' && nativeFeeOracleUnavailable(quote);
+    if (chainDefault && (nativeFeeDisabled(quote) || btcOracleFallback))
         return { quote, outputs };
     appendNativeFeeOutput(quote, outputs,
         chainDefault ? ' (this chain requires a native-coin fee output by default; pass payFeeInNativeCoin:false to build without one)' : '',
@@ -165,7 +167,7 @@ module.exports = {
 
     // Quote the native fee for an action and return the encoder customOutputs that pay it,
     // or [] when this chain takes the fee from XCHAIN balance. A refused quote throws unless
-    // a chain-default native quote lacks a current oracle price and can use that fallback.
+    // a BTC chain-default native quote lacks a current oracle price and can use that fallback.
     async nativeFeeOutputs(actionData, opts = {}) {
         return (await resolveNativeFeeOutputs(this, actionData, opts, opts.source)).outputs;
     },
@@ -186,9 +188,9 @@ module.exports = {
     // encoderOpts.payFeeInNativeCoin, and payFeeInNativeCoin:false opts out): pay the XCHAIN
     // protocol fee in BTC/LTC/DOGE at the USD-equivalent by adding a FEE_DESTINATION output.
     // This runs the indexer pre-flight (quoteNativeFee) to size that output exactly. Under the
-    // chain default, a missing/stale oracle price omits the output so the fee comes from XCHAIN
-    // balance; an explicit native opt-in and every other refusal still fail closed. The quote is
-    // attached as feeResult.nativeFeeQuote.
+    // BTC chain default, a missing/stale oracle price omits the output so the fee comes from
+    // XCHAIN balance; an explicit native opt-in and every other refusal still fail closed. The
+    // quote is attached as feeResult.nativeFeeQuote.
     async estimateFees(actionData, encoderOpts = {}) {
         let result = this.actions.createAction(actionData);
         let encoder = this.requireEncoder();
