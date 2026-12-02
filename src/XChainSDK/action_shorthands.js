@@ -195,7 +195,9 @@ module.exports = {
         let utxos = encoderOpts && encoderOpts.utxos;
         let scoped = Array.isArray(utxos) && utxos.length > 0 && !(opts && typeof opts.signer === 'function');
         let sdk = scoped ? scopeSigningToUtxos(this, utxos) : this;
-        let mgr = new LifecycleManager(scopeXbridgeTickResolution(sdk));
+        if (preservesXbridgeTick(this, actionData.action, actionData.params))
+            sdk = scopeXbridgeTickResolution(sdk);
+        let mgr = new LifecycleManager(sdk);
         return mgr.submitAction(actionData, encoderOpts, opts);
     },
 
