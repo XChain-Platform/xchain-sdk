@@ -160,8 +160,8 @@ describe('pre-flight activation lookup', function () {
     it('resolves the tick-namespace and token-bridge rows per testnet chain', function () {
         expect(constants.activationThreshold('TICK_NAMESPACE', sdk('bitcoin-testnet'))).to.equal(154567);
         expect(constants.activationThreshold('TOKEN_BRIDGE', sdk('dogecoin-testnet'))).to.equal(67951140);
-        expect(constants.activationThreshold('TICK_NAMESPACE', sdk('bitcoin-mainnet'))).to.equal(0);
-        expect(constants.activationThreshold('TOKEN_BRIDGE', sdk('bitcoin-mainnet'))).to.equal(0);
+        expect(constants.activationThreshold('TICK_NAMESPACE', sdk('bitcoin-mainnet'))).to.equal(950001);
+        expect(constants.activationThreshold('TOKEN_BRIDGE', sdk('bitcoin-mainnet'))).to.equal(950001);
         expect(constants.activationThreshold('TICK_NAMESPACE', sdk('bitcoin-regtest'))).to.equal(0);
         expect(constants.activationThreshold('TOKEN_BRIDGE', sdk('bitcoin-regtest'))).to.equal(0);
     });
