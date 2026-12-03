@@ -350,6 +350,7 @@ class GatedFileUtils {
      *   field (or a boolean). Anything that is not the deflate-raw code is
      *   treated as raw, so an unknown future code degrades safely.
      * @param {number} [options.maxRatio]
+     * @param {number} [options.maxOutputBytes] - defaults to 64 MiB.
      * @returns {Promise<{bytes: Buffer, inflated: boolean, storedForm: boolean,
      *                    error: string|null}>}
      */

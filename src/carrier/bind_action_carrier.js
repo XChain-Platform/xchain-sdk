@@ -41,6 +41,7 @@ const { verifyCarrierScripts, rawDataMatches, committedScriptFor } = require('./
 const CompressionUtils = require('../protocol/compression.js');
 const { COMPRESSION_CODE_DEFLATE_RAW } = require('../protocol/constants.js');
 const { isBytes, bytesEqual } = require('../utils/bytes');
+const { isDecoderMultisigCarrierShape } = require('./decoder_carrier_shape.js');
 
 const compressionUtils = new CompressionUtils();
 
@@ -93,9 +94,7 @@ function hasMultisigCarrierOutput(psbt) {
     return psbt.txOutputs.some((out) => {
         let decomp;
         try { decomp = bitcoin.script.decompile(out.script); } catch (e) { return false; }
-        return Array.isArray(decomp) && decomp.length === 6
-            && decomp[5] === bitcoin.opcodes.OP_CHECKMULTISIG
-            && isBytes(decomp[1]) && isBytes(decomp[2]);
+        return isDecoderMultisigCarrierShape(decomp);
     });
 }
 

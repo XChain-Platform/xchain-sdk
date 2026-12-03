@@ -41,7 +41,7 @@ Developer-facing SDK for the [XChain Platform](https://xchain.io/): generate XCh
 - **Contract-targeted staking**: `session.stakeToContract({ amount, signingPubkey, targetContractIndex, tick })`, `session.unstakeFromContract({...})`, and `session.delegateForContract({...})` emit STAKE v3 / UNSTAKE v1 / DELEGATE v1 against a smart contract deployed via DEPLOY v1 (with `COOLDOWN_BLOCKS` + `SLASH_DESTINATION`). High-level recipes: `sdk.deployStakeableContract()` and `sdk.stakeToContractAndDelegate()`
 - **NFT helpers**: `sdk.nft.unique()`, `sdk.nft.edition()`, `sdk.nft.collectionItem()`, `sdk.nft.attachContentParams()`, and `sdk.nft.isNft()` for building the NFT pattern (ISSUE with DECIMALS=0 + LOCK_MAX_SUPPLY=1) plus high-level `sdk.issueNft()`, `sdk.issueNftEdition()`, `sdk.issueCollectionItem()`, and `sdk.attachContent()` submit recipes
 - **Project registry helpers**: `sdk.project.rosterParams()` and `sdk.project.rosterEditParams()` build LIST actions for owner-attested token rosters; `sdk.setRoster()` runs LIST then LINK and waits for the indexer
-- **Ticker compaction**: on by default; resolves token tickers to their compact `^id` wire form via the explorer before encoding to shrink on-chain payload size; opt out with `{ compactTickers: false }`
+- **Ticker compaction**: emits compact `^id` references only when a local `tickIds` pin and the explorer response agree; otherwise the ticker name stays on the wire
 - **MCP server**: `npx xchain-mcp` exposes all explorer query tools as Model Context Protocol tools for AI agent use
 - **Wallet & auth**: key management, PSBT signing, challenge-response verification
 - **Wallet request authoring**: `sdk.connect.signAction()` returns a validated request object and its wallet link for servers and agents

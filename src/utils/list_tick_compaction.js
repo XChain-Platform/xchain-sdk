@@ -60,9 +60,12 @@ function coinExplorers(resolver) {
 function coinTickLookup(resolver) {
     const explorers = coinExplorers(resolver);
     if (!explorers) return null;
+    const parts = networkParts(resolver.sdk);
     return createCoinTickLookup({
         explorers,
-        cap: promise => resolver.withCap(promise, resolver.lookupCapMs)
+        cap: promise => resolver.withCap(promise, resolver.lookupCapMs),
+        pins: resolver.sdk.options.tickIds,
+        localCoin: parts && parts.coin,
     });
 }
 

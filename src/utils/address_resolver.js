@@ -22,10 +22,10 @@
  * id for reuse, so resolved ids are never retained across actions. It is the
  * address twin of tick_resolver.js.
  *
- * Behavior is opt-out, ON by default: the SDK tries to produce the smallest
- * transaction and falls back to the supplied address whenever the id cannot be
- * resolved (no explorer wired, address not yet indexed, network unreachable).
- * Disable with `new XChainSDK({ compactAddresses: false })`.
+ * Require opt-in because the explorer-supplied id cannot be verified against
+ * the address locally. Treat compaction as trust in that explorer to choose
+ * recipients, and account for rollback freeing an id for reuse. Enable with
+ * `new XChainSDK({ compactAddresses: true })`.
  *
  * The SET of compactable fields comes from the SHARED, byte-identical field map
  * src/addressRefFields.js (the indexer keeps the authoritative copy). Compaction
@@ -71,9 +71,9 @@ class AddressResolver {
         this.sdk = sdk;
     }
 
-    // Compaction is on by default; opt out with { compactAddresses: false }.
+    // Require an explicit trust decision before using an explorer-supplied id.
     enabled() {
-        return this.sdk.options.compactAddresses !== false;
+        return this.sdk.options.compactAddresses === true;
     }
 
     // Resolve `promise`, but reject if it has not settled within `ms`. The

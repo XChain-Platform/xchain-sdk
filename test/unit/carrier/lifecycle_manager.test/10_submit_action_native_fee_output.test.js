@@ -55,6 +55,18 @@ async function stoppedSubmit(sdk, encoderOpts = {}, submitOpts = {}) {
 describe('LifecycleManager submitAction(): native-coin fee output', function () {
     afterEach(() => sinon.restore());
 
+    it('refuses a native-fee quote above the SDK default ceiling before encoding', async function () {
+        const createTx = sinon.spy(async () => { throw new Error('encoder must not run'); });
+        const quote = { ...GOOD_QUOTE, requiredFeeSatsExact: '500000000' };
+        const sdk = sdkForQuote(quote, createTx);
+        await assert.rejects(
+            new LifecycleManager(sdk).submitAction(ACTION,
+                { pubkey: 'sender', change: 'source-address' },
+                { wif: FAKE_WIF, waitForIndexer: false }),
+            error => error && error.code === 'NATIVE_FEE_OVER_CAP');
+        assert.strictEqual(createTx.callCount, 0);
+    });
+
     it('passes an EXECUTE quote above the base fee through unchanged', async function () {
         let request;
         const sdk = sdkForQuote(GOOD_QUOTE, async (params) => {
@@ -68,6 +80,39 @@ describe('LifecycleManager submitAction(): native-coin fee output', function () 
         assert.strictEqual(sdk.quoteNativeFee.firstCall.args[0], ACTION_STRING);
         assert.strictEqual(sdk.quoteNativeFee.firstCall.args[1].source, 'source-address');
     });
+
+    it('allows a deliberate maxNativeFeeSats override at or above the quote', async function () {
+        let request;
+        const quote = { ...GOOD_QUOTE, requiredFeeSatsExact: '500000000' };
+        const sdk = sdkForQuote(quote, async (params) => {
+            request = params;
+            throw new Error('stop after createTx');
+        });
+
+        await stoppedSubmit(sdk, {}, { maxNativeFeeSats: '500000000' });
+        assert.strictEqual(request.customOutputs[0].value, 500000000);
+    });
+
+    it('refuses malformed caps and gives submit options precedence', async function () {
+        for (const maxNativeFeeSats of ['abc', -1, 1.5]) {
+            const sdk = sdkForQuote(GOOD_QUOTE, sinon.spy());
+            await assert.rejects(
+                new LifecycleManager(sdk).submitAction(ACTION,
+                    { pubkey: 'sender', change: 'source-address' },
+                    { wif: FAKE_WIF, waitForIndexer: false, maxNativeFeeSats }),
+                error => error && error.code === 'NATIVE_FEE_CAP_INVALID');
+        }
+        const sdk = sdkForQuote(GOOD_QUOTE, sinon.spy());
+        await assert.rejects(
+            new LifecycleManager(sdk).submitAction(ACTION,
+                { pubkey: 'sender', change: 'source-address', maxNativeFeeSats: '200000' },
+                { wif: FAKE_WIF, waitForIndexer: false, maxNativeFeeSats: '100000' }),
+            error => error && error.code === 'NATIVE_FEE_OVER_CAP');
+    });
+});
+
+describe('LifecycleManager submitAction(): native-coin fee output', function () {
+    afterEach(() => sinon.restore());
 
     it('refuses an EXECUTE quote with no authoritative amount before encoding', async function () {
         const createTx = sinon.spy(async () => { throw new Error('encoder must not run'); });

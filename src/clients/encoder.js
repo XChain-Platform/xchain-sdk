@@ -27,6 +27,7 @@ const { installMethods } = require('../utils/install_methods.js');
 const encoderTransactionMethods = require('./encoder/transactions.js');
 const { CREATE_TX_OPTION_FIELDS, pickCreateTxOptions } = require('./encoder/create_tx_options.js');
 const { getTxBlock, ...encoderPrototypeMethods } = encoderTransactionMethods;
+const { HTTP_MAX_CONTENT_BYTES } = require('./http_limits.js');
 
 // Return the JSON-RPC error object a non-2xx body carries, or null for any other
 // body (a proxy's HTML error page, an empty 500).
@@ -125,6 +126,8 @@ class EncoderClient {
         this.client = axios.create({
             baseURL: baseURL,
             proxy: false,
+            maxRedirects: 0,
+            maxContentLength: HTTP_MAX_CONTENT_BYTES,
             timeout: this.timeout,
             headers: headers,
             httpAgent:  isHttps ? undefined : this._agent,

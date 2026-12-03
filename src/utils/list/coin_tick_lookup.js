@@ -18,7 +18,9 @@
 
 'use strict';
 
-function createCoinTickLookup({ explorers, cap, cache = new Map() }) {
+const { pinnedTickId } = require('./tick_pins.js');
+
+function createCoinTickLookup({ explorers, cap, pins, localCoin, cache = new Map() }) {
     if (explorers === null || typeof explorers !== 'object')
         throw new TypeError('explorers must be an object');
     if (typeof cap !== 'function') throw new TypeError('cap must be a function');
@@ -27,6 +29,10 @@ function createCoinTickLookup({ explorers, cap, cache = new Map() }) {
         const chain = String(coin).toUpperCase();
         const key = chain + ':' + String(rest).toLowerCase();
         if (cache.has(key)) return cache.get(key);
+
+        const pin = pinnedTickId(pins, chain + ':' + rest)
+            || (chain === localCoin ? pinnedTickId(pins, rest) : null);
+        if (pin === null) return null;
 
         const client = explorers[chain];
         if (!client || typeof client.getToken !== 'function') return null;
@@ -39,10 +45,11 @@ function createCoinTickLookup({ explorers, cap, cache = new Map() }) {
         }
 
         const info = token && (Array.isArray(token) ? (token[0] || {}).info : token.info);
-        if (!info || info.tick_id === undefined || info.tick_id === null) return null;
+        if (!info || typeof info.tick !== 'string'
+            || info.tick.toUpperCase() !== String(rest).toUpperCase()) return null;
 
         const id = String(info.tick_id);
-        if (!/^[0-9]+$/.test(id)) return null;
+        if (id !== pin) return null;
 
         cache.set(key, id);
         return id;

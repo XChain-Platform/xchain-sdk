@@ -154,9 +154,8 @@ module.exports = {
     // Create an action string and optionally encode it into a checked PSBT. Replies
     // that cannot be reconciled throw; managed two-phase results stay unsignable.
     async createAction(data) {
-        // Compact ticker names and addresses to their `^<id>` wire form before
-        // serializing (on by default; each falls back to the supplied value when an
-        // id can't be resolved). The two resolvers touch disjoint fields and each
+        // Compact locally pinned ticker names and explicitly enabled addresses
+        // before serializing. The two resolvers touch disjoint fields and each
         // returns a fresh shallow copy, so chaining them never mutates the caller's
         // data object.
         if (data && data.params) {

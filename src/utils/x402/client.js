@@ -44,6 +44,7 @@
 'use strict';
 
 const { SDKX402Error } = require('../errors.js');
+const { readJsonBounded } = require('../../clients/http_limits.js');
 const AuthUtils = require('../auth.js');
 const { gte, isPosNum, X402_VERSION, signForAddress } = require('./amounts.js');
 
@@ -205,7 +206,7 @@ class X402Client {
         let res = await this.fetch(url, init);
         if (res.status !== 402) return res;
 
-        const challenge = await res.json();
+        const challenge = await readJsonBounded(res);
         const accepts = (challenge && challenge.accepts) || [];
         const offer = this.pickScheme(accepts);
         if (!offer) throw new SDKX402Error('X402_NO_USABLE_SCHEME', 'no xchain-send offer in challenge', { accepts });

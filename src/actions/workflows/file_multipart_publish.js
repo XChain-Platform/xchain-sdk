@@ -172,6 +172,7 @@ async function submitOneCall(sdk, piece, utxo, source, rate, opts, modules) {
     const encoderOpts = oneCallEncoderOpts(piece, utxo, source, rate, modules);
     let recovery = null;
     const lifecycle = { ...submitOptions(opts), maxFeeSats: opts.maxFeeSats,
+        maxNativeFeeSats: opts.maxNativeFeeSats,
         maxPhaseFundingSats: opts.maxPhaseFundingSats, onProgress(step, data) {
         if (step !== 'envelope_recovery_record') return;
         recovery = data && data.recovery;

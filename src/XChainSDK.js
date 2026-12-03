@@ -63,13 +63,9 @@ function initializeCoreModules(sdk) {
     sdk.config    = config.getConfig();
     sdk.util      = new Utility();
     sdk.actions   = new Actions(sdk);
-    // Ticker compaction: rewrites a ticker name to its smaller `^<id>` wire
-    // form before serialization (on by default; { compactTickers: false } to
-    // opt out). See tick_resolver.js.
+    // Use local tickIds pins confirmed by the explorer for ticker compaction.
     sdk.tickResolver = new TickResolver(sdk);
-    // Address compaction: the address twin of tickResolver, rewrites an address
-    // to its smaller `^<id>` wire form before serialization (on by default;
-    // { compactAddresses: false } to opt out). See address_resolver.js.
+    // Require opt-in because explorer address ids are not locally verified.
     sdk.addressResolver = new AddressResolver(sdk);
     sdk.contracts = new ContractUtils();
     sdk.musig2    = new MuSig2();

@@ -9,6 +9,10 @@
 
 const bitcoin = require('bitcoinjs-lib');
 const { SDKActionError } = require('../utils/errors.js');
+const {
+    isDecoderOpReturnCarrierShape,
+    isDecoderMultisigCarrierShape,
+} = require('./decoder_carrier_shape.js');
 
 function unreadable(label, reason, details = {}) {
     throw new SDKActionError('CARRIER_UNREADABLE',
@@ -28,7 +32,9 @@ function carrierReason(script, label, index) {
         return unreadable(label, 'OUTPUT_SCRIPT_UNREADABLE', { index, detail: error.message });
     }
     if (!Array.isArray(decompiled)) return unreadable(label, 'OUTPUT_SCRIPT_UNREADABLE', { index });
-    if (decompiled[0] === bitcoin.opcodes.OP_RETURN) return 'OP_RETURN';
+    if (decompiled[0] === bitcoin.opcodes.OP_RETURN || isDecoderOpReturnCarrierShape(decompiled))
+        return 'OP_RETURN';
+    if (isDecoderMultisigCarrierShape(decompiled)) return 'MULTISIG_CARRIER';
     if (decompiled[decompiled.length - 1] === bitcoin.opcodes.OP_CHECKMULTISIG)
         return 'MULTISIG_CARRIER';
     return null;

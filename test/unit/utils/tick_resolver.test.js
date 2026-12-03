@@ -18,7 +18,7 @@ function makeSdk(opts = {}, getToken = null) {
     const explorer = getToken ? { getToken, coin: opts.coin }
         : (opts.noExplorer ? null : { getToken: async () => { throw new Error('not stubbed'); }, coin: opts.coin });
     return {
-        options: opts.options || {},
+        options: opts.options || { tickIds: (getToken && getToken.pins) || {} },
         util: new Utility(),
         explorer
     };
@@ -27,16 +27,38 @@ function makeSdk(opts = {}, getToken = null) {
 // Build a getToken stub that maps name -> tick_id, throwing for unknown names
 // (mirrors the explorer 404ing on a non-existent token).
 function tokenStub(map) {
-    return async (tick) => {
+    const stub = async (tick) => {
         let key = String(tick).toLowerCase();
         if (!(key in map)) throw new Error('404 token not found');
         return { info: { tick: tick, tick_id: map[key] } };
     };
+    stub.pins = Object.fromEntries(Object.entries(map)
+        .filter(([, id]) => /^[1-9][0-9]*$/.test(String(id)))
+        .map(([tick, id]) => [tick, id]));
+    return stub;
 }
 
 describe('TickResolver', function () {
 
     describe('resolve()', function () {
+
+        it('does not let an unpinned explorer response choose the ticker id', async function () {
+            const r = new TickResolver(makeSdk({ options: {} }, async () => ({
+                info: { tick: 'JDOG', tick_id: 999 },
+            })));
+            expect(await r.resolve('JDOG')).to.equal('JDOG');
+        });
+
+        it('requires the explorer name and id to match the local pin', async function () {
+            for (const info of [
+                { tick: 'JDOG', tick_id: 999 },
+                { tick: 'GAS', tick_id: 77 },
+            ]) {
+                const r = new TickResolver(makeSdk({ options: { tickIds: { JDOG: 77 } } },
+                    async () => ({ info })));
+                expect(await r.resolve('JDOG')).to.equal('JDOG');
+            }
+        });
 
         it('rewrites a known ticker name to its ^<id> form', async function () {
             const r = new TickResolver(makeSdk({}, tokenStub({ jdog: 1234 })));
@@ -49,6 +71,11 @@ describe('TickResolver', function () {
             expect(await r.resolve('^1234')).to.equal('^1234');
             expect(called).to.equal(false);
         });
+    });
+});
+
+describe('TickResolver', function () {
+    describe('resolve()', function () {
 
         it('falls back to the name when the token is not indexed (lookup throws)', async function () {
             const r = new TickResolver(makeSdk({}, tokenStub({ jdog: 1234 })));
@@ -67,7 +94,8 @@ describe('TickResolver', function () {
 
         it('caches the id so a second resolve does not hit the explorer', async function () {
             let calls = 0;
-            const r = new TickResolver(makeSdk({}, async (tick) => { calls++; return { info: { tick, tick_id: 7 } }; }));
+            const r = new TickResolver(makeSdk({ options: { tickIds: { FOO: 7 } } },
+                async (tick) => { calls++; return { info: { tick, tick_id: 7 } }; }));
             expect(await r.resolve('FOO')).to.equal('^7');
             expect(await r.resolve('foo')).to.equal('^7');
             expect(calls).to.equal(2);
@@ -75,8 +103,10 @@ describe('TickResolver', function () {
 
         it('uses a reassigned ticker id on the next action after a reorg', async function () {
             let id = 7;
-            const r = new TickResolver(makeSdk({}, async (tick) => ({ info: { tick, tick_id: id++ } })));
+            const options = { tickIds: { FOO: 7 } };
+            const r = new TickResolver(makeSdk({ options }, async (tick) => ({ info: { tick, tick_id: id++ } })));
             expect(await r.resolve('FOO')).to.equal('^7');
+            options.tickIds.FOO = 8;
             expect(await r.resolve('foo')).to.equal('^8');
         });
 

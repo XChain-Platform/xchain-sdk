@@ -26,10 +26,16 @@ const { SDKConfigError, SDKExplorerError } = require('../utils/errors.js');
 const coins = require('../coins');
 const { parseCoinCode } = require('../utils/endpoints.js');
 
+const DEFAULT_MAX_NATIVE_FEE_SATS = Object.freeze({
+    BTC: 1000000n,
+    LTC: 100000000n,
+    DOGE: 100000000000n,
+});
+
 // Validate and append a quoted native fee so refused quotes cannot reach the encoder.
 // `chain` is the connected chain's coin config (null when unknown): the output it adds is
 // later authorized as caller intent, so its address comes from the pinned bundle, never the quote.
-function appendNativeFeeOutput(nativeFeeQuote, customOutputs, hint = '', chain = null) {
+function appendNativeFeeOutput(nativeFeeQuote, customOutputs, hint = '', chain = null, callerCap) {
     // Paying the fee in the native coin only works where the network offers it for this action.
     if (!nativeFeeQuote || nativeFeeQuote.supported === false)
         throw new SDKConfigError('NATIVE_FEE_UNSUPPORTED', 'Native-coin fee not available for this action: ' + ((nativeFeeQuote && nativeFeeQuote.error) || 'unsupported') + hint, { quote: nativeFeeQuote });
@@ -44,7 +50,23 @@ function appendNativeFeeOutput(nativeFeeQuote, customOutputs, hint = '', chain =
     if (sats === null || sats > BigInt(Number.MAX_SAFE_INTEGER))
         throw new SDKConfigError('NATIVE_FEE_INVALID', 'Native-coin fee quote carries a malformed amount: ' + String(exact) + hint, { quote: nativeFeeQuote });
     if (sats === 0n) return;
-    customOutputs.push({ address: pinnedFeeDestination(nativeFeeQuote, chain), value: Number(sats) });
+    const destination = pinnedFeeDestination(nativeFeeQuote, chain);
+    const capValue = callerCap === undefined
+        ? chain && DEFAULT_MAX_NATIVE_FEE_SATS[chain.tick]
+        : callerCap;
+    if (capValue === undefined || capValue === null)
+        throw new SDKConfigError('NATIVE_FEE_CAP_UNSET',
+            'Native-coin fee output has no client-side spend ceiling' + hint, { quote: nativeFeeQuote });
+    const cap = exactU64(capValue);
+    if (cap === null)
+        throw new SDKConfigError('NATIVE_FEE_CAP_INVALID',
+            'maxNativeFeeSats must be a non-negative integer', { maxNativeFeeSats: capValue });
+    if (sats > cap)
+        throw new SDKConfigError('NATIVE_FEE_OVER_CAP',
+            `Native-coin fee quote ${sats} exceeds maxNativeFeeSats ${cap}`, {
+                quote: nativeFeeQuote, maxNativeFeeSats: String(cap),
+            });
+    customOutputs.push({ address: destination, value: Number(sats) });
 }
 
 // Pick the fee output's address: the consensus-pinned FEE_DESTINATION, which the quote must name too.
@@ -89,9 +111,10 @@ async function resolveNativeFeeOutputs(sdk, actionData, opts, source) {
     const btcOracleFallback = route && route.coin === 'BTC' && nativeFeeOracleUnavailable(quote);
     if (chainDefault && (nativeFeeDisabled(quote) || btcOracleFallback))
         return { quote, outputs };
+    const chain = feePaymentConfig(sdk.explorer && sdk.explorer.coin);
     appendNativeFeeOutput(quote, outputs,
         chainDefault ? ' (this chain requires a native-coin fee output by default; pass payFeeInNativeCoin:false to build without one)' : '',
-        feePaymentConfig(sdk.explorer && sdk.explorer.coin));
+        chain, opts.maxNativeFeeSats);
     return { quote, outputs };
 }
 

@@ -176,7 +176,7 @@ describe('Native-coin fee quote (client)', function () {
         it('estimateFees sizes the output from a verdict-free (valid:null) static quote', async function () {
             let sdk = makeSdk({ supported: true, valid: null, staticQuote: true, validated: false, requiredFeeSats: 1000100, requiredFeeSatsExact: "1000100" });
             let r = await sdk.estimateFees({ action: 'ISSUE', params: { tick: 'NEWTICK', description: 'x' } },
-                { payFeeInNativeCoin: true, pubkey: 'pk', change: 'src1' });
+                { payFeeInNativeCoin: true, maxNativeFeeSats: '1000100', pubkey: 'pk', change: 'src1' });
             expect(sdk.encoder._seen.customOutputs).to.deep.equal([{ address: 'feeDest', value: 1000100 }]);
             expect(r.nativeFeeQuote.valid).to.equal(null);
             expect(r.nativeFeeQuote.staticQuote).to.equal(true);

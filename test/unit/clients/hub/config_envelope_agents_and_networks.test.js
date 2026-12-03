@@ -16,18 +16,28 @@ describe('config_envelope agentOptsFor', () => {
     const httpAgent = { id: 'http' };
 
     it('returns only proxy:false for a null pool', () => {
-        assert.deepStrictEqual(agentOptsFor('https://hub.test', null), { proxy: false });
+        const options = agentOptsFor('https://hub.test', null);
+        assert.strictEqual(options.proxy, false);
+        assert.strictEqual(options.maxRedirects, 0);
+        assert.ok(Number.isSafeInteger(options.maxContentLength));
     });
 
     it('returns only proxy:false when the matching agent is missing', () => {
-        assert.deepStrictEqual(agentOptsFor('https://hub.test', { httpAgent }), { proxy: false });
-        assert.deepStrictEqual(agentOptsFor('http://hub.test', { httpsAgent }), { proxy: false });
+        const httpsOptions = agentOptsFor('https://hub.test', { httpAgent });
+        const httpOptions = agentOptsFor('http://hub.test', { httpsAgent });
+        assert.strictEqual(httpsOptions.proxy, false);
+        assert.strictEqual(httpOptions.proxy, false);
+        assert.strictEqual(httpsOptions.maxRedirects, 0);
+        assert.strictEqual(httpOptions.maxRedirects, 0);
+        assert.ok(Number.isSafeInteger(httpsOptions.maxContentLength));
+        assert.ok(Number.isSafeInteger(httpOptions.maxContentLength));
     });
 
     it('passes the https agent by reference for https urls', () => {
         const opts = agentOptsFor('https://hub.test', { httpsAgent, httpAgent });
         assert.strictEqual(opts.httpsAgent, httpsAgent);
         assert.strictEqual(opts.proxy, false);
+        assert.strictEqual(opts.maxRedirects, 0);
         assert.ok(!('httpAgent' in opts));
         assert.strictEqual(agentOptsFor('HTTPS://hub.test', { httpsAgent, httpAgent }).httpsAgent, httpsAgent);
     });
@@ -36,6 +46,7 @@ describe('config_envelope agentOptsFor', () => {
         const opts = agentOptsFor('http://hub.test', { httpsAgent, httpAgent });
         assert.strictEqual(opts.httpAgent, httpAgent);
         assert.strictEqual(opts.proxy, false);
+        assert.strictEqual(opts.maxRedirects, 0);
         assert.ok(!('httpsAgent' in opts));
     });
 });

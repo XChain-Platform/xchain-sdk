@@ -42,7 +42,7 @@ function setup(overrides = {}) {
         }
     };
     const sdk = {
-        options: overrides.options || {},
+        options: overrides.options || { compactAddresses: true },
         config: { network: overrides.network || 'bitcoin-regtest' },
         util: new Utility(),
         explorer
@@ -130,6 +130,14 @@ describe('AddressResolver LIST item types', function () {
 });
 
 describe('AddressResolver LIST item safeguards', function () {
+    it('does no LIST reads or compaction with default options', async function () {
+        const { resolver, calls } = setup({ options: {}, parentType: 2 });
+        const params = { EDIT: 1, LIST_ACTION_INDEX: 41, ITEM: [ADDR1] };
+
+        expect(await resolver.resolveActionParams('LIST', params)).to.equal(params);
+        expect(calls).to.deep.equal({ status: 0, action: [], address: [] });
+    });
+
     it('fails closed when the activation plane, explorer, or indexed tip is missing', async function () {
         const cases = [
             setup({ network: 'nonsense', coin: 'UNKNOWN' }),

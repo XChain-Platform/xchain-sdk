@@ -30,9 +30,8 @@
  *     stream or a tripped guard the reader serves the STORED bytes with an
  *     explicit stored-form indicator. Partially inflated output is never
  *     returned, and a lying field never throws out of the read helpers.
- *  3. Inflation is STREAMED and ratio-bounded (COMPRESSION_MAX_RATIO), so a
- *     compression bomb aborts mid-stream instead of allocating its way to
- *     the ceiling.
+ *  3. Inflation is STREAMED, ratio-bounded, and absolute-size-bounded, so a
+ *     compression bomb aborts mid-stream before it fills memory.
  *
  * Ordering for token-gated FILEs is compress THEN encrypt (spec §5.4):
  * AES-256-GCM ciphertext is incompressible, so the reverse order saves
@@ -48,6 +47,12 @@ const {
     COMPRESSION_MAX_RATIO,
     COMPRESSION_MAX_INPUT_BYTES
 } = require('./constants.js');
+const {
+    INFLATE_DEFAULT_MAX_OUTPUT_BYTES,
+    resolveMaxRatio,
+    inflationLimits,
+    inflationCeiling
+} = require('./compression_limits.js');
 
 class CompressionUtils {
 
@@ -143,8 +148,8 @@ class CompressionUtils {
     }
 
     /**
-     * Inflate stored bytes, streamed and ratio-bounded. FAIL-CLOSED: never
-     * throws for bad input, never returns partial output.
+     * Inflate stored bytes with streamed ratio and absolute-size bounds.
+     * FAIL-CLOSED: never throws for bad input, never returns partial output.
      *
      * The ratio cap is enforced as a STREAMED ABORT rather than a check on the
      * finished buffer: checking afterwards would mean the bomb has already
@@ -153,6 +158,7 @@ class CompressionUtils {
      * @param {Buffer|Uint8Array} stored - the bytes as stored on chain.
      * @param {object} [options]
      * @param {number} [options.maxRatio]
+     * @param {number} [options.maxOutputBytes] - defaults to 64 MiB.
      * @returns {Promise<{bytes: Buffer, inflated: boolean, storedForm: boolean,
      *                    error: string|null, storedLength: number, originalLength: number}>}
      *   On success: inflated bytes, inflated=true, storedForm=false.
@@ -160,7 +166,6 @@ class CompressionUtils {
      *   storedForm=true, and a machine-readable `error` the caller surfaces.
      */
     async inflate(stored, options = {}) {
-        let maxRatio = resolveMaxRatio(options.maxRatio);
         let input;
         try {
             input = toBuffer(stored, 'stored');
@@ -173,9 +178,8 @@ class CompressionUtils {
         if (input.length === 0)
             return storedForm(input, 'EMPTY_STREAM');
 
-        let ceiling = Math.max(1, Math.ceil(input.length * maxRatio));
-
-        return await inflateStream(input, ceiling);
+        const limits = inflationLimits(input.length, options);
+        return await inflateStream(input, limits.ceiling, limits.error);
     }
 
     /**
@@ -317,19 +321,6 @@ function toBuffer(value, label) {
         `${label} must be a Buffer, Uint8Array, or string.`);
 }
 
-// A ratio limit that is not a finite number would make every ceiling comparison
-// false and silently switch the guard off, so anything unusable (NaN, an
-// infinite or overflowing value, a non-numeric string, null, an object) falls
-// back to the canonical default instead.
-function resolveMaxRatio(value) {
-    if (typeof value === 'number' && Number.isFinite(value)) return value;
-    if (typeof value === 'string' && value.trim() !== '') {
-        let parsed = Number(value);
-        if (Number.isFinite(parsed)) return parsed;
-    }
-    return COMPRESSION_MAX_RATIO;
-}
-
 function storedForm(input, error) {
     return {
         bytes: input,
@@ -341,7 +332,7 @@ function storedForm(input, error) {
     };
 }
 
-function inflateStream(input, ceiling) {
+function inflateStream(input, ceiling, limitError) {
     return new Promise((resolve) => {
         let stream = zlib.createInflateRaw();
         let chunks = [];
@@ -363,7 +354,7 @@ function inflateStream(input, ceiling) {
                 // Streamed abort: stop consuming the moment the guard trips,
                 // before the remaining output is ever materialized.
                 stream.destroy();
-                return finish(storedForm(input, 'RATIO_GUARD_TRIPPED'));
+                return finish(storedForm(input, limitError));
             }
             if (chunks) chunks.push(chunk);
         });
@@ -393,6 +384,8 @@ module.exports = Object.assign(CompressionUtils, {
     COMPRESSION_CODE_DEFLATE_RAW,
     COMPRESSION_MAX_RATIO,
     COMPRESSION_MAX_INPUT_BYTES,
+    INFLATE_DEFAULT_MAX_OUTPUT_BYTES,
+    inflationCeiling,
     GATE_TICKER_FIELD_INDEX,
     COMPRESSION_FIELD_INDEX,
     MANIFEST_GATE_TICKER_FIELD_INDEX,

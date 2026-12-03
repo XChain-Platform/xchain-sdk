@@ -19,12 +19,13 @@ function registerSuccessfulLookupTests() {
         const client = {
             getToken: async (rest, options) => {
                 calls.push({ rest, options });
-                return { info: { tick_id: 12 } };
+                return { info: { tick: rest, tick_id: 12 } };
             }
         };
         const lookup = createCoinTickLookup({
             explorers: { DOGE: client },
-            cap: (promise) => promise
+            cap: (promise) => promise,
+            pins: { 'DOGE:PEPE': 12 }
         });
 
         assert.strictEqual(await lookup('DOGE', 'PEPE'), '12');
@@ -34,10 +35,11 @@ function registerSuccessfulLookupTests() {
     });
 
     it('reads the first entry from an array answer', async function () {
-        const client = { getToken: async () => [{ info: { tick_id: '13' } }] };
+        const client = { getToken: async () => [{ info: { tick: 'ARR', tick_id: '13' } }] };
         const lookup = createCoinTickLookup({
             explorers: { DOGE: client },
-            cap: (promise) => promise
+            cap: (promise) => promise,
+            pins: { 'DOGE:ARR': 13 }
         });
 
         assert.strictEqual(await lookup('DOGE', 'ARR'), '13');
@@ -48,7 +50,8 @@ function registerSuccessfulLookupTests() {
         const client = { getToken: async () => { calls += 1; } };
         const lookup = createCoinTickLookup({
             explorers: { DOGE: client, BTC: {} },
-            cap: (promise) => promise
+            cap: (promise) => promise,
+            pins: { 'DOGE:PEPE': 12 }
         });
 
         assert.strictEqual(await lookup('LTC', 'PEPE'), null);
@@ -57,7 +60,27 @@ function registerSuccessfulLookupTests() {
     });
 }
 
+function registerPinnedLookupFailureTests() {
+    it('does not let an unpinned or mismatched explorer id choose the token', async function () {
+        let calls = 0;
+        const client = { getToken: async rest => {
+            calls += 1;
+            return { info: { tick: rest, tick_id: 99 } };
+        } };
+        const args = { explorers: { DOGE: client }, cap: promise => promise };
+
+        const unpinned = createCoinTickLookup({ ...args, pins: {} });
+        assert.strictEqual(await unpinned('DOGE', 'PEPE'), null);
+        assert.strictEqual(calls, 0);
+
+        const mismatched = createCoinTickLookup({ ...args, pins: { 'DOGE:PEPE': 12 } });
+        assert.strictEqual(await mismatched('DOGE', 'PEPE'), null);
+        assert.strictEqual(calls, 1);
+    });
+}
+
 function registerFailedLookupTests() {
+
     it('does not cache a throwing read', async function () {
         let calls = 0;
         const client = {
@@ -68,9 +91,9 @@ function registerFailedLookupTests() {
         };
         const lookup = createCoinTickLookup({
             explorers: { DOGE: client },
-            cap: (promise) => promise
+            cap: (promise) => promise,
+            pins: { 'DOGE:BOOM': 12 }
         });
-
         assert.strictEqual(await lookup('DOGE', 'BOOM'), null);
         assert.strictEqual(await lookup('DOGE', 'BOOM'), null);
         assert.strictEqual(calls, 2);
@@ -82,6 +105,7 @@ function registerFailedLookupTests() {
         const client = { getToken: async () => { reads += 1; return null; } };
         const lookup = createCoinTickLookup({
             explorers: { DOGE: client },
+            pins: { 'DOGE:SLOW': 12 },
             cap: () => {
                 caps += 1;
                 return Promise.reject(new Error('capped'));
@@ -99,12 +123,13 @@ function registerFailedLookupTests() {
         const client = {
             getToken: async (rest) => {
                 calls += 1;
-                return rest === 'BAD' ? { info: { tick_id: 'x1' } } : null;
+                return rest === 'BAD' ? { info: { tick: rest, tick_id: 'x1' } } : null;
             }
         };
         const lookup = createCoinTickLookup({
             explorers: { DOGE: client },
-            cap: (promise) => promise
+            cap: (promise) => promise,
+            pins: { 'DOGE:BAD': 12, 'DOGE:NONE': 13 }
         });
 
         assert.strictEqual(await lookup('DOGE', 'BAD'), null);
@@ -124,6 +149,7 @@ function registerValidationTests() {
 
 describe('coin tick lookup', function () {
     registerSuccessfulLookupTests();
+    registerPinnedLookupFailureTests();
     registerFailedLookupTests();
     registerValidationTests();
 });

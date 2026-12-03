@@ -17,14 +17,14 @@
  * Transaction-size optimization: a ticker can be referenced on the wire
  * either by its full text name (JDOG) or by its numeric id with a caret
  * prefix (^1234). The id form is almost always smaller. This resolver
- * looks a ticker name up via the explorer for each action and substitutes the
- * current `^<id>` form before it is serialized. A rollback can free a dense id
- * for reuse, so resolved ids are never retained across actions.
+ * Substitute the `^<id>` form only when a local tickIds pin and the explorer's
+ * name and id all agree. Let the explorer veto compaction without choosing the
+ * signed token identity. Avoid retaining resolved ids across actions because a
+ * rollback can free a dense id for reuse.
  *
- * Behavior is opt-out, ON by default: the SDK tries to produce the smallest
- * transaction and falls back to the supplied name whenever the id cannot be
- * resolved (no explorer wired, token not yet indexed, network unreachable).
- * Disable with `new XChainSDK({ compactTickers: false })`.
+ * Emit names unless the caller supplies a local pin such as
+ * `{ tickIds: { JDOG: 1234 } }`. Set compactTickers to false to disable even
+ * pinned compaction.
  *
  ********************************************************************/
 
@@ -43,6 +43,7 @@
 const { TICK_REF_FIELDS } = require('../protocol/tick_ref_fields.js');
 const { compactListTickItems } = require('./list_tick_compaction.js');
 const { parseCoinCode } = require('./endpoints.js');
+const { pinnedTickId } = require('./list/tick_pins.js');
 
 // ISSUE formats that reject an unknown TICK outright (xchain-indexer
 // src/actions/issue.js: format 6 requires an existing tokenInfo at
@@ -86,7 +87,7 @@ class TickResolver {
         this.lookupCapMs = LOOKUP_CAP_MS;
     }
 
-    // Compaction is on by default; opt out with { compactTickers: false }.
+    // Local pins choose identity; the explorer only confirms them.
     enabled() {
         return this.sdk.options.compactTickers !== false;
     }
@@ -116,6 +117,8 @@ class TickResolver {
         let str = String(tick);
         if (str === '') return tick;
         if (str.charAt(0) === '^') return tick;          // already an id reference
+        const pin = pinnedTickId(this.sdk.options.tickIds, str);
+        if (pin === null) return tick;
         if (!this.sdk.explorer) return tick;             // no explorer: keep the name
 
         let id = null;
@@ -126,7 +129,9 @@ class TickResolver {
             // dependency.
             let token = await this.withCap(this.sdk.explorer.getToken(str, { noRetry: true }), LOOKUP_CAP_MS);
             let info  = token && (Array.isArray(token) ? (token[0] || {}).info : token.info);
-            if (info && info.tick_id !== undefined && info.tick_id !== null)
+            if (info && typeof info.tick === 'string'
+                && info.tick.toUpperCase() === str.toUpperCase()
+                && String(info.tick_id) === pin)
                 id = String(info.tick_id);
         } catch (e) {
             return tick;                                 // unreachable/offline/404/timeout: keep the name

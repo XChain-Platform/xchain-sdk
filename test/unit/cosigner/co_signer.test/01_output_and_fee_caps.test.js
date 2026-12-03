@@ -65,6 +65,8 @@ function buildSignablePsbt(acct, actionString, opts = {}) {
     const psbt = new bitcoin.Psbt();
     const witnessUtxo = opts.noWitnessUtxo ? undefined : { script: acct.p2trScript, value: 100000 };
     psbt.addInput(witnessUtxo ? { hash: prevHash, index: 0, witnessUtxo } : { hash: prevHash, index: 0 });
+    for (const script of opts.prefixScripts || [])
+        psbt.addOutput({ script: typeof script === 'function' ? script(prevHash) : script, value: 0 });
     psbt.addOutput({ script: bitcoin.payments.embed({ data: [obf] }).output, value: 0 });
     // Change returns to the account we spend from (a token SEND has no recipient
     // output; the recipient rides the action string). Custom external outputs are
@@ -117,6 +119,81 @@ function buildOpReturnValuePsbt(acct, carrierValue, includeChange) {
     if (includeChange) psbt.addOutput({ script: acct.p2trScript, value: 100000 - carrierValue });
     return psbt;
 }
+
+describe('CoSigner (MuSig2 hard-enforcement service)', function () {
+    it('denies an OP_RETURN-led output the decoder reads as a second multisig carrier', function () {
+        const acct = makeAccount();
+        // Obfuscate XCHN plus a SWEEP push across two 32-byte slots, as the
+        // decoder's MULTISIGN lane reassembles them, keyed by the input txid.
+        const hidden = (prevHash) => {
+            const txid = Buffer.from(prevHash).reverse().toString('hex');
+            const plain = Buffer.alloc(64);
+            Buffer.concat([Buffer.from('XCHN'),
+                bitcoin.script.compile([Buffer.from('SWEEP|0|1attacker|1|1')])]).copy(plain);
+            const c = crypto.createCipheriv('aes-128-ctr', txid.substr(0, 16), txid.substr(16, 16));
+            const obf = Buffer.concat([c.update(plain), c.final()]);
+            const slot = (part) => Buffer.concat([Buffer.from([0x02]), part]);
+            return bitcoin.script.compile([bitcoin.opcodes.OP_RETURN, slot(obf.subarray(0, 32)),
+                slot(obf.subarray(32)), bitcoin.opcodes.OP_1, bitcoin.opcodes.OP_1, Buffer.from('174')]);
+        };
+        const psbt = buildSignablePsbt(acct, 'SEND|0|TOK|1|1destX|m', { prefixScripts: [hidden] });
+        const agentNonce = new MuSig2().generateNonce({ publicKey: acct.agentPk, secretKey: acct.agentSk });
+        const co = new CoSigner({ secretKey: acct.coSk, publicKeys: acct.keys,
+            tweaks: acct.tweaks, policy: policy() });
+        const outputDenial = co.checkOutputs(psbt, 0, null);
+        expect(outputDenial).to.be.an('object');
+        expect(outputDenial.reason).to.equal('NONCANONICAL_DATA_CARRIER');
+        const res = co.process({ psbt: psbt.toHex(), inputs: [{ index: 0, agentPublicNonce: agentNonce }] });
+        expect(res.approved).to.equal(false);
+        expect(res.reason).to.equal('DECODE_MIXED_CARRIER');
+    });
+
+    it('denies a non-carrier OP_RETURN-led multisig shape at the output gate after a clean decode', function () {
+        const acct = makeAccount();
+        const slot = (b) => Buffer.concat([Buffer.from([0x02]), Buffer.alloc(32, b)]);
+        const decoy = bitcoin.script.compile([
+            bitcoin.opcodes.OP_RETURN, slot(0x11), slot(0x22), bitcoin.opcodes.OP_1,
+            bitcoin.opcodes.OP_1, Buffer.from('174'),
+        ]);
+        const psbt = buildSignablePsbt(acct, 'SEND|0|TOK|1|1destX|m', { prefixScripts: [decoy] });
+        const agentNonce = new MuSig2().generateNonce({ publicKey: acct.agentPk, secretKey: acct.agentSk });
+        const co = new CoSigner({ secretKey: acct.coSk, publicKeys: acct.keys,
+            tweaks: acct.tweaks, policy: policy() });
+        const res = co.process({ psbt: psbt.toHex(), inputs: [{ index: 0, agentPublicNonce: agentNonce }] });
+        expect(res.approved).to.equal(false);
+        expect(res.reason).to.equal('NONCANONICAL_DATA_CARRIER');
+    });
+});
+
+describe('CoSigner (MuSig2 hard-enforcement service)', function () {
+    const op = bitcoin.opcodes;
+    function processWithPrefix(prefix) {
+        const acct = makeAccount();
+        const psbt = buildSignablePsbt(acct, 'SEND|0|TOK|1|1destX|m', { prefixScripts: [prefix] });
+        const agentNonce = new MuSig2().generateNonce({ publicKey: acct.agentPk, secretKey: acct.agentSk });
+        const co = new CoSigner({ secretKey: acct.coSk, publicKeys: acct.keys,
+            tweaks: acct.tweaks, policy: policy() });
+        return { direct: co.checkOutputs(psbt, 0, null),
+            res: co.process({ psbt: psbt.toHex(), inputs: [{ index: 0, agentPublicNonce: agentNonce }] }) };
+    }
+
+    it('denies a zero-value three-element OP_RETURN beside the canonical carrier', function () {
+        const { direct, res } = processWithPrefix(
+            bitcoin.script.compile([op.OP_RETURN, op.OP_13, Buffer.from('runes')]));
+        expect(direct.reason).to.equal('NONCANONICAL_DATA_CARRIER');
+        expect(res.approved).to.equal(false);
+        expect(res.reason).to.equal('NONCANONICAL_DATA_CARRIER');
+    });
+
+    it('names a non-OP_RETURN pushed-174 multisig shape a noncanonical carrier', function () {
+        const slot = (b) => Buffer.concat([Buffer.from([0x02]), Buffer.alloc(32, b)]);
+        const { direct, res } = processWithPrefix(bitcoin.script.compile([
+            op.OP_1, slot(0x11), slot(0x22), op.OP_1, op.OP_1, Buffer.from('174')]));
+        expect(direct.reason).to.equal('NONCANONICAL_DATA_CARRIER');
+        expect(res.approved).to.equal(false);
+        expect(res.reason).to.equal('NONCANONICAL_DATA_CARRIER');
+    });
+});
 
 describe('CoSigner (MuSig2 hard-enforcement service)', function () {
     it('denies N outputs to the SAME allow-listed entry that each stay under maxValue but sum over it', function () {

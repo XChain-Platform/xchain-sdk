@@ -150,14 +150,18 @@ export interface SDKOptions {
     /** HTTP connection-pool settings applied to explorer and encoder clients */
     pool?: PoolConfig;
     /**
-     * Compact ticker names to their smaller `^<id>` wire form before encoding,
-     * to shrink the on-chain payload (default: `true`). Best-effort: an existing
-     * token's numeric id is looked up via the explorer for each action; on
-     * any miss (token not yet indexed, explorer offline) the supplied name is
-     * used. The defining `TICK` of an `ISSUE` is never compacted. Set `false` to
-     * always emit ticker names verbatim.
+     * Compact ticker names only when a local tickIds pin and the explorer's
+     * name and id agree. Set false to always emit ticker names verbatim.
      */
     compactTickers?: boolean;
+    /** Local ticker-name to numeric-id pins used to authorize ticker compaction. */
+    tickIds?: Record<string, number | string>;
+    /**
+     * Compact eligible address fields using explorer-provided ids (default: false).
+     * Enabling this trusts the explorer to choose recipients because the SDK cannot
+     * verify the id-to-address binding locally.
+     */
+    compactAddresses?: boolean;
 }
 
 
@@ -230,6 +234,8 @@ export interface EncoderOptions {
      * Submit opts wins; unsigned builders that return ActionResult ignore it.
      */
     maxFeeSats?: number | bigint | string;
+    /** Maximum native protocol-fee output authorized for this request. */
+    maxNativeFeeSats?: number | bigint | string;
     /**
      * Local shaped-funding ceiling for submitAction and estimateFees.
      * Submit opts wins; unsigned builders that return ActionResult ignore it.
@@ -1961,7 +1967,7 @@ export declare class XChainSDK {
      * or `valid: false`. A busy answer is retried once after `busyRetryDelayMs` (default 1000).
      */
     /** The native-coin fee outputs to append to a transaction for this action; empty when no native fee applies. Uses `opts.source` to price the action. */
-    nativeFeeOutputs(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number; payFeeInNativeCoin?: boolean }): Promise<CustomOutput[]>;
+    nativeFeeOutputs(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number; payFeeInNativeCoin?: boolean; maxNativeFeeSats?: number | bigint | string }): Promise<CustomOutput[]>;
     quoteNativeFee(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number }): Promise<NativeFeeQuote>;
 
     /** Ping the encoder service. Returns the RPC result. */
@@ -2217,7 +2223,7 @@ export declare class XChainSDK {
      */
 
     /** Raw bytes of a gated FILE action (token-gated content). */
-    getGatedFileRaw(actionIndex: number | string, coin?: string): Promise<any>;
+    getGatedFileRaw(actionIndex: number | string, coin?: string | null, options?: { maxBytes?: number }): Promise<any>;
     /** Multi-part FILE assembly state, or null when the action is not a multi-part manifest. */
     getFileAssembly(actionIndex: number | string, coin?: string): Promise<{
         file_hash: string;
@@ -2934,6 +2940,8 @@ export interface SubmitActionOpts {
      * Wins over encoderOpts.maxFeeSats. Malformed values are refused.
      */
     maxFeeSats?: number | bigint | string;
+    /** Maximum native protocol-fee output authorized for this submission. */
+    maxNativeFeeSats?: number | bigint | string;
     /** Local shaped-funding ceiling; wins over encoderOpts. Malformed values are refused. */
     maxPhaseFundingSats?: number | bigint | string;
     /**

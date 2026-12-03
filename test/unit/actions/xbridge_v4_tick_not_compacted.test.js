@@ -4,7 +4,7 @@ const { expect } = require('chai');
 const { XChainSDK } = require('../../../index.js');
 
 function sdkWithTokenLookups(tokenLookups) {
-    const sdk = new XChainSDK({ network: 'bitcoin-regtest' });
+    const sdk = new XChainSDK({ network: 'bitcoin-regtest', tickIds: { 'DOGE.BRPB1201': 47 } });
     sdk.explorer.getToken = async (tick) => {
         tokenLookups.push(tick);
         return { info: { tick, tick_id: 47 } };

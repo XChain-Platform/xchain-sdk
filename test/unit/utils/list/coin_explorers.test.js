@@ -95,7 +95,7 @@ describe('coin_explorers through the SDK callers', () => {
         const dialed = [];
         const getToken = sinon.stub(ExplorerClient.prototype, 'getToken').callsFake(async function () {
             dialed.push(dialAgent(this));
-            return { info: { tick_id: 12 } };
+            return { info: { tick: 'PEPE', tick_id: 12 } };
         });
         try {
             const explorer = {
@@ -104,7 +104,8 @@ describe('coin_explorers through the SDK callers', () => {
                 async getToken() { return null; }
             };
             const resolver = new TickResolver({
-                options: { network: 'bitcoin-regtest', pool: { httpAgent: agent } },
+                options: { network: 'bitcoin-regtest', pool: { httpAgent: agent },
+                    tickIds: { 'DOGE:PEPE': 12 } },
                 config: { network: 'bitcoin-regtest' }, util: new Utility(), explorer
             });
             const out = await resolver.resolveActionParams('LIST', { TYPE: '1', ITEM: ['DOGE:PEPE'] });

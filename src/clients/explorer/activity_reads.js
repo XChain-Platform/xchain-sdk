@@ -24,6 +24,7 @@ const { seg } = require('./path_segment.js');
 const { readKeyedRow } = require('./keyed_contract_read.js');
 const { coinTier, hasHttpScheme } = require('../../utils/endpoints.js');
 const { SDKExplorerError } = require('../../utils/errors.js');
+const { resolveRawFileMaxBytes } = require('../http_limits.js');
 const coins = require('../../coins');
 
 function actionIndexSegment(actionIndex) {
@@ -88,14 +89,17 @@ module.exports = {
     // ([12-byte nonce][ct][16-byte GCM tag]) ready for decryption with
     // the symmetric key from the corresponding MESSAGE handoff.
     // See xchain-documentation/protocol/token-gated-content.md.
-    async getGatedFileRaw(actionIndex, coin = null) {
+    // options.maxBytes bounds the body; it defaults to the largest stored
+    // file the protocol accepts rather than the JSON response cap.
+    async getGatedFileRaw(actionIndex, coin = null, options = {}) {
         let url = '/' + seg(this.siblingCoin(coin)) + '/api/file/' + actionIndexSegment(actionIndex) + '/raw';
         if (this._readyHook) await this._readyHook();
         let self = this;
+        let maxContentLength = resolveRawFileMaxBytes(options && options.maxBytes);
         try {
             if (self.hooks.onRequest)
                 self.hooks.onRequest({ service: 'explorer', method: 'GET', url });
-            let response = await self.client.get(url, { responseType: 'arraybuffer' });
+            let response = await self.client.get(url, { responseType: 'arraybuffer', maxContentLength });
             if (self.hooks.onResponse)
                 self.hooks.onResponse({ service: 'explorer', method: 'GET', url, status: response.status });
             return Buffer.from(response.data);

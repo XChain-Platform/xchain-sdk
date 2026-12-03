@@ -71,7 +71,7 @@ module.exports = {
      */
 
     // Fetch the raw ciphertext bytes for a gated FILE by ACTION_INDEX.
-    async getGatedFileRaw(actionIndex, coin = null) { return this.requireExplorer().getGatedFileRaw(actionIndex, coin); },
+    async getGatedFileRaw(actionIndex, coin = null, options = {}) { return this.requireExplorer().getGatedFileRaw(actionIndex, coin, options); },
 
     async getFileAssembly(actionIndex, coin = null) { return this.requireExplorer().getFileAssembly(actionIndex, coin); },
 

@@ -19,7 +19,7 @@ const ADDR2 = 'n2eMqTT929pb1RDNuqEnxdaLau1rxy3efi';
 // Minimal fake SDK exposing only what AddressResolver touches.
 function makeSdk(opts = {}, getAddress = null) {
     return {
-        options: opts.options || {},
+        options: opts.options || { compactAddresses: true },
         util: new Utility(),
         explorer: getAddress
             ? { getAddress }
@@ -39,6 +39,16 @@ function addressStub(map) {
 describe('AddressResolver', function () {
 
     describe('resolve()', function () {
+
+        it('leaves addresses unchanged by default without consulting the explorer', async function () {
+            let calls = 0;
+            const r = new AddressResolver(makeSdk({ options: {} }, async () => {
+                calls += 1;
+                return { info: { address_id: 57 } };
+            }));
+            expect(await r.resolve(ADDR)).to.equal(ADDR);
+            expect(calls).to.equal(0);
+        });
 
         it('rewrites a known address to its ^<id> form', async function () {
             const r = new AddressResolver(makeSdk({}, addressStub({ [ADDR]: 57 })));
@@ -65,6 +75,11 @@ describe('AddressResolver', function () {
             expect(await r.resolve('BURN')).to.equal('BURN');
             expect(called).to.equal(false);
         });
+    });
+});
+
+describe('AddressResolver', function () {
+    describe('resolve()', function () {
 
         it('falls back to the address when it is not indexed (lookup throws)', async function () {
             const r = new AddressResolver(makeSdk({}, addressStub({ [ADDR]: 57 })));
@@ -79,6 +94,16 @@ describe('AddressResolver', function () {
         it('is disabled by { compactAddresses: false }', async function () {
             const r = new AddressResolver(makeSdk({ options: { compactAddresses: false } }, addressStub({ [ADDR]: 57 })));
             expect(await r.resolve(ADDR)).to.equal(ADDR);
+        });
+
+        it('requires literal true rather than a truthy opt-in value', async function () {
+            for (const compactAddresses of ['true', 1]) {
+                let calls = 0;
+                const r = new AddressResolver(makeSdk({ options: { compactAddresses } },
+                    async () => { calls += 1; return { info: { address_id: 57 } }; }));
+                expect(await r.resolve(ADDR)).to.equal(ADDR);
+                expect(calls).to.equal(0);
+            }
         });
 
         it('caches a resolved id (one lookup for repeated resolves)', async function () {

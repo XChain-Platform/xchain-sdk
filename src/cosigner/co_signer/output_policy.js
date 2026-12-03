@@ -20,6 +20,11 @@
 
 const bitcoin = require('bitcoinjs-lib');
 const { isBytes, toBuffer, bytesEqual, toHex } = require('../../utils/bytes');
+const {
+    isCanonicalOpReturnCarrier,
+    isDecoderOpReturnCarrierShape,
+    isDecoderMultisigCarrierShape,
+} = require('../../carrier/decoder_carrier_shape.js');
 
 // Gate outputs only; which sighash types may be signed lives in ../policy/sighash_policy.js.
 
@@ -72,9 +77,11 @@ function isStandardPaymentScript(script) {
 //     input amount (and omit the change output), burning the whole
 //     account balance behind a benign, in-policy action - exactly the
 //     drain this gate exists to stop, just via destruction rather than
-//     diversion. The value guard also neutralizes a decoy OP_RETURN of
-//     a non-carrier shape (which the decoder's strict length===2 count
-//     ignores) being used as a value sink.
+//     diversion. Only the canonical 2-element OP_RETURN is exempt: any
+//     other OP_RETURN-led script, and any shape the decoder's loose
+//     OP_RETURN or MULTISIGN lane matches (a pushed '106' or '174'
+//     included), is refused outright, because an OP_RETURN prefix does
+//     not stop the MULTISIGN lane from reading a second action.
 //
 //     ON AN ENVELOPE ROLE THE EXEMPTION DOES NOT APPLY AT ALL. An
 //     envelope carries its action in the tapleaf, so the transaction
@@ -92,7 +99,14 @@ function isStandardPaymentScript(script) {
 function inspectDataCarrier(coSigner, out, index, env) {
     let decomp = null;
     try { decomp = bitcoin.script.decompile(out.script); } catch (e) { /* non-standard */ }
-    if (!decomp || decomp[0] !== bitcoin.opcodes.OP_RETURN) return { handled: false };
+    if (!decomp) return { handled: false };
+    const startsOpReturn = decomp[0] === bitcoin.opcodes.OP_RETURN;
+    if (isDecoderMultisigCarrierShape(decomp)
+        || ((startsOpReturn || isDecoderOpReturnCarrierShape(decomp))
+            && !isCanonicalOpReturnCarrier(decomp)))
+        return { handled: true,
+            denial: coSigner.deny('NONCANONICAL_DATA_CARRIER', { index }) };
+    if (!startsOpReturn) return { handled: false };
     if (env) return { handled: true, denial: coSigner.deny('ENVELOPE_MIXED_CARRIER', { index }) };
     if (Number(out.value) > 0)
         return { handled: true, denial: coSigner.deny('OP_RETURN_CARRIES_VALUE', { index, value: out.value }) };
@@ -159,8 +173,9 @@ module.exports = {
             // reveal), so a transaction could carry a benign OP_RETURN action for
             // the co-signer to approve and a DIFFERENT action in a second carrier
             // for the chain to execute. Today that is impossible only because such
-            // a carrier is an output that is neither the OP_RETURN, nor change, nor
-            // allow-listed. Letting an operator allow-list a bare-multisig or
+            // a carrier is an output that is neither the canonical OP_RETURN (every
+            // other OP_RETURN-led or decoder-carrier shape is refused in
+            // inspectDataCarrier), nor change, nor allow-listed. Letting an operator allow-list a bare-multisig or
             // otherwise non-standard script would hand that property away, and the
             // anti-smuggling role is nowhere near obvious from the anti-drain code.
             if (!isStandardPaymentScript(script))
