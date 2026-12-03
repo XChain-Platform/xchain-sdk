@@ -431,7 +431,7 @@ const COMPRESSION_MAX_INPUT_BYTES = 16 * 1024 * 1024;
 const MULTIPART_FILE_MAX_PARTS = 65535;
 const MULTIPART_FILE_MAX_BYTES = 262140000000;
 const FILE_MULTIPART_ACTIVATION_TIME = {
-    mainnet: null,
+    mainnet: 0,
     testnet: 1794787200,
     regtest: 0,
 };
