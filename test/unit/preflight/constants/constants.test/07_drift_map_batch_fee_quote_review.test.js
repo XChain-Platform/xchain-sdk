@@ -44,14 +44,14 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
     expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0])
-        .to.equal('### 2026-12-01 - the MR-61 mainnet arming moves CHILD_TOKEN_INDEPENDENT_EDITS and the mirrored rows');
+        .to.equal('### 2026-12-03 - the security-pattern hardening re-pins nine handlers with no client check moving');
 }
 
 // The MR-61 lockstep arms the child independent-edit gate on mainnet, so the issue pin alone moves.
 function mainnetArmingReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('3651b42a47157dda4465e95c3e8e84b1de1be3f32d643ad9c5bf72882a6598d4');
+        .to.equal('898eadd4f550a1e827070bf18a2b67ea6d1ce687cc77ba3942780473801b9c80');
     const heading = '### 2026-12-01 - the MR-61 mainnet arming moves CHILD_TOKEN_INDEPENDENT_EDITS and the mirrored rows';
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
     expect(entry).to.include('The `issue` pin moves from `259d0055` to `3651b42a`');
@@ -90,7 +90,7 @@ function batchMatchFeeReview() {
 function sendBulkLegReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('6b817d5a38ea6c7bea405121b85c39681884990678e45d389c4aa54569bcf6ed');
+        .to.equal('bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f');
     const heading = '### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -99,7 +99,18 @@ function sendBulkLegReview() {
     expect(text).to.include('(Not re-anchored 2026-12-01. The `send` pin alone moves to `6b817d5a`');
 }
 
+// The security-pattern hardening moves nine handler pins and no client check.
+function securityPatternReview() {
+    const text = fs.readFileSync(REAL_MAP, 'utf8');
+    const heading = '### 2026-12-03 - the security-pattern hardening re-pins nine handlers with no client check moving';
+    const entry = entryOf(text, heading).replace(/\s+/g, ' ');
+    expect(entry).to.include('`dd4ac6918`');
+    expect(entry).to.include('the `dispenser` pin moves from `65209162` to `85e7214f`');
+    expect(entry).to.include('NO CLIENT CHECK MOVES for any row.');
+}
+
 describe('pre-flight constants + registry drift map (§8.5) gate retirement reviews', function () {
+    it('pins and records the security-pattern hardening review', securityPatternReview);
     it('pins and records the MR-61 mainnet arming review', mainnetArmingReview);
     it('pins and records the bulk multi-leg SEND review', sendBulkLegReview);
     it('records reachable AIRDROP anchor bookkeeping', airdropAnchorBookkeeping);
