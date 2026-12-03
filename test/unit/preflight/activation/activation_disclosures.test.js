@@ -78,8 +78,10 @@ describe('pre-flight ISSUE disclosures read the tick-namespace and token-bridge 
 
     it('the same create on mainnet says the rule is active from genesis there', async function () {
         const text = tickWarning(await issueReport('ISSUE|0|ABC|1000', fresh, 'BTC'), 'length');
-        expect(text).to.contain('it is active from genesis on this chain');
+        // BTC:mainnet arms at 950001, one block above BTC's XChain genesis block.
+        expect(text).to.contain('it is armed at height 950001 on this chain');
         expect(text).to.contain('active from genesis on mainnet, regtest');
+        expect(text).to.contain('armed at height 950001 on BTC:mainnet');
         expect(text).to.contain('armed at height 67951140 on DOGE:testnet');
         expect(text).to.not.contain('this chain is not armed for it');
     });
