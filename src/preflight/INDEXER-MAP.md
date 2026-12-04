@@ -679,7 +679,7 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/trading.js` (ORDER) | `src/actions/order/` | `276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5` |
 | `checks/trading.js` (SWAP) | `src/actions/swap/` | `964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000` |
 | `checks/airdrop.js` | `src/actions/airdrop/` | `dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d` |
-| `checks/dividend.js` | `src/actions/dividend/` | `6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c` |
+| `checks/dividend.js` | `src/actions/dividend/` | `869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc` |
 | `checks/batch.js` | `src/actions/batch/` | `ffabf6745abe572be6405f939424612e42c399dcbf40704a5bb38f812ed73bae` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af` |
@@ -711,6 +711,14 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-04 - DIVIDEND rejects holder-independent failures before its holder read behind REJECTED_HOLDER_SCAN
+
+The `dividend` pin moves from `6f309158` to `869e7653`, hashed from the committed indexer tree that lands with it by `node bin/preflight_handler_dirs.js <indexer> src/actions/dividend/`, and read against the anchor `34b92689b`. The whole mapped diff is in `dividend/index.js`. At or above `rejected_holder_scan_activation.REJECTED_HOLDER_SCAN_ACTIVATION` (unarmed on mainnet and testnet, regtest 0), the handler runs `validateDividend` before it reads TICK holders, and refuses a DIVIDEND whose SOURCE holds no DIVIDEND_TICK with `invalid: insufficient funds (TICK)`, the same text settle.js already gives an uncovered DEBIT. Below the gate the order and results are unchanged.
+
+One result narrows at the gate height: a zero DIVIDEND_TICK balance with no eligible holders, which settles today as a valid no-op with a zero DEBIT, is refused. `checks/dividend.js` leaves the debit (balance against per-unit times holder units) to Tier-1 and keeps its estimate a warning, so it holds no balance check that must follow. NO CLIENT CHECK MOVES.
+
+**Direction: NARROWS DIVIDEND validity at the gate height only.** One row re-pins and the anchor stays.
 
 ### 2026-12-03 - the security-pattern hardening re-pins nine handlers with no client check moving
 

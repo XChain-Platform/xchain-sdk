@@ -245,7 +245,7 @@ function registerTextAmountRefusalReviewTest() {
         expect(dividend, 'dividend directory row').to.exist;
         expect(send.hash).to.equal('bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f');
         expect(destroy.hash).to.equal('29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e');
-        expect(dividend.hash).to.equal('6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c');
+        expect(dividend.hash).to.equal('869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc');
         const heading = '### 2026-10-15 - SEND, DESTROY and DIVIDEND refuse text amounts and unknown-tick legs';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
