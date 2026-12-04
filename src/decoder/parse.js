@@ -40,9 +40,9 @@ const {
     readSegments,
     mapFields,
     canonicalize,
+    canonicalizeKeyProof,
     runValidation,
 } = require('./parse/field_mapping.js');
-
 // BATCH limit scan, vendored from the consensus arbiter
 // (xchain-indexer/src/actions/batch/) through the one shared client copy in
 // src/protocol/batch_limits.js; the conformance unit test guards drift by CLASSIFICATION
@@ -165,8 +165,9 @@ function parseTopLevel(text, doValidate, insideBatch, strictWire, at) {
     catch (e) { return failure('UNSUPPORTED_REPEATED_FORMAT', e.message); }
     const mapped = mapFields(fieldNames, valueSegs, group, strictWire);
     if (mapped.error) return mapped.error;
-    const kept = mapped.ignored ? valueSegs.slice(0, valueSegs.length - mapped.ignored.length) : valueSegs;
-
+    const kept = mapped.ignored ? valueSegs.slice(0, valueSegs.length - mapped.ignored.length) : valueSegs.slice();
+    const keyProofError = canonicalizeKeyProof(fieldNames, kept);
+    if (keyProofError) return keyProofError;
     const result = {
         ok: true,
         action,

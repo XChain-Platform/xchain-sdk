@@ -13,6 +13,7 @@
 const assert = require('assert');
 const sinon = require('sinon');
 const Workflows = require('../../../src/actions/workflows.js');
+const WorkflowShorthands = require('../../../src/XChainSDK/workflow_shorthands.js');
 
 // Helpers
 
@@ -234,6 +235,30 @@ describe('Workflows', function () {
             const result = await wf.stakeAndDelegate(FAKE_WIF, { version: 1 }, null);
             assert.strictEqual(result.delegate, null);
         });
+
+        it('passes separate signing seeds to both key-claim builders', async function () {
+            const calls = [];
+            const stakeSeed = Buffer.alloc(32, 1);
+            const delegateSeed = Buffer.alloc(32, 2);
+            const sdk = makeSdk({
+                stake: async (...args) => { calls.push(['stake', args]); return { txid: 'stake' }; },
+                delegate: async (...args) => { calls.push(['delegate', args]); return { txid: 'delegate' }; },
+            });
+            await new Workflows(sdk).stakeAndDelegate(
+                FAKE_WIF, { version: 1 }, { version: 0 }, {},
+                { stake: stakeSeed, delegate: delegateSeed });
+            assert.strictEqual(calls[0][1][3], stakeSeed);
+            assert.strictEqual(calls[1][1][3], delegateSeed);
+        });
+
+        it('receives signing seeds through the public SDK workflow shorthand', async function () {
+            const signingKeys = { stake: Buffer.alloc(32, 1), delegate: Buffer.alloc(32, 2) };
+            let forwarded;
+            const sdk = { workflows: { stakeAndDelegate: async (...args) => { forwarded = args; } } };
+            await WorkflowShorthands.stakeAndDelegate.call(
+                sdk, FAKE_WIF, { version: 1 }, { version: 0 }, {}, signingKeys);
+            assert.strictEqual(forwarded[4], signingKeys);
+        });
     });
 });
 
@@ -264,6 +289,21 @@ describe('Workflows', function () {
                 null
             );
             assert.strictEqual(result.delegate, null);
+        });
+
+        it('passes separate signing seeds to both contract key-claim builders', async function () {
+            const calls = [];
+            const stakeSeed = Buffer.alloc(32, 1);
+            const delegateSeed = Buffer.alloc(32, 2);
+            const sdk = makeSdk({
+                stakeToContract: async (...args) => { calls.push(['stake', args]); return { txid: 'stake' }; },
+                delegateForContract: async (...args) => { calls.push(['delegate', args]); return { txid: 'delegate' }; },
+            });
+            await new Workflows(sdk).stakeToContractAndDelegate(
+                FAKE_WIF, { amount: '1' }, { tick: 'TOK' }, {},
+                { stake: stakeSeed, delegate: delegateSeed });
+            assert.strictEqual(calls[0][1][3], stakeSeed);
+            assert.strictEqual(calls[1][1][3], delegateSeed);
         });
     });
 });

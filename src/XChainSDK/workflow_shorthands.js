@@ -38,8 +38,8 @@ module.exports = {
     async cancelOrder(wif, orderActionIndex, opts) {
         return this.workflows.cancelOrder(wif, orderActionIndex, opts);
     },
-    async stakeAndDelegate(wif, stakeParams, delegateParams, opts) {
-        return this.workflows.stakeAndDelegate(wif, stakeParams, delegateParams, opts);
+    async stakeAndDelegate(wif, stakeParams, delegateParams, opts, signingKeys = undefined) {
+        return this.workflows.stakeAndDelegate(wif, stakeParams, delegateParams, opts, signingKeys);
     },
     async deployAndFund(wif, deployParams, deposits, opts) {
         return this.workflows.deployAndFund(wif, deployParams, deposits, opts);

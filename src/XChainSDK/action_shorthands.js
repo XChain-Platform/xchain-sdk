@@ -22,7 +22,90 @@ const EncoderClient = require('../clients/encoder.js');
 const LifecycleManager = require('../carrier/lifecycle_manager.js');
 const { reconcileSignableResult } = require('../carrier/reconcile_signable_result.js');
 const bitcoin = require('bitcoinjs-lib');
-const { SDKActionError } = require('../utils/errors.js');
+const { ed25519 } = require('@noble/curves/ed25519.js');
+const { parseCoinCode, coinPrefix } = require('../utils/endpoints.js');
+const { SDKActionError, SDKValidationError } = require('../utils/errors.js');
+
+function signingSeed(signingKey) {
+    let value = signingKey;
+    if (value && typeof value === 'object' && !ArrayBuffer.isView(value))
+        value = value.privateKey === undefined ? value.signingKey : value.privateKey;
+    if (typeof value === 'string' && /^[0-9a-fA-F]{64}$/.test(value))
+        return Buffer.from(value, 'hex');
+    if (ArrayBuffer.isView(value) && value.byteLength === 32)
+        return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+    throw new SDKValidationError('INVALID_SIGNING_KEY', 'signing key must be a 32-byte Ed25519 seed or 64-character hex string');
+}
+
+function isKeyClaimVersion(action, version) {
+    return (action === 'STAKE' && (version === '1' || version === '3'))
+        || (action === 'DELEGATE' && (version === '0' || version === '1'));
+}
+
+function keyProofFields(context) {
+    const action = String(context.action || '').toUpperCase();
+    const version = String(context.version);
+    const network = String(context.network || '').toLowerCase();
+    const coin = String(context.coin || '').toUpperCase();
+    const contractVersion = (action === 'STAKE' && version === '3')
+        || (action === 'DELEGATE' && version === '1');
+    if (!isKeyClaimVersion(action, version))
+        throw new SDKValidationError('KEY_PROOF_NOT_APPLICABLE', action + ' v' + version + ' does not claim a signing key');
+    if (!/^(mainnet|testnet|regtest)$/.test(network))
+        throw new SDKValidationError('INVALID_KEY_PROOF_CONTEXT', 'key proof requires a canonical network name');
+    const fields = ['XCHAIN-KEY-PROOF', '1', network, coin,
+        context.source, action, version];
+    if (contractVersion) {
+        if (context.targetContractIndex === undefined || context.tick === undefined)
+            throw new SDKValidationError('INVALID_KEY_PROOF_CONTEXT', 'contract key proof requires TARGET_CONTRACT_INDEX and TICK');
+        fields.push(String(context.targetContractIndex), String(context.tick));
+    }
+    if (fields.slice(2).some(v => typeof v !== 'string' || v === '' || v.includes('|')))
+        throw new SDKValidationError('INVALID_KEY_PROOF_CONTEXT', 'key proof fields must be non-empty strings without pipe characters');
+    return fields;
+}
+
+function buildKeyProof(signingKey, context) {
+    const seed = signingSeed(signingKey);
+    const message = keyProofFields(context).join('|');
+    return {
+        message,
+        keyProof: Buffer.from(ed25519.sign(Buffer.from(message, 'utf8'), seed)).toString('hex'),
+        signingPubkey: Buffer.from(ed25519.getPublicKey(seed)).toString('hex'),
+    };
+}
+
+function exactSourceAddress(sourceAddress) {
+    if (typeof sourceAddress !== 'string' || sourceAddress === '' || sourceAddress.includes('|'))
+        throw new SDKValidationError('KEY_PROOF_SOURCE_REQUIRED',
+            'key proof requires an explicit sourceAddress or a WalletSession address; encoder.pubkey is not a safe source because it may be a raw compressed key');
+    return sourceAddress;
+}
+
+async function buildKeyClaimParams(sdk, action, params, signingKey, sourceAddress) {
+    const unsigned = await sdk.createAction({ action, params });
+    const version = String(unsigned.version);
+    if (!isKeyClaimVersion(action, version)) return params;
+    const chain = parseCoinCode(coinPrefix(sdk.network));
+    if (!chain) throw new SDKValidationError('INVALID_KEY_PROOF_CONTEXT', 'key proof requires a configured chain network');
+    const source = exactSourceAddress(sourceAddress);
+    const context = { network: chain.network, coin: chain.coin, source, action,
+        version: unsigned.version, targetContractIndex: unsigned.fields.TARGET_CONTRACT_INDEX,
+        tick: unsigned.fields.TICK };
+    const proof = buildKeyProof(signingKey, context);
+    const pubkeyField = action === 'STAKE' ? 'SIGNING_PUBKEY' : 'NEW_SIGNING_PUBKEY';
+    if (String(unsigned.fields[pubkeyField]).toLowerCase() !== proof.signingPubkey)
+        throw new SDKValidationError('SIGNING_KEY_MISMATCH', 'signing key does not match ' + pubkeyField);
+    return Object.assign({}, params, { version: unsigned.version, keyProof: proof.keyProof });
+}
+
+async function buildKeyClaimAction(sdk, action, params, encoder, signingKey) {
+    if (signingKey === undefined || signingKey === null)
+        return sdk.createAction({ action, params, encoder });
+    const sourceAddress = encoder && encoder.sourceAddress;
+    const signedParams = await buildKeyClaimParams(sdk, action, params, signingKey, sourceAddress);
+    return sdk.createAction({ action, params: signedParams, encoder });
+}
 
 function outpointKey(txid, vout) {
     return String(txid).toLowerCase() + ':' + Number(vout);
@@ -144,7 +227,7 @@ function scopeXbridgeTickResolution(sdk) {
 }
 
 // Keep action delegates together so the public action surface stays easy to audit.
-module.exports = {
+const actionShorthandMethods = {
 
 
     /*
@@ -276,8 +359,14 @@ module.exports = {
     // builder is ever reached. Use those for a signed+broadcast round trip.
     async xbridge(params, encoder, opts = {}) { return this.createAction({ action: 'XBRIDGE', params, encoder }); },
 
-    async stake(params, encoder)            { return this.createAction({ action: 'STAKE', params, encoder }); },
+    async stake(params, encoder, signingKey) { return buildKeyClaimAction(this, 'STAKE', params, encoder, signingKey); },
     async unstake(params, encoder)          { return this.createAction({ action: 'UNSTAKE', params, encoder }); },
-    async delegate(params, encoder)         { return this.createAction({ action: 'DELEGATE', params, encoder }); },
+    async delegate(params, encoder, signingKey) { return buildKeyClaimAction(this, 'DELEGATE', params, encoder, signingKey); },
     async collect(params, encoder)          { return this.createAction({ action: 'COLLECT', params, encoder }); },
 };
+
+Object.defineProperties(actionShorthandMethods, {
+    buildKeyProof: { value: buildKeyProof },
+    buildKeyClaimParams: { value: buildKeyClaimParams },
+});
+module.exports = actionShorthandMethods;

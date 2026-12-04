@@ -26,6 +26,26 @@
  ********************************************************************/
 
 const Utility = require('../utility.js');
+const { buildKeyClaimParams } = require('../../XChainSDK/action_shorthands.js');
+const { SDKValidationError } = require('../errors.js');
+
+function exactSessionSource(session, enc) {
+    for (const field of ['sourceAddress', 'pubkey']) {
+        if (enc && enc[field] !== undefined && enc[field] !== session.address)
+            throw new SDKValidationError('KEY_PROOF_SOURCE_MISMATCH',
+                'WalletSession key proof source must equal the session address; ' + field + ' selects a different source');
+    }
+    return session.address;
+}
+
+async function submitKeyClaim(session, action, params, enc, opts, signingKey) {
+    if (signingKey === undefined || signingKey === null)
+        return session.submit({ action, params }, enc, opts);
+    const sourceAddress = exactSessionSource(session, enc);
+    const signedParams = await buildKeyClaimParams(
+        session.sdk, action, params, signingKey, sourceAddress);
+    return session.submit({ action, params: signedParams }, enc, opts);
+}
 
 module.exports = {
     /*
@@ -80,9 +100,9 @@ module.exports = {
 
     // Capability (validator) staking. The indexer coin-gates these versions
     // to Bitcoin; the contract-targeted lane below is not gated.
-    async stake(params, enc, opts)            { return this.submit({ action: 'STAKE', params }, enc, opts); },
+    async stake(params, enc, opts, signingKey = undefined) { return submitKeyClaim(this, 'STAKE', params, enc, opts, signingKey); },
     async unstake(params, enc, opts)          { return this.submit({ action: 'UNSTAKE', params }, enc, opts); },
-    async delegate(params, enc, opts)         { return this.submit({ action: 'DELEGATE', params }, enc, opts); },
+    async delegate(params, enc, opts, signingKey = undefined) { return submitKeyClaim(this, 'DELEGATE', params, enc, opts, signingKey); },
     async collect(params, enc, opts)          { return this.submit({ action: 'COLLECT', params }, enc, opts); },
 
     // Contract-targeted staking (any token, ANY CHAIN - STAKE v3 /
@@ -92,9 +112,9 @@ module.exports = {
     // so callers can't accidentally route to capability staking. Pass
     // { AMOUNT, SIGNING_PUBKEY, TARGET_CONTRACT_INDEX, TICK } for stake;
     // { SIGNING_PUBKEY, TARGET_CONTRACT_INDEX, TICK } for unstake / delegate.
-    async stakeToContract(params, enc, opts)     { return this.submit({ action: 'STAKE',    params: Utility.withForcedVersion('3', params) }, enc, opts); },
+    async stakeToContract(params, enc, opts, signingKey = undefined) { return submitKeyClaim(this, 'STAKE', Utility.withForcedVersion('3', params), enc, opts, signingKey); },
     async unstakeFromContract(params, enc, opts) { return this.submit({ action: 'UNSTAKE',  params: Utility.withForcedVersion('1', params) }, enc, opts); },
-    async delegateForContract(params, enc, opts) { return this.submit({ action: 'DELEGATE', params: Utility.withForcedVersion('1', params) }, enc, opts); },
+    async delegateForContract(params, enc, opts, signingKey = undefined) { return submitKeyClaim(this, 'DELEGATE', Utility.withForcedVersion('1', params), enc, opts, signingKey); },
 
     // VM / Smart Contracts
     //
