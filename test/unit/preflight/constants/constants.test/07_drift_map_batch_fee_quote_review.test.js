@@ -44,7 +44,7 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
     expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0])
-        .to.equal('### 2026-12-04 - DIVIDEND rejects holder-independent failures before its holder read behind REJECTED_HOLDER_SCAN');
+        .to.equal('### 2026-12-04 - STAKE and DELEGATE key claims carry a key proof behind STAKE_KEY_PROOF');
 }
 
 // The MR-61 lockstep arms the child independent-edit gate on mainnet, so the issue pin alone moves.
