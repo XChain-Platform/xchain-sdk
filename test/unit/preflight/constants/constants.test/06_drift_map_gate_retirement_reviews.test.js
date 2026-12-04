@@ -108,7 +108,7 @@ function october23GatesReview() {
     expect(rows.find((r) => r.handler === 'src/actions/airdrop/').hash)
         .to.equal('dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d');
     expect(rows.find((r) => r.handler === 'src/actions/dividend/').hash)
-        .to.equal('6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c');
+        .to.equal('869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc');
     expect(rows.find((r) => r.handler.startsWith('src/actions/order_match')), 'no ORDER_MATCH row').to.equal(undefined);
     const expected = [
         ['### 2026-10-23 - AIRDROP_ZERO_LEGS_OMITTED gate is wired into the AIRDROP settlement',
@@ -335,7 +335,7 @@ function guardGasBillingReview() {
         'src/actions/order/': '276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5',
         'src/actions/swap/': '964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000',
         'src/actions/airdrop/': 'dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d',
-        'src/actions/dividend/': '6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c',
+        'src/actions/dividend/': '869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc',
         'src/actions/batch/': BATCH_PIN,
         'src/actions/deposit.js': '2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31',
         'src/actions/withdraw.js': 'cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af',
