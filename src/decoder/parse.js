@@ -40,8 +40,10 @@ const {
     readSegments,
     mapFields,
     canonicalize,
+    canonicalizeKeyProof,
     runValidation,
 } = require('./parse/field_mapping.js');
+const { emptyBatchResult } = require('./parse/batch_result.js');
 const { attachWireVersion } = require('./parse/result_metadata.js');
 
 // BATCH limit scan, vendored from the consensus arbiter
@@ -163,8 +165,9 @@ function parseTopLevel(text, doValidate, insideBatch, strictWire, at) {
     catch (e) { return failure('UNSUPPORTED_REPEATED_FORMAT', e.message); }
     const mapped = mapFields(fieldNames, valueSegs, group, strictWire);
     if (mapped.error) return mapped.error;
-    const kept = mapped.ignored ? valueSegs.slice(0, valueSegs.length - mapped.ignored.length) : valueSegs;
-
+    const kept = mapped.ignored ? valueSegs.slice(0, valueSegs.length - mapped.ignored.length) : valueSegs.slice();
+    const keyProofError = canonicalizeKeyProof(fieldNames, kept);
+    if (keyProofError) return keyProofError;
     const result = {
         ok: true,
         action,
@@ -236,19 +239,6 @@ function parseBatch(rawAction, version, segments, valueSegs, doValidate, at) {
     if (doValidate)
         result.validation = runValidation('BATCH', { COMMAND: tail }, ['VERSION', 'COMMAND'], extraFindings, version);
     return result;
-}
-
-function emptyBatchResult(version, actionString) {
-    return {
-        ok: true,
-        action: 'BATCH',
-        version,
-        params: { COMMAND: '' },
-        rest: null,
-        commands: [],
-        actionString,
-        validation: null,
-    };
 }
 
 // Decode entries in one synchronous pass so command results and counts cannot diverge.

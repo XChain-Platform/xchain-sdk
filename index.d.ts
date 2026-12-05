@@ -1102,6 +1102,34 @@ export interface CreateActionData {
     encoder?: EncoderOptions;
 }
 
+export interface KeyProofContext {
+    network: 'mainnet' | 'testnet' | 'regtest';
+    coin: string;
+    source: string;
+    action: 'STAKE' | 'DELEGATE';
+    version: 0 | 1 | 3 | '0' | '1' | '3';
+    targetContractIndex?: number | string;
+    tick?: string;
+}
+
+export interface KeyProofResult {
+    message: string;
+    keyProof: string;
+    signingPubkey: string;
+}
+
+export type Ed25519SigningKey = string | Uint8Array | {
+    privateKey?: string | Uint8Array;
+    signingKey?: string | Uint8Array;
+};
+
+export interface KeyClaimSigningKeys {
+    stake?: Ed25519SigningKey;
+    delegate?: Ed25519SigningKey;
+}
+
+export declare function buildKeyProof(signingKey: Ed25519SigningKey, context: KeyProofContext): KeyProofResult;
+
 
 /*
  *  Error classes
@@ -1904,9 +1932,9 @@ export declare class XChainSDK {
     address(params: AddressParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
 
     // Staking action convenience methods (BTC-only)
-    stake(params: StakeParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
+    stake(params: StakeParams | ActionParams, encoder?: EncoderOptions, signingKey?: Ed25519SigningKey): Promise<ActionResult>;
     unstake(params: UnstakeParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
-    delegate(params: DelegateParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
+    delegate(params: DelegateParams | ActionParams, encoder?: EncoderOptions, signingKey?: Ed25519SigningKey): Promise<ActionResult>;
     revokeDelegation(params: RevokeDelegationParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
     claimRewards(params?: ClaimRewardsParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
 
@@ -2495,7 +2523,7 @@ export declare class XChainSDK {
     cancelOrder(wif: string, orderActionIndex: number, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
 
     /** Stake and optionally delegate a signing key */
-    stakeAndDelegate(wif: string, stakeParams: StakeParams | ActionParams, delegateParams?: DelegateParams | ActionParams, opts?: Partial<SubmitActionOpts>): Promise<{ stake: SubmitActionResult; delegate: SubmitActionResult | null }>;
+    stakeAndDelegate(wif: string, stakeParams: StakeParams | ActionParams, delegateParams?: DelegateParams | ActionParams, opts?: Partial<SubmitActionOpts>, signingKeys?: Ed25519SigningKey | KeyClaimSigningKeys): Promise<{ stake: SubmitActionResult; delegate: SubmitActionResult | null }>;
 
     /** Deploy a contract and optionally deposit initial tokens */
     deployAndFund(wif: string, deployParams: DeployParams | ActionParams, deposits?: Array<{ tick: string; quantity: string | number }>, opts?: Partial<SubmitActionOpts> & DeployPreflightOptions): Promise<{ deploy: SubmitActionResult; deposits: SubmitActionResult[] }>;
@@ -3248,20 +3276,20 @@ export declare class WalletSession {
     sleep(params: SleepParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     address(params: AddressParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     coinpay(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
-    stake(params: StakeParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
+    stake(params: StakeParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>, signingKey?: Ed25519SigningKey): Promise<SubmitActionResult>;
     unstake(params: UnstakeParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
-    delegate(params: DelegateParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
+    delegate(params: DelegateParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>, signingKey?: Ed25519SigningKey): Promise<SubmitActionResult>;
     revokeDelegation(params: RevokeDelegationParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     claimRewards(params?: ClaimRewardsParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     collect(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
 
     // Contract-targeted staking (VERSION forced to prevent accidental capability-staking)
     /** STAKE V3: stake to a specific deployed contract (forces VERSION=3) */
-    stakeToContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
+    stakeToContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>, signingKey?: Ed25519SigningKey): Promise<SubmitActionResult>;
     /** UNSTAKE V1: unstake from a specific deployed contract (forces VERSION=1) */
     unstakeFromContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     /** DELEGATE V1: rotate signing key for a specific deployed contract (forces VERSION=1) */
-    delegateForContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
+    delegateForContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>, signingKey?: Ed25519SigningKey): Promise<SubmitActionResult>;
 
     /** Deploy a contract. `opts.preflight` runs the contract-identity check first (see DeployPreflightOptions) */
     deploy(params: DeployParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts> & DeployPreflightOptions): Promise<SubmitActionResult>;

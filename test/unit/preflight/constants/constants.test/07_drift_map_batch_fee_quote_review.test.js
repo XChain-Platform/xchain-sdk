@@ -44,7 +44,16 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
     expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0])
-        .to.equal('### 2026-12-04 - a BATCH fee quote dispatches EXECUTE only on the exact quote path');
+        .to.equal('### 2026-12-04 - STAKE and DELEGATE key claims carry a key proof behind STAKE_KEY_PROOF');
+}
+
+function stakeKeyProofArmingReview() {
+    const text = fs.readFileSync(REAL_MAP, 'utf8');
+    const heading = '### 2026-12-04 - STAKE and DELEGATE key claims carry a key proof behind STAKE_KEY_PROOF';
+    const entry = entryOf(text, heading).replace(/\s+/g, ' ');
+    expect(entry).to.include('mainnet 0, BTC:testnet 165210, LTC:testnet 5133800, ' +
+        'DOGE:testnet 68146200, bare testnet 165210, regtest 0');
+    expect(entry).to.not.include('unarmed on mainnet and testnet');
 }
 
 // The MR-61 lockstep arms the child independent-edit gate on mainnet, so the issue pin alone moves.
@@ -114,6 +123,7 @@ describe('pre-flight constants + registry drift map (§8.5) gate retirement revi
     it('pins and records the MR-61 mainnet arming review', mainnetArmingReview);
     it('pins and records the bulk multi-leg SEND review', sendBulkLegReview);
     it('records reachable AIRDROP anchor bookkeeping', airdropAnchorBookkeeping);
+    it('records the armed STAKE key proof heights', stakeKeyProofArmingReview);
     it('pins and records the mandatory-native BATCH fee quote review', batchFeeQuoteReview);
     it('pins and records the filling-offer fee lookup review', batchMatchFeeReview);
     it('pins and records the BATCH fee quote activation review', batchFeeQuoteActivationReview);

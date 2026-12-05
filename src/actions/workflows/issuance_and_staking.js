@@ -21,6 +21,15 @@
 
 const Utility = require('../../utils/utility.js');
 
+function workflowSigningKey(signingKeys, leg) {
+    if (signingKeys && typeof signingKeys === 'object' && !ArrayBuffer.isView(signingKeys)) {
+        const isBundle = Object.prototype.hasOwnProperty.call(signingKeys, 'stake')
+            || Object.prototype.hasOwnProperty.call(signingKeys, 'delegate');
+        if (isBundle) return signingKeys[leg];
+    }
+    return signingKeys;
+}
+
 module.exports = {
     // Issue a token and immediately distribute it to recipients.
     //
@@ -106,14 +115,15 @@ module.exports = {
     //                  version=1 for a new stake, version=2 to top up an existing pubkey
     // delegateParams - DELEGATE action params (newSigningPubkey); optional, omit to skip
     // opts           - submit options
+    // signingKeys    - Ed25519 seed, or { stake, delegate } seeds
     //
     // Returns: { stake: <submitResult>, delegate: <submitResult>|null }
-    async stakeAndDelegate(wif, stakeParams, delegateParams, opts = {}) {
+    async stakeAndDelegate(wif, stakeParams, delegateParams, opts = {}, signingKeys = undefined) {
         let session = this.sdk.session(wif, opts);
         return this.withPartial({ stake: null, delegate: null }, async (p) => {
-            p.stake = await session.stake(stakeParams, {}, opts);
+            p.stake = await session.stake(stakeParams, {}, opts, workflowSigningKey(signingKeys, 'stake'));
             if (delegateParams)
-                p.delegate = await session.delegate(delegateParams, {}, opts);
+                p.delegate = await session.delegate(delegateParams, {}, opts, workflowSigningKey(signingKeys, 'delegate'));
             return p;
         });
     },
@@ -124,14 +134,15 @@ module.exports = {
     // stakeParams    - { AMOUNT, SIGNING_PUBKEY, TARGET_CONTRACT_INDEX, TICK }
     // delegateParams - { SIGNING_PUBKEY, TARGET_CONTRACT_INDEX, TICK } (optional)
     // opts           - submit options
+    // signingKeys    - Ed25519 seed, or { stake, delegate } seeds
     //
     // Returns: { stake: <submitResult>, delegate: <submitResult>|null }
-    async stakeToContractAndDelegate(wif, stakeParams, delegateParams, opts = {}) {
+    async stakeToContractAndDelegate(wif, stakeParams, delegateParams, opts = {}, signingKeys = undefined) {
         let session = this.sdk.session(wif, opts);
         return this.withPartial({ stake: null, delegate: null }, async (p) => {
-            p.stake = await session.stakeToContract(stakeParams, {}, opts);
+            p.stake = await session.stakeToContract(stakeParams, {}, opts, workflowSigningKey(signingKeys, 'stake'));
             if (delegateParams)
-                p.delegate = await session.delegateForContract(delegateParams, {}, opts);
+                p.delegate = await session.delegateForContract(delegateParams, {}, opts, workflowSigningKey(signingKeys, 'delegate'));
             return p;
         });
     },

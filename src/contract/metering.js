@@ -32,6 +32,7 @@ const {
 } = require('./metering/visitor_instrumentation.js');
 const { chooseNames } = require('./metering/native_stack_catch.js');
 const { frameWeight } = require('./metering/frame_weight.js');
+const { generateWithFunctionSpans, functionSourceSetup } = require('./metering/function_source.js');
 
 /**
  * Transform contract source code by injecting gas metering calls.
@@ -53,6 +54,9 @@ const { frameWeight } = require('./metering/frame_weight.js');
  *   __arrspread / __objspreadmeter so the O(n) copy is metered; when false/omitted the
  *   destructure is emitted verbatim (legacy flat __gas(1)). index.js resolves this from
  *   the block time so pre-gate blocks replay identically.
+ * @param {boolean} [opts.meterToNumber] - consensus gate. When true, native
+ *   string-to-number scans are routed through the size-charged operand helper;
+ *   when false/omitted the transformed source is byte-identical to the legacy form.
  * @param {boolean} [opts.nativeStackTerminal] - native stack activation. When true,
  *   every catch and finally hands its in-flight value to the meter (a native stack
  *   overflow becomes the un-swallowable depth fault), every function guard charges
@@ -66,7 +70,22 @@ function meterCode(source, opts) {
     const specEvalOrder = !!(opts && opts.specEvalOrder);
     const meterCallSpread = !!(opts && opts.meterCallSpread);
     const meterRestPattern = !!(opts && opts.meterRestPattern);
+    const meterToNumber = !!(opts && opts.meterToNumber);
     const nativeStackTerminal = !!(opts && opts.nativeStackTerminal);
+    const flags = { specEvalOrder, meterCallSpread, meterRestPattern,
+        meterToNumber, nativeStackTerminal };
+    const ast = buildMeteredAst(source, flags);
+    if (!meterToNumber) return generate(ast);
+
+    const baselineAst = buildMeteredAst(source, Object.assign({}, flags, { meterToNumber: false }));
+    const armed = generateWithFunctionSpans(ast);
+    const baseline = generateWithFunctionSpans(baselineAst);
+    const setup = functionSourceSetup(armed, baseline);
+    if (setup !== null) ast.body.splice(directivePrologueLength(ast.body), 0, setup);
+    return generate(ast);
+}
+
+function buildMeteredAst(source, opts) {
     const ast = acorn.parse(source, {
         ecmaVersion: CONTRACT_ECMA_VERSION,
         sourceType: 'script',
@@ -79,8 +98,9 @@ function meterCode(source, opts) {
     // exempted from Phase 3 below.
     // Fresh local names for the armed try rewrite, chosen before any helper is
     // injected so they are tested against the contract's own identifiers only.
-    const armedNames = nativeStackTerminal ? chooseNames(ast) : null;
-    transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPattern, nativeStackTerminal);
+    const armedNames = opts.nativeStackTerminal ? chooseNames(ast) : null;
+    transformAllocators(ast, opts.specEvalOrder, opts.meterCallSpread, opts.meterRestPattern,
+        opts.meterToNumber, opts.nativeStackTerminal);
 
     // Track nodes we've already processed to avoid double-injection
     const processed = new WeakSet();
@@ -96,9 +116,8 @@ function meterCode(source, opts) {
     injectBinaryDepthGas(ast, processed);
     injectCallGas(ast, processed);
     injectDepthGuards(ast, armedNames);
-    if (nativeStackTerminal) chargeTopLevelFrame(ast, armedNames.token);
-
-    return generate(ast);
+    if (opts.nativeStackTerminal) chargeTopLevelFrame(ast, armedNames.token);
+    return ast;
 }
 
 // The top-level script runs as one function frame that is live while it calls

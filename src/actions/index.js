@@ -62,6 +62,15 @@ function normalizeActionFields(context, actionName, params) {
     // [3] Normalize field names (camelCase -> UPPER_SNAKE_CASE)
     let fields = context.util.normalizeFields(params);
 
+    if (fields.KEY_PROOF !== undefined && fields.KEY_PROOF !== null && fields.KEY_PROOF !== '') {
+        const keyProof = String(fields.KEY_PROOF);
+        if (!/^[0-9a-f]{128}$/.test(keyProof))
+            throw new SDKValidationError('INVALID_KEY_PROOF', 'invalid: KEY_PROOF (bad signature)', {
+                field: 'KEY_PROOF', value: fields.KEY_PROOF,
+            });
+        fields.KEY_PROOF = keyProof;
+    }
+
     // [3b] DEPLOY pre-processing: base64-encode raw 'code' into CODE_ENCODING.
     // base64 (1.33x) instead of hex (2x): the action string is pipe-delimited and
     // base64's alphabet (A-Za-z0-9+/=) has no '|', so it stays delimiter-safe while

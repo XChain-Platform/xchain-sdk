@@ -180,6 +180,10 @@ function validateSigningKeys(validator, action, field, value, allFields, errors)
         if (typeof value !== 'string' || !/^[0-9a-fA-F]{64}$/.test(value))
             errors.push(validator.buildError('INVALID_FIELD_VALUE', field + ' must be a 64-character hex string (Ed25519 public key)', { field, value }));
     }
+    if (field === 'KEY_PROOF' && value !== '') {
+        if (typeof value !== 'string' || !/^[0-9a-f]{128}$/.test(value))
+            errors.push(validator.buildError('INVALID_FIELD_VALUE', 'KEY_PROOF must be a 128-character lowercase hex string (Ed25519 signature)', { field, value }));
+    }
 }
 
 // Applies one contiguous field-rule group while preserving finding order.

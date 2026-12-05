@@ -17,6 +17,7 @@
 
 const walk = require('acorn-walk');
 const { astLiteral, astArray, astCall, cloneNode, astVoid0, arrowThunk, memberKeyExpr } = require('./ast_builders.js');
+const { transformToNumber } = require('./tonumber_transform.js');
 
 // The rest-destructuring kind of a BINDING PATTERN, or null when the pattern carries
 // no TOP-LEVEL rest. Only a rest that sits directly in the pattern being destructured
@@ -241,7 +242,8 @@ function convert(node, opts) {
         convertArraySpread(node) ||
         convertObjectSpread(node) ||
         convertCallSpread(node, opts.meterCallSpread, opts) ||
-        convertRestPattern(node, opts.meterRestPattern);
+        convertRestPattern(node, opts.meterRestPattern) ||
+        transformToNumber(node, opts.meterToNumber);
     return converted || node;
 }
 
@@ -293,7 +295,7 @@ function recur(node, opts) {
  * pattern, catch-clause rest, for-of/for-in heads) cannot be reached by wrapping and
  * are rejected at deploy on the same flag day instead (lint_core findBannedRest).
  */
-function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPattern, holdCallSpread) {
+function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPattern, meterToNumber, holdCallSpread) {
     // An untagged template literal is rewritten to __tmpl(...). A TAGGED template's
     // quasi must NOT be (the tag receives the raw template strings object); we
     // collect those quasis up front, skip converting them here, and instead rewrite
@@ -301,7 +303,7 @@ function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPatte
     // the strings object and invokes the tag with the correct `this`.
     const taggedQuasis = new WeakSet();
     walk.simple(ast, { TaggedTemplateExpression: function (n) { taggedQuasis.add(n.quasi); } });
-    recur(ast, { specEvalOrder, meterCallSpread, meterRestPattern, taggedQuasis,
+    recur(ast, { specEvalOrder, meterCallSpread, meterRestPattern, meterToNumber, taggedQuasis,
         holdCallSpread: !!holdCallSpread, spreadSites: 0, chainDepth: 0 });
 }
 
