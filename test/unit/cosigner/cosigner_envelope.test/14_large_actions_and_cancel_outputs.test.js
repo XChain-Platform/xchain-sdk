@@ -38,7 +38,7 @@ describe('co-signer envelope size and cancel output guards', function () {
         const action = 'FILE|0|report.bin|application/octet-stream';
         const script = buildEnvelopeScript(acct.aggKey, action, null);
         const commit = deriveEnvelopeCommit({ internalXOnly: acct.aggKey, envelopeScript: script });
-        const foreign = bitcoin.payments.p2tr({ pubkey: makeAccount().aggKey }).output;
+        const foreign = bitcoin.payments.p2wpkh({ hash: crypto.randomBytes(20) }).output;
         const co = makeCoSigner(acct, { allowedOutputs: [{ script: foreign, maxValue: 20000 }] });
         const psbt = new bitcoin.Psbt();
         psbt.addInput({ hash: crypto.randomBytes(32), index: 0,

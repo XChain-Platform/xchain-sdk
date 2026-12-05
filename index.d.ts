@@ -137,6 +137,10 @@ export interface SDKOptions {
     encoderUrl?: string;
     /** Port of the xchain-encoder service (default: 3000) */
     encoderPort?: number;
+    /** API key sent only to its initial encoder origin or an explicitly allowed origin */
+    encoderApiKey?: string;
+    /** Additional absolute HTTP(S) origins authorized to receive encoderApiKey */
+    encoderApiKeyOrigins?: string[];
     /** Hostname or IP of the xchain-hub service */
     hubUrl?: string;
     /** Port of the xchain-hub service (default: 8001) */

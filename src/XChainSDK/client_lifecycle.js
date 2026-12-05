@@ -40,6 +40,7 @@ function initializeEncoderClient(sdk, resolved, hooks, retry, pool, readyHook, p
             // spread the way HubConnector's are; without the line an
             // encoderApiKey passed to the SDK reaches no encoder request.
             encoderApiKey: resolved.encoderApiKey || sdk.options.encoderApiKey,
+            encoderApiKeyOrigins: resolved.encoderApiKeyOrigins || sdk.options.encoderApiKeyOrigins,
             timeout:     resolved.timeout,
             hooks:       hooks,
             retry:       retry,
@@ -197,7 +198,15 @@ module.exports = {
                 if (!this.isDowngrade('encoder', this.encoder, endpoints.encoderUrl))
                     this.encoder.setBase(endpoints.encoderUrl, endpoints.encoderPort);
             } else {
-                this.encoder = new EncoderClient({ encoderUrl: endpoints.encoderUrl, encoderPort: endpoints.encoderPort, encoderApiKey: this.options.encoderApiKey, timeout: this.options.timeout, hooks, retry, pool, readyHook });
+                this.encoder = new EncoderClient({
+                    encoderUrl: endpoints.encoderUrl,
+                    encoderPort: endpoints.encoderPort,
+                    encoderApiKey: this.options.encoderApiKey,
+                    encoderApiKeyOrigins: this.options.encoderApiKeyOrigins,
+                    bindApiKeyToInitialOrigin: false,
+                    timeout: this.options.timeout,
+                    hooks, retry, pool, readyHook
+                });
             }
         }
 
