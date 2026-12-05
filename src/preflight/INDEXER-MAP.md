@@ -684,7 +684,7 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0b7385b14af8430c951e586eb2ec7955eee24d6189a15a25830cb133548aec62` |
-| `checks/misc.js` (STAKE) | `src/actions/stake/` | `12070c10c0288e0bbea66d69d5aa901ef149da6eb644621bc00cd4f4a4f4f0f6` |
+| `checks/misc.js` (STAKE) | `src/actions/stake/` | `e8c9c80dcd0f38925f9f9cdd4531da662b70b390f843d15d56f0ff71905e4941` |
 | `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `d0a21f8a6246efe1495345e007707377b943fa1cfe6729bab72e6392275da99f` |
 
 The mapped custody disclosures are checks/misc.js (DEPOSIT) and
@@ -714,7 +714,7 @@ read, and what it changed on the client side, goes here.
 
 ### 2026-12-04 - STAKE and DELEGATE key claims carry a key proof behind STAKE_KEY_PROOF
 
-The `stake` pin moves from `791da27d` to `12070c10`, hashed from the committed indexer tree that lands with it by `node bin/preflight_handler_dirs.js <indexer> src/actions/stake/`, and read against the anchor `34b92689b`. The mapped diff is in `stake/index.js`, `capability_stake.js` and `contract_stake.js`, which read a trailing `KEY_PROOF` on STAKE v1 and v3 and check it through `src/consensus/key_proof/` at or above `stake_key_proof_activation.STAKE_KEY_PROOF_ACTIVATION` (unarmed on mainnet and testnet, regtest 0). Above the gate a missing proof gives `invalid: KEY_PROOF (required)` and a wrong or malformed one gives `invalid: KEY_PROOF (bad signature)`, both after the shape checks and before the key-in-use reads. Below the gate the trailing field is ignored and every result is unchanged.
+The `stake` pin moves from `791da27d` to `e8c9c80d`, hashed from the committed indexer tree that lands with it by `node bin/preflight_handler_dirs.js <indexer> src/actions/stake/`, and read against the anchor `34b92689b`. The mapped diff is in `stake/index.js`, `capability_stake.js` and `contract_stake.js`, which read a trailing `KEY_PROOF` on STAKE v1 and v3 and check it through `src/consensus/key_proof/` at or above `stake_key_proof_activation.STAKE_KEY_PROOF_ACTIVATION` (unarmed on mainnet and testnet, regtest 0). Above the gate a missing proof gives `invalid: KEY_PROOF (required)` and a wrong or malformed one gives `invalid: KEY_PROOF (bad signature)`, both after the shape checks and before the key-in-use reads. STAKE v3 checks the AMOUNT shape before it checks the proof. Below the gate the trailing field is ignored and every result is unchanged.
 
 `checks/misc.js` (STAKE) does not check KEY_PROOF. The SDK builders sign it when given the claimed key seed, and the serializer and decoder refuse a proof that is not 128 lowercase hex, so a malformed proof never reaches the wire; a missing proof is left to the server at the gate height. NO CLIENT CHECK MOVES.
 

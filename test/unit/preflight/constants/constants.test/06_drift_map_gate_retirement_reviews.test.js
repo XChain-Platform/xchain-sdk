@@ -136,7 +136,7 @@ function notNullAmountWidthReview() {
     const moves = [
         ['send', '`6bd08ac4` to `82c77168`', 'bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f'],
         ['destroy', '`56a05750` to `f6423fc8`', '29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e'],
-        ['stake', '`eef1360e` to `b38ea784`', '12070c10c0288e0bbea66d69d5aa901ef149da6eb644621bc00cd4f4a4f4f0f6'],
+        ['stake', '`eef1360e` to `b38ea784`', 'e8c9c80dcd0f38925f9f9cdd4531da662b70b390f843d15d56f0ff71905e4941'],
     ];
     const heading = '### 2026-10-23 - SEND, DESTROY and STAKE refuse amounts their NOT NULL row columns cannot store';
     expect(text).to.include(heading);
@@ -339,7 +339,7 @@ function guardGasBillingReview() {
         'src/actions/batch/': BATCH_PIN,
         'src/actions/deposit.js': '2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31',
         'src/actions/withdraw.js': 'cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af',
-        'src/actions/stake/': '12070c10c0288e0bbea66d69d5aa901ef149da6eb644621bc00cd4f4a4f4f0f6',
+        'src/actions/stake/': 'e8c9c80dcd0f38925f9f9cdd4531da662b70b390f843d15d56f0ff71905e4941',
     };
     for (const [handler, hash] of Object.entries(pins))
         expect(rows.find((r) => r.handler === handler).hash, handler).to.equal(hash);
