@@ -232,7 +232,8 @@ module.exports = {
             clearTimeout(pending.timeout);
             delete this._pending[msg.id];
             if (msg.type === 'error') {
-                pending.reject(new SDKExplorerError(msg.data.code, msg.data.message));
+                const error = msg.data && typeof msg.data === 'object' ? msg.data : {};
+                pending.reject(new SDKExplorerError(error.code || 'EXPLORER_NETWORK', error.message || 'Server returned an error frame without details'));
             } else {
                 pending.resolve(msg);
             }
@@ -245,7 +246,7 @@ module.exports = {
         // Dispatch to registered handlers
         if (msg.type === 'NEW_ACTION') {
             dispatchActionHandlers(this, msg, delivery);
-        } else if (msg.type && this._handlers[msg.type]) {
+        } else if (msg.type && Array.isArray(this._handlers[msg.type])) {
             const handlers = this._handlers[msg.type].slice(); // copy to avoid mutation during iteration
             for (const cb of handlers) {
                 try { cb(msg); } catch (e) {}

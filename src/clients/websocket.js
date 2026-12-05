@@ -43,6 +43,19 @@ function websocketUrl(client) {
     return client.protocol + '://' + client.baseUrl + ':' + client.port + '/' + client.coin + '/api/websocket';
 }
 
+// Parse and dispatch one server frame without letting hostile input escape the
+// socket event boundary. Return the envelope so WELCOME can resolve connect().
+function dispatchSocketMessage(client, data) {
+    let msg;
+    try { msg = JSON.parse(data.toString()); }
+    catch (e) { return null; }
+    if (msg === null || typeof msg !== 'object' || Array.isArray(msg)) return null;
+    try {
+        if (!replayedAlready(client, msg)) client.onMessage(msg);
+    } catch (e) {}
+    return msg;
+}
+
 function attachSocketListeners(client, url, resolve, reject) {
     // Resolve on WELCOME, reject on error before WELCOME
     let welcomed = false;
@@ -59,15 +72,8 @@ function attachSocketListeners(client, url, resolve, reject) {
     });
 
     client.ws.on('message', (data) => {
-        let msg;
-        try {
-            msg = JSON.parse(data.toString());
-        } catch (e) {
-            return;
-        }
-
-        // A replayed row already dispatched before a drop is not dispatched again (catch_up.js).
-        if (!replayedAlready(client, msg)) client.onMessage(msg);
+        const msg = dispatchSocketMessage(client, data);
+        if (!msg) return;
 
         if (!welcomed && msg.type === 'WELCOME') {
             welcomed = true;
@@ -178,10 +184,10 @@ class WebSocketClient {
         this._subscriptions     = [];
 
         // Event handlers: eventType -> [callback]
-        this._handlers          = {};
+        this._handlers          = Object.create(null);
 
         // Pending request-response correlation: id -> { resolve, reject, timeout }
-        this._pending           = {};
+        this._pending           = Object.create(null);
 
         // Outbound pacing under the server's message rate, and the reconnect's plain
         // resubscribes awaiting an answer by request id (websocket/pacing.js resetOut).

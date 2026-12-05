@@ -287,8 +287,11 @@ describe('G7: allowedOutputs must be standard payment scripts with a cap', funct
             p2wsh:  bitcoin.script.compile([op.OP_0, h32]),
             p2tr:   bitcoin.script.compile([op.OP_1, h32]),
         };
-        for (const [name, script] of Object.entries(templates))
-            expect(() => new CoSigner(base(acct, [{ script, maxValue: 1000 }])), name).to.not.throw();
+        for (const name of ['p2pkh', 'p2wpkh'])
+            expect(() => new CoSigner(base(acct, [{ script: templates[name], maxValue: 1000 }])), name).to.not.throw();
+        for (const name of ['p2sh', 'p2wsh', 'p2tr'])
+            expect(() => new CoSigner(base(acct, [{ script: templates[name], maxValue: 1000 }])), name)
+                .to.throw(/does not attribute spends to the payee/);
     });
 });
 

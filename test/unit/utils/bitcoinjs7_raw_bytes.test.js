@@ -101,16 +101,25 @@ const SCENARIOS = {
         const { daemonSk, publicKeys } = musigAccount();
         const store = windowStore('allow');
         try {
-            // Mirrors createMuSig2Signer in the MuSig2 envelope e2e, one entry per template.
+            // Accept only templates whose later spends stay attributed to the payee.
+            const safeAddresses = [addresses.P2PKH, addresses.P2WPKH];
             const co = new CoSigner({
                 secretKey: daemonSk, publicKeys, tweaks: [],
                 policy: { allowedActions: new Set(['FILE']), maxPerWindow: { hours: 24, maxActions: 10 } },
-                allowedOutputs: Object.values(addresses).map((address) => ({ address, maxValue: 1000 }))
+                allowedOutputs: safeAddresses.map((address) => ({ address, maxValue: 1000 }))
                     .concat([{ script: bitcoin.payments.p2wpkh({ hash: Buffer.alloc(20, 3) }).output, maxValue: 5 }]),
                 windowStore: store, maxFeeSats: 500000, network: REGTEST(),
             });
-            assert.strictEqual(co.allowedOutputs.length, 6);
+            assert.strictEqual(co.allowedOutputs.length, 3);
             for (const entry of co.allowedOutputs) assert(Buffer.isBuffer(entry.script), 'entries are normalized to Buffer');
+            for (const kind of ['P2SH', 'P2WSH', 'P2TR']) {
+                assert.throws(() => new CoSigner({
+                    secretKey: daemonSk, publicKeys, tweaks: [],
+                    policy: { allowedActions: new Set(['FILE']) },
+                    allowedOutputs: [{ address: addresses[kind], maxValue: 1000 }],
+                    network: REGTEST(),
+                }), /does not attribute spends to the payee/);
+            }
         } finally { store.release(); }
     },
 

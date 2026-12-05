@@ -18,7 +18,7 @@ const XChainSDK = require('../../../../src/XChainSDK.js');
 
 // Env vars the SDK reads: clear them so tests are deterministic
 const ENV_KEYS = ['NETWORK', 'EXPLORER_URL', 'EXPLORER_PORT', 'ENCODER_URL',
-    'ENCODER_PORT', 'HUB_API_HOST', 'HUB_PORT', 'WEBSOCKET_URL', 'WEBSOCKET_PORT'];
+    'ENCODER_PORT', 'ENCODER_API_KEY', 'HUB_API_HOST', 'HUB_PORT', 'WEBSOCKET_URL', 'WEBSOCKET_PORT'];
 
 // Build a minimal SDK pointed at a local regtest stack so no public
 // defaults + no auto-hub are injected
@@ -171,6 +171,22 @@ describe('XChainSDK', function () {
             sdk.hub.startPolling = sinon.stub();
             await sdk.ensureReady();
             expect(sdk.encoder).to.be.ok;
+        });
+
+        it('does not send a key to an encoder created only from hub discovery', async function () {
+            const sdk = new XChainSDK({
+                network: 'bitcoin-regtest', hubUrl: 'http://localhost:8001',
+                encoderApiKey: 'private-key'
+            });
+            sdk.hub.getDiscoveryConfig = sinon.stub().resolves({});
+            sdk.hub.extractServiceEndpoints = sinon.stub().returns({
+                encoderUrl: 'https://hub-selected.test', encoderPort: 3000
+            });
+            sdk.hub.startPolling = sinon.stub();
+
+            await sdk.ensureReady();
+
+            expect(sdk.encoder.client.defaults.headers).not.to.have.property('x-api-key');
         });
 
         it('updates existing encoder via setBase from hub endpoints', async function () {
