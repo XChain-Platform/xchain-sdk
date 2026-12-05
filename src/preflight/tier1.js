@@ -34,7 +34,9 @@
  *                            false PASS on e.g. a nonexistent COINPAY
  *                            obligation)
  *   3. denylisted VM actions (DEPLOY/EXECUTE/XEXEC; the
- *                            /preflight path marks these denied:true).
+ *                            /preflight path marks these denied:true). A
+ *                            configured exactQuoteUrl lets EXECUTE follow the
+ *                            feequote refusal to the exact quote instead.
  *                            XEXEC is defence-in-depth only: it is
  *                            arbiter-emitted, has no wire format, and so
  *                            never arrives here from decoder.parse. See the
@@ -77,14 +79,15 @@ const coins = require('../coins');
  */
 async function runTier1({ sdk, parsed, source, feeMode, signal, timeoutMs }) {
     const action = parsed.action;
+    const exactExecute = action === 'EXECUTE' && sdk.exactQuoteExplorer &&
+        typeof sdk.fetchFeeQuote === 'function';
 
-    // Denylisted actions short-circuit WITHOUT a network call, except the one the
-    // arbiter's /preflight answers per sub-command. Deleting the second clause is
-    // what re-hides a batch's verdict; deleting the first hands DEPLOY/EXECUTE/XEXEC
-    // to an unauthenticated endpoint that would refuse them anyway, at the cost of a
-    // round trip and a mutex acquisition.
+    // Denylisted actions short-circuit without a network call, except BATCH and an
+    // EXECUTE with an explicitly configured exact quote proxy. BATCH needs the
+    // arbiter's per-command answer. EXECUTE first receives the public refusal, then
+    // the shared quote path may follow it to the exact route.
     const subCommandPreflight = TIER1_SUBCOMMAND_PREFLIGHT.includes(action);
-    if (TIER1_DENYLIST.includes(action) && !subCommandPreflight)
+    if (TIER1_DENYLIST.includes(action) && !subCommandPreflight && !exactExecute)
         return { kind: 'no-verdict', reason: 'denylisted' };
 
     if (!sdk.explorer)
@@ -257,6 +260,9 @@ function normalizeSubCommands(raw) {
 // callEndpointVia also names which endpoint answered, because a /feequote
 // verdict is a verdict only in native fee mode (see runTier1).
 async function callEndpointVia(sdk, args, subCommandPreflight) {
+    if (args.action === 'EXECUTE' && sdk.exactQuoteExplorer &&
+        typeof sdk.fetchFeeQuote === 'function')
+        return { quote: await sdk.fetchFeeQuote(args), via: 'feequote' };
     if (typeof sdk.explorer.getPreflight === 'function') {
         try {
             return { quote: await sdk.explorer.getPreflight(args, { noRetry: true }), via: 'preflight' };

@@ -49,6 +49,19 @@ function initializeEncoderClient(sdk, resolved, hooks, retry, pool, readyHook, p
     }
 }
 
+function initializeExactQuoteClient(sdk, resolved, network, hooks, retry, pool, readyHook) {
+    if (!network || !resolved.exactQuoteUrl) return;
+    sdk.exactQuoteExplorer = new ExplorerClient({
+        network,
+        explorerUrl: resolved.exactQuoteUrl,
+        timeout: resolved.timeout,
+        hooks,
+        retry,
+        pool,
+        readyHook,
+    });
+}
+
 // Keep client setup and lifecycle behavior together so construction stays readable.
 module.exports = {
 
@@ -80,6 +93,7 @@ module.exports = {
             this.explorer = new ExplorerClient({ network, timeout: resolved.timeout, hooks, retry, pool, readyHook });
         }
 
+        initializeExactQuoteClient(this, resolved, network, hooks, retry, pool, readyHook);
         initializeEncoderClient(this, resolved, hooks, retry, pool, readyHook, pub);
 
         // WebSocket follows explorer URL/port unless an explicit websocketUrl is given.
