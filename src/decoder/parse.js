@@ -178,6 +178,12 @@ function parseTopLevel(text, doValidate, insideBatch, strictWire, at) {
         actionString: canonicalize(action, kept),
         validation: null,
     };
+    // Pre-flight needs the original VERSION token for activation-gated canonical-wire
+    // checks. Keep it non-enumerable so the public ParsedAction JSON shape stays stable.
+    Object.defineProperty(result, 'wireVersion', {
+        value: segments.length > 1 ? String(segments[1]) : '',
+        enumerable: false,
+    });
     if (result.rawAction === undefined) delete result.rawAction;
     if (read.legacy) result.legacyVersion = true;
     if (mapped.ignored) result.ignoredSegments = mapped.ignored;
