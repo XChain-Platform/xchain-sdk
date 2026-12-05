@@ -358,7 +358,7 @@ function buildServer(options = {}) {
             if (!sender) throw Object.assign(new Error('pubkey is required: no agent wallet is configured'), { code: 'MISSING_PUBKEY' });
             const sdk = sdkFor(coin);
             const ACTION = String(action).toUpperCase();
-            if (assertMainnetLaunched) assertMainnetLaunched(sdk.network, { action: ACTION, params });
+            if (assertMainnetLaunched) assertMainnetLaunched(sdk.network, { action: ACTION, params }, undefined, sender);
             const actionResult = await sdk.createAction({ action: ACTION, params });
             const actionString = actionResult && actionResult.actionString !== undefined ? actionResult.actionString : actionResult;
             // Match submit's launch and halt gates, then add any native-fee output.

@@ -184,7 +184,7 @@ function markBroadcastUnknown(error, txid) {
 
 async function prepareSubmission(manager, actionData, encoderOpts, opts) {
     const setup = normalizeSubmission(manager, actionData, opts);
-    assertMainnetLaunched(manager.sdk.network, actionData);
+    assertMainnetLaunched(manager.sdk.network, actionData, undefined, nativeFeeQuoteSource(encoderOpts));
     const { encoder, progress, wif } = setup;
     if (opts.strictFreshness) await manager.sdk.assertFresh();
     progress('creating', { action: actionData.action });

@@ -14,6 +14,9 @@
 // until the launch time. A payment-only submit carries no action and stays allowed.
 
 const { SDKConfigError } = require('../utils/errors.js');
+const { networkCoin } = require('../actions/market_coin_fields.js');
+const { isPrelaunchSeedSource } = require('./prelaunch_seed_sources.js');
+const { isValidatorWireAction } = require('./validator_wire_actions.js');
 
 const MAINNET_LAUNCH_TIME = 1798761600;
 
@@ -27,10 +30,12 @@ function nowSeconds() {
 
 // Throws SDKConfigError MAINNET_NOT_LAUNCHED for an action on a mainnet network
 // before the launch time. `now` is in unix seconds and defaults to the clock.
-function assertMainnetLaunched(network, actionData, now = nowSeconds()) {
+function assertMainnetLaunched(network, actionData, now = nowSeconds(), source) {
     if (!isMainnetNetwork(network)) return;
     if (!actionData || !actionData.action) return;
     if (now >= MAINNET_LAUNCH_TIME) return;
+    if (isValidatorWireAction(actionData)) return;
+    if (isPrelaunchSeedSource(source, networkCoin(network))) return;
     throw new SDKConfigError(
         'MAINNET_NOT_LAUNCHED',
         'Actions on ' + network + ' are not accepted before ' + MAINNET_LAUNCH_TIME + ' (unix seconds)',
