@@ -90,20 +90,20 @@ const ACTIVATION_MIRRORS = Object.freeze({
     AIRDROP_LEG_CAP: Object.freeze({
         key: 'airdrop_leg_cap_activation.AIRDROP_LEG_CAP_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 165100, 'LTC:testnet': 5127700,
-            'DOGE:testnet': 68143300, testnet: 'UNARMED', regtest: 0 }),
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 165210, 'LTC:testnet': 5133800,
+            'DOGE:testnet': 68146200, testnet: 'UNARMED', regtest: 0 }),
     }),
     DISPENSER_CANONICAL_WIRE: Object.freeze({
         key: 'dispenser_canonical_wire_activation.DISPENSER_CANONICAL_WIRE_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 165100, 'LTC:testnet': 5127700,
-            'DOGE:testnet': 68143300, testnet: 'UNARMED', regtest: 0 }),
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 165210, 'LTC:testnet': 5133800,
+            'DOGE:testnet': 68146200, testnet: 'UNARMED', regtest: 0 }),
     }),
     BRIDGE_TICK_HARDENING: Object.freeze({
         key: 'bridge_tick_hardening_activation.BRIDGE_TICK_HARDENING_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 165100, 'LTC:testnet': 5127700,
-            'DOGE:testnet': 68143300, testnet: 'UNARMED', regtest: 0 }),
+        table: Object.freeze({ mainnet: 0, 'BTC:testnet': 165210, 'LTC:testnet': 5133800,
+            'DOGE:testnet': 68146200, testnet: 'UNARMED', regtest: 0 }),
     }),
     SAME_TOKEN_OFFER_REFUSAL: Object.freeze({
         key: 'same_token_offer_refusal_activation.SAME_TOKEN_OFFER_REFUSAL_ACTIVATION',
