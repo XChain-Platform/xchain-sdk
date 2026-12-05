@@ -58,6 +58,9 @@ function registerLaunchRuleTests() {
             (e) => e instanceof SDKConfigError && e.code === 'MAINNET_NOT_LAUNCHED');
     });
 
+}
+
+function registerExemptionTests() {
     it('admits every pinned validator wire format from an unlisted source', function () {
         for (const [action, versions] of Object.entries(VALIDATOR_WIRE_FORMATS))
             for (const version of versions)
@@ -158,6 +161,7 @@ function registerSdkTests() {
 describe('mainnet prelaunch refusal', function () {
     afterEach(() => sinon.restore());
     registerLaunchRuleTests();
+    registerExemptionTests();
     registerLifecycleTest();
     registerSdkTests();
 });
