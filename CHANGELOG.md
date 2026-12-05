@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Wildcard WebSocket delivery works per frame.
 - MCP submit errors and optional gates are reported accurately.
 - Vite production builds no longer stop on internal paths of the bitcoinjs-lib 6 fallback.
+- Contract metering preserves a contract's own function source under the ToNumber meter.
 
 ### Security
 - Recipients, tickers and fees are checked against caller intent before signing.
@@ -41,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Malformed WebSocket envelopes are contained in the client instead of crashing the host.
 - Pre-flight reports are deep-frozen.
 - Anchor checkpoints are bound to the requested network and multi-input change to caller-owned scripts.
+- Validators sign a KEY_PROOF with their own signing key for STAKE and DELEGATE, and non-canonical proofs are refused.
+- Contract metering charges string-to-number coercions according to input size.
 
 ## [0.28.2] - 2026-11-25
 
