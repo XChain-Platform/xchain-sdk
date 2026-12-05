@@ -263,6 +263,27 @@ function checkBridgeChains(ctx, plane) {
     }
 }
 
+async function checkBridgeTickLength(ctx, resolved, token, plane) {
+    const bridgeChains = token && tokenField(token,
+        ['bridge_chains', 'bridge.chains', 'info.bridge_chains', 'BRIDGE_CHAINS']);
+    if (!bridgeChains || bridgeChains === '-') return;
+    const targetHeight = await ctx.targetHeight;
+    const active = activeAtHeight('BRIDGE_TICK_HARDENING', ctx.sdk, targetHeight);
+    if (active === undefined) {
+        ctx.addUnverified('BRIDGE_TICK_HARDENING',
+            'the existing token is bridgeable, but the indexer target height is unavailable');
+    } else if (active && !plane) {
+        ctx.addUnverified('BRIDGE_TICK_HARDENING',
+            'the existing token is bridgeable, but no processing chain coin is configured');
+    } else if (active && plane.coin.length + 1 + resolved.length > MAX_TICK_LENGTH) {
+        ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+            `${resolved} is too long for the rooted ${plane.coin}.${resolved} bridge copy; the indexer `
+            + 'rejects it as invalid: TICK (too long to bridge).',
+            { field: 'TICK', tick: resolved, root: plane.coin, targetHeight,
+                verdict: 'invalid: TICK (too long to bridge)' });
+    }
+}
+
 // ISSUE format 7, the issuer's bridge opt-in. The rooted-copy length check follows
 // its own height gate; the other refusals hold whenever format 7 itself exists.
 async function checkBridgeOptIn(ctx, tick, token) {
@@ -294,25 +315,7 @@ async function checkBridgeOptIn(ctx, tick, token) {
             { tick: resolved, rule: 'subasset' });
     }
 
-    const bridgeChains = token && tokenField(token,
-        ['bridge_chains', 'bridge.chains', 'info.bridge_chains', 'BRIDGE_CHAINS']);
-    if (bridgeChains && bridgeChains !== '-') {
-        const targetHeight = await ctx.targetHeight;
-        const active = activeAtHeight('BRIDGE_TICK_HARDENING', ctx.sdk, targetHeight);
-        if (active === undefined) {
-            ctx.addUnverified('BRIDGE_TICK_HARDENING',
-                'the existing token is bridgeable, but the indexer target height is unavailable');
-        } else if (active && !plane) {
-            ctx.addUnverified('BRIDGE_TICK_HARDENING',
-                'the existing token is bridgeable, but no processing chain coin is configured');
-        } else if (active && plane.coin.length + 1 + resolved.length > MAX_TICK_LENGTH) {
-            ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
-                `${resolved} is too long for the rooted ${plane.coin}.${resolved} bridge copy; the indexer `
-                + 'rejects it as invalid: TICK (too long to bridge).',
-                { field: 'TICK', tick: resolved, root: plane.coin, targetHeight,
-                    verdict: 'invalid: TICK (too long to bridge)' });
-        }
-    }
+    await checkBridgeTickLength(ctx, resolved, token, plane);
 
     checkBridgeChains(ctx, plane);
 
