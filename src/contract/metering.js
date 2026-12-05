@@ -53,6 +53,9 @@ const { frameWeight } = require('./metering/frame_weight.js');
  *   __arrspread / __objspreadmeter so the O(n) copy is metered; when false/omitted the
  *   destructure is emitted verbatim (legacy flat __gas(1)). index.js resolves this from
  *   the block time so pre-gate blocks replay identically.
+ * @param {boolean} [opts.meterToNumber] - consensus gate. When true, native
+ *   string-to-number scans are routed through the size-charged operand helper;
+ *   when false/omitted the transformed source is byte-identical to the legacy form.
  * @param {boolean} [opts.nativeStackTerminal] - native stack activation. When true,
  *   every catch and finally hands its in-flight value to the meter (a native stack
  *   overflow becomes the un-swallowable depth fault), every function guard charges
@@ -66,6 +69,7 @@ function meterCode(source, opts) {
     const specEvalOrder = !!(opts && opts.specEvalOrder);
     const meterCallSpread = !!(opts && opts.meterCallSpread);
     const meterRestPattern = !!(opts && opts.meterRestPattern);
+    const meterToNumber = !!(opts && opts.meterToNumber);
     const nativeStackTerminal = !!(opts && opts.nativeStackTerminal);
     const ast = acorn.parse(source, {
         ecmaVersion: CONTRACT_ECMA_VERSION,
@@ -80,7 +84,8 @@ function meterCode(source, opts) {
     // Fresh local names for the armed try rewrite, chosen before any helper is
     // injected so they are tested against the contract's own identifiers only.
     const armedNames = nativeStackTerminal ? chooseNames(ast) : null;
-    transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPattern, nativeStackTerminal);
+    transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPattern,
+        meterToNumber, nativeStackTerminal);
 
     // Track nodes we've already processed to avoid double-injection
     const processed = new WeakSet();
