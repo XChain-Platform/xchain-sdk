@@ -24,7 +24,7 @@ function entryOf(text, heading) {
 function batchFeeQuoteReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/batch/').hash)
-        .to.equal('ffabf6745abe572be6405f939424612e42c399dcbf40704a5bb38f812ed73bae');
+        .to.equal('1d550586a19551d646c33fb69eafe1061065e80cc1680cc8a261d53b5ffab3bc');
     const heading = '### 2026-11-22 - a mandatory-native BATCH fee quote dispatches EXECUTE';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -44,7 +44,7 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
     expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0])
-        .to.equal('### 2026-12-04 - DIVIDEND rejects holder-independent failures before its holder read behind REJECTED_HOLDER_SCAN');
+        .to.equal('### 2026-12-04 - a BATCH fee quote dispatches EXECUTE only on the exact quote path');
 }
 
 // The MR-61 lockstep arms the child independent-edit gate on mainnet, so the issue pin alone moves.

@@ -680,7 +680,7 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/trading.js` (SWAP) | `src/actions/swap/` | `964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000` |
 | `checks/airdrop.js` | `src/actions/airdrop/` | `dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d` |
 | `checks/dividend.js` | `src/actions/dividend/` | `869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc` |
-| `checks/batch.js` | `src/actions/batch/` | `ffabf6745abe572be6405f939424612e42c399dcbf40704a5bb38f812ed73bae` |
+| `checks/batch.js` | `src/actions/batch/` | `1d550586a19551d646c33fb69eafe1061065e80cc1680cc8a261d53b5ffab3bc` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0b7385b14af8430c951e586eb2ec7955eee24d6189a15a25830cb133548aec62` |
@@ -711,6 +711,14 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-04 - a BATCH fee quote dispatches EXECUTE only on the exact quote path
+
+The `batch` pin moves from `ffabf674` to `1d550586`, hashed from the committed indexer tree that lands with it by `node bin/preflight_handler_dirs.js <indexer> src/actions/batch/`, and read against the anchor `34b92689b`. The whole mapped diff is in `batch/index.js`: the sub-command dispatch that lets EXECUTE through a BATCH fee quote now also requires the synthetic `BATCH_FEE_QUOTE_EXACT` marker, which only the API-key gated exact quote sets and no decoded transaction carries. A keyless fee quote can no longer run a BATCH EXECUTE in the VM. Block processing never sets either marker, so no on-chain verdict moves.
+
+`checks/batch.js` reads neither marker and judges a BATCH by its legs, so nothing in it must follow. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity; the keyless BATCH fee quote narrows.** One row re-pins and the anchor stays.
 
 ### 2026-12-04 - DIVIDEND rejects holder-independent failures before its holder read behind REJECTED_HOLDER_SCAN
 
