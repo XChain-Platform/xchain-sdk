@@ -35,6 +35,7 @@ const functionEntryVisitors = {
             insertGasAfterDirectives(node.body.body);
     },
     ArrowFunctionExpression(node) {
+        if (node.meteringSynthetic) return;
         if (node.body.type === 'BlockStatement') {
             insertGasAfterDirectives(node.body.body);
         } else {
@@ -211,6 +212,7 @@ function injectDepthGuards(ast, armedNames) {
         FunctionDeclaration(node) { wrapDepthGuard(node, weightOf(node)); },
         FunctionExpression(node)  { wrapDepthGuard(node, weightOf(node)); },
         ArrowFunctionExpression(node) {
+            if (node.meteringSynthetic) return;
             // Convert an expression-bodied arrow to a block returning the
             // expression, so it can carry the enter/try/finally guard.
             if (node.body.type !== 'BlockStatement') {
