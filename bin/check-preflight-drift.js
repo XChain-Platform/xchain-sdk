@@ -44,6 +44,7 @@ const { execFileSync } = require('child_process');
 // whole-directory fee walk and the cross-file literal reader. Kept out of this file, which
 // is already over the repo's 400-line limit and may not grow.
 const handlerDirs = require('./preflight_handler_dirs.js');
+const { checkPrelaunchMirrors } = require('./prelaunch_mirror_drift.js');
 
 // Route check output through say and warn; the verdict run mutes this sink so
 // evaluating twice in one CI run does not duplicate the full report.
@@ -623,6 +624,12 @@ function evaluate() {
         warn(e && e.message ? e.message : String(e));
         failed = 1;
     }
+    try {
+        if (checkPrelaunchMirrors(root, say, warn)) failed = 1;
+    } catch (e) {
+        warn(e && e.message ? e.message : String(e));
+        failed = 1;
+    }
 
     if (failed) return 1;
 
@@ -675,5 +682,5 @@ module.exports = {
     resolveIndexerRoot, indexerRootCandidates, parseMap, parseAnchor, parseStringSet, parseStringList, parseRegexLiteral,
     deriveFeeChargingActions, checkAnchorConsistency, anchorReachability, checkFeeQuoteSeam,
     checkConfigConstants, checkRegexMirrors, checkListMirrors, checkGasSchedules, evaluate, main,
-    checkActivationMirrors, parseAddGateTable,
+    checkActivationMirrors, parseAddGateTable, checkPrelaunchMirrors,
 };

@@ -70,6 +70,21 @@ function isStandardPaymentScript(script) {
     return false;
 }
 
+// Accept only payee scripts whose later spend remains attributed to that payee.
+// Script-hash and taproot carrier spends can be attributed to the account that
+// funded the output, which would grant the payee action authority over it.
+function isSelfAttributingPaymentScript(script) {
+    if (!isBytes(script)) return false;
+    let d;
+    try { d = bitcoin.script.decompile(script); } catch (e) { return false; }
+    if (!d) return false;
+    const op = bitcoin.opcodes;
+    const p2pkh = d.length === 5 && d[0] === op.OP_DUP && d[1] === op.OP_HASH160 &&
+        isBytes(d[2]) && d[2].length === 20 && d[3] === op.OP_EQUALVERIFY && d[4] === op.OP_CHECKSIG;
+    const p2wpkh = d.length === 2 && d[0] === op.OP_0 && isBytes(d[1]) && d[1].length === 20;
+    return p2pkh || p2wpkh;
+}
+
 // (a) OP_RETURN data carrier: carries the action, not value. It MUST
 //     carry zero value. An OP_RETURN output is provably unspendable,
 //     so any satoshis assigned to it are burned. Exempting it without
@@ -197,6 +212,10 @@ module.exports = {
             const maxValue = exactU64(o.maxValue);
             if (maxValue === null)
                 throw new Error(`allowedOutputs[${i}].maxValue must be a non-negative integer (number, bigint, or digit string)`);
+            if (!isSelfAttributingPaymentScript(script))
+                throw new Error(`allowedOutputs[${i}] does not attribute spends to the payee. ` +
+                    `Only P2PKH and P2WPKH outputs are safe here; P2SH, P2WSH and P2TR spends can be ` +
+                    `attributed to the account that funded them, bypassing the co-signer policy.`);
             return { script, maxValue };
         });
     },

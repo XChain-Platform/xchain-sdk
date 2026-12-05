@@ -54,6 +54,7 @@ const SPLIT_ADDED = {
         ['toBytes', false, true, true, 'function', 2],
     ],
     ExplorerClient: [
+        ['getFeeQuoteExact', false, true, true, 'function', 0],
         ['getGatedFiles', false, true, true, 'function', 1],
     ],
     EncoderClient: [

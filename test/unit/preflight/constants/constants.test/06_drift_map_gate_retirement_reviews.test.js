@@ -15,7 +15,7 @@ const { parseMap } = require('../../../../../bin/check-preflight-drift.js');
 
 const REAL_MAP = path.join(__dirname, '..', '..', '..', '..', '..', 'src', 'preflight', 'INDEXER-MAP.md');
 // The live batch pin; every review that re-pinned batch checks the map still carries it.
-const BATCH_PIN = 'ffabf6745abe572be6405f939424612e42c399dcbf40704a5bb38f812ed73bae';
+const BATCH_PIN = '1d550586a19551d646c33fb69eafe1061065e80cc1680cc8a261d53b5ffab3bc';
 
 function entryOf(text, heading) {
     const start = text.indexOf(heading);

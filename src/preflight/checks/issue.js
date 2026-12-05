@@ -70,8 +70,9 @@ const {
 const { tokenField } = require('./mint.js');
 const { ALLOWED_COINS, getCoinConfig } = require('../../coins/index.js');
 const { GAS_TICK } = require('../../protocol/constants.js');
+const { MAX_TICK_LENGTH } = require('../../protocol/validator/field_limits.js');
 const { listTickCoinActiveAt } = require('../../protocol/list_tick_coin.js');
-const { activationThreshold } = require('../activation.js');
+const { activationThreshold, activeAtHeight } = require('../activation.js');
 const Utility = require('../../utils/utility.js');
 const { parseCoinCode } = require('../../utils/endpoints.js');
 const { tickCoinPrefixVerdict } = require('./issue/tick_coin_prefix.js');
@@ -262,10 +263,30 @@ function checkBridgeChains(ctx, plane) {
     }
 }
 
-// ISSUE format 7, the issuer's bridge opt-in. Every refusal raised here holds on
-// every plane: below the token-bridge activation the whole format is refused as an
-// unknown VERSION, and above it each rule refuses on its own.
-function checkBridgeOptIn(ctx, tick, token) {
+async function checkBridgeTickLength(ctx, resolved, token, plane) {
+    const bridgeChains = token && tokenField(token,
+        ['bridge_chains', 'bridge.chains', 'info.bridge_chains', 'BRIDGE_CHAINS']);
+    if (!bridgeChains || bridgeChains === '-') return;
+    const targetHeight = await ctx.targetHeight;
+    const active = activeAtHeight('BRIDGE_TICK_HARDENING', ctx.sdk, targetHeight);
+    if (active === undefined) {
+        ctx.addUnverified('BRIDGE_TICK_HARDENING',
+            'the existing token is bridgeable, but the indexer target height is unavailable');
+    } else if (active && !plane) {
+        ctx.addUnverified('BRIDGE_TICK_HARDENING',
+            'the existing token is bridgeable, but no processing chain coin is configured');
+    } else if (active && plane.coin.length + 1 + resolved.length > MAX_TICK_LENGTH) {
+        ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+            `${resolved} is too long for the rooted ${plane.coin}.${resolved} bridge copy; the indexer `
+            + 'rejects it as invalid: TICK (too long to bridge).',
+            { field: 'TICK', tick: resolved, root: plane.coin, targetHeight,
+                verdict: 'invalid: TICK (too long to bridge)' });
+    }
+}
+
+// ISSUE format 7, the issuer's bridge opt-in. The rooted-copy length check follows
+// its own height gate; the other refusals hold whenever format 7 itself exists.
+async function checkBridgeOptIn(ctx, tick, token) {
     if (String(ctx.parsed.version) !== '7') return;
     const plane = planeFromCoin(ctx.sdk && ctx.sdk.explorer && ctx.sdk.explorer.coin);
 
@@ -293,6 +314,8 @@ function checkBridgeOptIn(ctx, tick, token) {
             `${resolved} is a subasset; subassets are not bridgeable yet, so the indexer refuses this ISSUE.`,
             { tick: resolved, rule: 'subasset' });
     }
+
+    await checkBridgeTickLength(ctx, resolved, token, plane);
 
     checkBridgeChains(ctx, plane);
 
@@ -334,7 +357,7 @@ async function checkIssue(ctx) {
     checkTickRules(ctx, tick, token);
     await checkTickCoinPrefix(ctx, tick, token);
     // The format-7 field rules need no row, so they run before the lookup gate below.
-    checkBridgeOptIn(ctx, tick, token);
+    await checkBridgeOptIn(ctx, tick, token);
     // Stored-width refusals (issue/stored_widths.js) read the wire alone, so they run here too.
     checkIssueStoredWidths(ctx);
     ctx.markRun(FINDING_CODES.NOT_OWNER);

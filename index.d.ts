@@ -129,12 +129,18 @@ export interface SDKOptions {
     network?: string;
     /** Hostname or IP of the xchain-explorer service */
     explorerUrl?: string;
+    /** Explorer base URL that serves the rate-limited EXECUTE feequoteexact route. */
+    exactQuoteUrl?: string;
     /** Port of the xchain-explorer service (default: 8080) */
     explorerPort?: number;
     /** Hostname or IP of the xchain-encoder service */
     encoderUrl?: string;
     /** Port of the xchain-encoder service (default: 3000) */
     encoderPort?: number;
+    /** API key sent only to its initial encoder origin or an explicitly allowed origin */
+    encoderApiKey?: string;
+    /** Additional absolute HTTP(S) origins authorized to receive encoderApiKey */
+    encoderApiKeyOrigins?: string[];
     /** Hostname or IP of the xchain-hub service */
     hubUrl?: string;
     /** Port of the xchain-hub service (default: 8001) */
@@ -3182,6 +3188,8 @@ export interface FeeSchedule {
 export interface ExplorerClient {
     /** Native-coin fee pre-flight for one action. */
     getFeeQuote(opts: { action: string; params?: ActionParams; source?: string; feeOutputSats?: number }): Promise<FeeQuote>;
+    /** Exact native-coin EXECUTE fee quote through the explorer's protected proxy. */
+    getFeeQuoteExact(opts: { action: string; params?: ActionParams; source?: string; feeOutputSats?: number }): Promise<FeeQuote>;
     /** Native-coin fee schedule plus current oracle prices. */
     getFeeSchedule(): Promise<FeeSchedule>;
     [key: string]: any;

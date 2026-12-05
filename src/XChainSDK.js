@@ -231,6 +231,7 @@ class XChainSDK {
 
         // Service clients (initialized by initClients or init)
         this.explorer = null;
+        this.exactQuoteExplorer = null;
         this.encoder  = null;
         this.hub      = null;
         this.ws       = null;

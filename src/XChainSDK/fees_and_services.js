@@ -32,6 +32,24 @@ const DEFAULT_MAX_NATIVE_FEE_SATS = Object.freeze({
     DOGE: 100000000000n,
 });
 
+function validateFeeQuote(quote) {
+    if (quote && typeof quote === 'object' && !Array.isArray(quote) &&
+        typeof quote.supported === 'boolean') return quote;
+    const detail = quote && typeof quote === 'object' && quote.error
+        ? String(quote.error) : 'not a quote object';
+    throw new SDKExplorerError('EXPLORER_BAD_FEEQUOTE',
+        'Explorer returned a malformed native-fee quote (' + detail +
+        '): refusing to size the fee output', {
+            quote: typeof quote === 'string' ? quote.slice(0, 200) : quote,
+        });
+}
+
+function isExactRouteRefusal(request, quote) {
+    return String(request.action || '').trim().toUpperCase() === 'EXECUTE' &&
+        quote.supported === false && quote.denied === true &&
+        /\bfeequoteexact\b/i.test(String(quote.error || ''));
+}
+
 // Validate and append a quoted native fee so refused quotes cannot reach the encoder.
 // `chain` is the connected chain's coin config (null when unknown): the output it adds is
 // later authorized as caller intent, so its address comes from the pinned bundle, never the quote.
@@ -233,11 +251,10 @@ module.exports = {
     // FEE_DESTINATION output to `requiredFeeSatsExact` and refuse to broadcast when
     // `supported === false` or `valid === false`.
     //
-    // `valid === null` is a third answer, not a failure: the VM actions (DEPLOY/EXECUTE) are
-    // priced from the indexer's gas schedule without a dry-run (`staticQuote:true`,
-    // `validated:false`), so the fee is authoritative but on-chain validity was never judged.
-    // Size the output and broadcast, but surface that the action itself is unverified: those two
-    // are otherwise unpayable on native-only chains, which have no XCHAIN fee lane to fall back to.
+    // `valid === null` is a third answer, not a failure: DEPLOY is priced from the indexer's
+    // gas schedule without a dry-run (`staticQuote:true`, `validated:false`). A metered EXECUTE
+    // refusal is retried through feequoteexact only when exactQuoteUrl is configured.
+    // Size a static output and broadcast, but surface that the action itself is unverified.
     // A `busy:true, retryable:true` quote (indexer
     // admission cap) is retried once after a short delay (opts.busyRetryDelayMs, default 1s)
     // before being returned. See xchain-documentation/concepts/GAS.md.
@@ -274,14 +291,9 @@ module.exports = {
     },
 
     async fetchFeeQuote(request) {
-        let quote = await this.requireExplorer().getFeeQuote(request);
-        // An explorer that doesn't serve this coin can answer 200 with an HTML page or an
-        // unrelated JSON body; treating that as a quote builds a doomed fee-forfeiting tx.
-        if (!quote || typeof quote !== 'object' || Array.isArray(quote) || typeof quote.supported !== 'boolean') {
-            let detail = (quote && typeof quote === 'object' && quote.error) ? String(quote.error) : 'not a quote object';
-            throw new SDKExplorerError('EXPLORER_BAD_FEEQUOTE', 'Explorer returned a malformed native-fee quote (' + detail + '): refusing to size the fee output', { quote: typeof quote === 'string' ? quote.slice(0, 200) : quote });
-        }
-        return quote;
+        const quote = validateFeeQuote(await this.requireExplorer().getFeeQuote(request));
+        if (!this.exactQuoteExplorer || !isExactRouteRefusal(request, quote)) return quote;
+        return validateFeeQuote(await this.exactQuoteExplorer.getFeeQuoteExact(request));
     },
 
     // The indexer's native-fee quote for one already-split request ({ action, params, source,
