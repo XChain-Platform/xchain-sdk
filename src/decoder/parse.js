@@ -43,6 +43,7 @@ const {
     canonicalizeKeyProof,
     runValidation,
 } = require('./parse/field_mapping.js');
+const { emptyBatchResult } = require('./parse/batch_result.js');
 // BATCH limit scan, vendored from the consensus arbiter
 // (xchain-indexer/src/actions/batch/) through the one shared client copy in
 // src/protocol/batch_limits.js; the conformance unit test guards drift by CLASSIFICATION
@@ -239,19 +240,6 @@ function parseBatch(rawAction, version, segments, valueSegs, doValidate, at) {
     if (doValidate)
         result.validation = runValidation('BATCH', { COMMAND: tail }, ['VERSION', 'COMMAND'], extraFindings, version);
     return result;
-}
-
-function emptyBatchResult(version, actionString) {
-    return {
-        ok: true,
-        action: 'BATCH',
-        version,
-        params: { COMMAND: '' },
-        rest: null,
-        commands: [],
-        actionString,
-        validation: null,
-    };
 }
 
 // Decode entries in one synchronous pass so command results and counts cannot diverge.

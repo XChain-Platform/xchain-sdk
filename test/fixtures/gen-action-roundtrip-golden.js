@@ -52,6 +52,7 @@ const OUT      = path.join(__dirname, 'action-roundtrip-golden.json');
 
 const A   = 'mqmJDcs5nXFHrj9q7a2G5sBVmjcQTDdUZp';
 const PUB = 'a'.repeat(64); // 64-char hex Ed25519 signing pubkey
+const PROOF = 'b'.repeat(128);
 
 // Fixed-arity single-group cases (see coverage_note in the emitted JSON).
 const CASES = [
@@ -64,9 +65,11 @@ const CASES = [
     ['SWAP v0',        'SWAP',      { giveCoin: 'BTC', getCoin: 'BTC', giveTick: 'GOLDTOKEN', giveAmount: '5', getTick: 'BRRR', getAmount: '10', expiration: '100', memo: 's' }],
     ['DISPENSER v0',   'DISPENSER', { giveCoin: 'BTC', giveTick: 'GOLDTOKEN', giveAmount: '5', getCoin: 'BTC', getAmount: '100000', getAddress: A, expiration: '500', memo: 'd' }],
     ['SWEEP v0',       'SWEEP',     { destination: A, balances: 1, ownerships: 0, orders: 1, swaps: 1, dispensers: 0, memo: 'sw' }],
-    ['STAKE v1',       'STAKE',     { amount: '1000', signingPubkey: PUB, version: 1 }],
+    ['STAKE v1',       'STAKE',     { amount: '1000', signingPubkey: PUB, version: 1, keyProof: PROOF }],
+    ['STAKE v3',       'STAKE',     { amount: '1000', signingPubkey: PUB, targetContractIndex: '42', tick: 'GOLDTOKEN', version: 3, keyProof: PROOF }],
     ['UNSTAKE v0',     'UNSTAKE',   { signingPubkey: PUB }],
-    ['DELEGATE v0',    'DELEGATE',  { newSigningPubkey: PUB }],
+    ['DELEGATE v0',    'DELEGATE',  { newSigningPubkey: PUB, keyProof: PROOF }],
+    ['DELEGATE v1',    'DELEGATE',  { newSigningPubkey: PUB, targetContractIndex: '42', tick: 'GOLDTOKEN', version: 1, keyProof: PROOF }],
     ['DEPOSIT v0',     'DEPOSIT',   { contractActionIndex: '42', tick: 'GOLDTOKEN', quantity: '250' }],
     ['WITHDRAW v0',    'WITHDRAW',  { contractActionIndex: '42', tick: 'GOLDTOKEN', quantity: '250' }],
     ['DIVIDEND v0',    'DIVIDEND',  { tick: 'GOLDTOKEN', dividendTick: 'BRRR', amount: '3', memo: 'div' }],
