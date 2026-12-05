@@ -7,10 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
+### Added
+- The prelaunch address list and the mainnet validator set are filled in.
+- Prelaunch validator and seed sources are admitted on mainnet.
+- The SDK consensus gate canon is armed, with the SPV sub-trees on mainnet.
+- Mainnet gates sit above genesis and at their dependency heights.
+- Pre-flight refusals move onto the gates armed for this release.
+- Multipart file publishing is armed on mainnet.
+
+### Changed
+- Pre-flight handler hashes are re-pinned after the indexer review.
+- Contract templates are re-embedded.
+- SDK and MCP production trees are audited in CI.
+- Metadata export flows are resolved.
+
 ### Fixed
-- Bound anchor checkpoints to the requested network and multi-input change to caller-owned scripts.
-- Fixed Vite production builds that stopped on the bitcoinjs-lib 6 fallback's bip174 internal paths.
-- Returned pre-flight reports as deeply frozen copies so shared callers cannot mutate them.
+- The SDK falls back to the explorer exact EXECUTE fee quote when the public quote refuses it.
+- The native fee oracle fallback is scoped to Bitcoin, and stale native quotes fall back to XCHAIN.
+- XBRIDGE ticker wire shapes are preserved.
+- Pre-flight timeouts are validated and stale token absences stay unverified.
+- Invalid file assembly waits are rejected immediately.
+- Wildcard WebSocket delivery works per frame.
+- MCP submit errors and optional gates are reported accurately.
+- Vite production builds no longer stop on internal paths of the bitcoinjs-lib 6 fallback.
+
+### Security
+- Recipients, tickers and fees are checked against caller intent before signing.
+- Inflate output is capped and redirects stay on the configured agents.
+- Encoder credentials stay off a discovered hub's endpoints.
+- Co-signer allowed outputs admit only self-attributing scripts.
+- Malformed WebSocket envelopes are contained in the client instead of crashing the host.
+- Pre-flight reports are deep-frozen.
+- Anchor checkpoints are bound to the requested network and multi-input change to caller-owned scripts.
 
 ## [0.28.2] - 2026-11-25
 
