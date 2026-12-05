@@ -116,6 +116,39 @@ describe('pre-flight Tier 1 classification', function () {
     });
 });
 
+describe('pre-flight Tier 1 exact quote route', function () {
+    it('uses the configured exact quote path for EXECUTE Tier 1', async function () {
+        let seen = null;
+        const sdk = {
+            explorer: { getPreflight: async () => { throw new Error('wrong endpoint'); } },
+            exactQuoteExplorer: {},
+            fetchFeeQuote: async (args) => {
+                seen = args;
+                return { supported: true, valid: true, status: 'valid', blockIndex: 12 };
+            },
+        };
+        const parsed = parse('EXECUTE|0|9|m|p', { validate: false });
+        const out = await runTier1({ sdk, parsed, source: 's', feeMode: 'native', timeoutMs: 1000 });
+        expect(seen).to.deep.include({ action: 'EXECUTE', params: '0|9|m|p', source: 's' });
+        expect(out.kind).to.equal('verdict');
+        expect(out.valid).to.equal(true);
+        expect(out.blockIndex).to.equal(12);
+    });
+
+    it('does not divert non-EXECUTE Tier 1 to the exact quote path', async function () {
+        let exactCalled = false;
+        const sdk = {
+            explorer: { getPreflight: async () => ({ supported: true, valid: true, status: 'valid' }) },
+            exactQuoteExplorer: {},
+            fetchFeeQuote: async () => { exactCalled = true; return {}; },
+        };
+        const parsed = parse('SEND|0|JDOG|1|addr', { validate: false });
+        const out = await runTier1({ sdk, parsed, source: 's', timeoutMs: 1000 });
+        expect(out.kind).to.equal('verdict');
+        expect(exactCalled).to.equal(false);
+    });
+});
+
 describe('pre-flight Tier 1 classification', function () {
     it('busy/retryable responses are unavailable', async function () {
         const out = await tier1For('SEND|0|JDOG|1|addr', { busy: true });

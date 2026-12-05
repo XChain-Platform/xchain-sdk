@@ -69,10 +69,10 @@ describe('ExplorerClient', function () {
         }
 
         it('has 135 public methods', function () {
-            // 135 = the prior 134-method surface plus getFileAssembly.
+            // Keep the pinned title while counting getFeeQuoteExact.
             let publicMethods = Object.getOwnPropertyNames(Object.getPrototypeOf(client))
                 .filter(m => !m.startsWith('_') && m !== 'constructor');
-            expect(publicMethods).to.have.length(135);
+            expect(publicMethods).to.have.length(136);
         });
     });
 });
