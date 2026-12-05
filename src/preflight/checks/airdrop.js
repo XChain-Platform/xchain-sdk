@@ -24,10 +24,21 @@
 
 'use strict';
 
-const { FINDING_CODES, activationThreshold, describeActivation } = require('../constants.js');
+const { FINDING_CODES, activationThreshold, activeAtHeight, describeActivation } = require('../constants.js');
 const numeric = require('../numeric.js');
 const { actionRecord } = require('../resolvers.js');
 const { declareRepresentability, tokenDecimals, checkAmountField, checkAmountParses } = require('./amount_format.js');
+
+const AIRDROP_MAX_LEGS = 10;
+
+function airdropLegCount(ctx) {
+    return Array.isArray(ctx.parsed && ctx.parsed.legs) ? ctx.parsed.legs.length : 1;
+}
+
+function currentList(record) {
+    if (record && record.state && Array.isArray(record.state.current_list)) return record.state.current_list;
+    return record && Array.isArray(record.list) ? record.list : null;
+}
 
 // Each leg's AMOUNT against its TICK's decimals, skipped when AMOUNT is empty
 // (xchain-indexer src/actions/airdrop/validate.js:41-43). A leg whose tick does not
@@ -63,20 +74,34 @@ function noteInvalidListReference(ctx, idx, status) {
         + describeActivation('LIST_REFERENCE_VALIDITY') + '), and ' + here);
 }
 
-async function checkAirdrop(ctx) {
-    const amount = ctx.field('AMOUNT');
-    const listIdxRaw = ctx.params.LIST_ACTION_INDEX;
-    const listIdxs = [].concat(listIdxRaw || []).filter(Boolean);
+function checkAirdropLegCap(ctx, targetHeight, capActive) {
+    const legCount = airdropLegCount(ctx);
+    if (legCount <= AIRDROP_MAX_LEGS) return false;
+    if (capActive === undefined) {
+        ctx.addUnverified('AIRDROP_LEG_CAP',
+            `this AIRDROP carries ${legCount} legs, but the indexer target height is unavailable`);
+    } else if (capActive) {
+        ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+            `This AIRDROP carries ${legCount} legs; the armed limit is ${AIRDROP_MAX_LEGS}, so the indexer `
+            + 'rejects it as invalid: AIRDROP (too many legs).',
+            { count: legCount, limit: AIRDROP_MAX_LEGS, targetHeight,
+                verdict: 'invalid: AIRDROP (too many legs)' });
+        return true;
+    }
+    return false;
+}
 
+function noteAirdropAmount(ctx) {
+    const amount = ctx.field('AMOUNT');
     if (amount === '' || (typeof amount === 'string' && !numeric.isPositive(amount))) {
         ctx.addFinding(FINDING_CODES.AMOUNT_NOT_POSITIVE, 'warning',
             'The chain accepts a null/zero airdrop amount as a zero airdrop; the protocol fee is still charged.',
             { amount });
     }
+}
 
-    await checkAirdropAmountFormat(ctx);
-    declareRepresentability(ctx);
-
+async function checkAirdropLists(ctx, listIdxs, capActive, targetHeight) {
+    let tickListBudget = AIRDROP_MAX_LEGS;
     for (const idx of listIdxs) {
         // By ACTION INDEX, which means the action-detail route: /lists/ is keyed
         // by block or address only, so `getLists(idx, 'action_index')` 404'd and
@@ -97,7 +122,34 @@ async function checkAirdrop(ctx) {
         }
         const status = String(record.status ?? record.STATUS ?? '').toLowerCase();
         if (status && status !== 'valid') noteInvalidListReference(ctx, idx, status);
+        if (capActive && Number(record.type ?? record.TYPE) === 1) {
+            const members = currentList(record);
+            if (!members) {
+                ctx.addUnverified('AIRDROP_LEG_CAP',
+                    `tick LIST #${idx} carries no readable current membership`);
+            } else if (members.length > tickListBudget) {
+                ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+                    `Tick LIST #${idx} has ${members.length} members with ${tickListBudget} lookups left; the indexer `
+                    + 'rejects this leg as invalid: LIST (too many ticks).',
+                    { listActionIndex: String(idx), count: members.length, limit: tickListBudget,
+                        targetHeight, verdict: 'invalid: LIST (too many ticks)' });
+            } else {
+                tickListBudget -= members.length;
+            }
+        }
     }
+}
+
+async function checkAirdrop(ctx) {
+    const targetHeight = await ctx.targetHeight;
+    const capActive = activeAtHeight('AIRDROP_LEG_CAP', ctx.sdk, targetHeight);
+    if (checkAirdropLegCap(ctx, targetHeight, capActive)) return;
+
+    noteAirdropAmount(ctx);
+    await checkAirdropAmountFormat(ctx);
+    declareRepresentability(ctx);
+    const listIdxs = [].concat(ctx.params.LIST_ACTION_INDEX || []).filter(Boolean);
+    await checkAirdropLists(ctx, listIdxs, capActive, targetHeight);
 
     ctx.addUnverified('AIRDROP_TOTAL_VS_BALANCE',
         'effective recipient set (and thus the debit total) resolves server-side');

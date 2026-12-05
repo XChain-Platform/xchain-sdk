@@ -26,7 +26,9 @@
 
 'use strict';
 
-const { FINDING_CODES, MAX_REFILLS, EXPIRATION_MAX, describeActivation, activeByWallClock } = require('../constants.js');
+const {
+    FINDING_CODES, MAX_REFILLS, EXPIRATION_MAX, describeActivation, activeAtHeight, activeByWallClock,
+} = require('../constants.js');
 const numeric = require('../numeric.js');
 const { resolveDispenserState, resolveGiveRemaining } = require('../resolvers.js');
 const { checkGiveAmount, checkSelfPrice, declareAmountRepresentability, checkDispensePrice, checkCreateAmountFormats,
@@ -228,7 +230,29 @@ function declareRestrictions(ctx, version) {
     ctx.addUnverified('DISPENSER_RESTRICTIONS', reason);
 }
 
+async function checkCanonicalVersion(ctx) {
+    const parsed = ctx.parsed || {};
+    const raw = Object.prototype.hasOwnProperty.call(parsed, 'wireVersion')
+        ? parsed.wireVersion
+        : String(parsed.actionString || '').split('|')[1];
+    if (raw === String(parsed.version)) return;
+
+    const targetHeight = await ctx.targetHeight;
+    const active = activeAtHeight('DISPENSER_CANONICAL_WIRE', ctx.sdk, targetHeight);
+    if (active === undefined) {
+        ctx.addUnverified('DISPENSER_CANONICAL_WIRE',
+            'the VERSION spelling is non-canonical, but the indexer target height is unavailable');
+        return;
+    }
+    if (!active) return;
+    ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+        'The DISPENSER VERSION spelling is non-canonical; the indexer rejects it as invalid: VERSION (non-canonical).',
+        { field: 'VERSION', value: raw, canonical: String(parsed.version),
+            targetHeight, verdict: 'invalid: VERSION (non-canonical)' });
+}
+
 async function checkDispenser(ctx) {
+    await checkCanonicalVersion(ctx);
     checkExpirationRange(ctx);
     await checkDurationFee(ctx);
     const version = String(ctx.parsed.version);

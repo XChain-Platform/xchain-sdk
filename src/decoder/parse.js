@@ -42,6 +42,7 @@ const {
     canonicalize,
     runValidation,
 } = require('./parse/field_mapping.js');
+const { attachWireVersion } = require('./parse/result_metadata.js');
 
 // BATCH limit scan, vendored from the consensus arbiter
 // (xchain-indexer/src/actions/batch/) through the one shared client copy in
@@ -136,9 +137,8 @@ function parse(input, opts = {}) {
 function parseTopLevel(text, doValidate, insideBatch, strictWire, at) {
     const segments = text.split('|');
 
-    // Rule 3: case-sensitive action names, alias table included -
-    // "send" matches neither and is UNKNOWN_ACTION, mirroring the
-    // on-chain decoder's no-case-fold lookup.
+    // Rule 3: case-sensitive action names, alias table included. "send" matches
+    // neither and is UNKNOWN_ACTION, mirroring the on-chain decoder's lookup.
     const rawAction = String(segments[0]);
     const action = ACTION_ALIASES[rawAction] !== undefined ? ACTION_ALIASES[rawAction] : rawAction;
     if (!Object.prototype.hasOwnProperty.call(formats, action))
@@ -150,10 +150,8 @@ function parseTopLevel(text, doValidate, insideBatch, strictWire, at) {
         return failure('UNKNOWN_VERSION', action + ' v' + String(segments[1]));
     const valueSegs = read.valueSegs;
 
-    // Rule 8: BATCH sub-grammar. COMMAND is a SINGULAR terminal
-    // delimiter-exempt catch-all: the entire remaining tail, verbatim.
-    // The generic fixed-field mapping below would mis-slice it on '|',
-    // so BATCH branches before field mapping.
+    // Rule 8: BATCH COMMAND is a delimiter-exempt terminal catch-all. The generic
+    // fixed-field mapping would mis-slice it on '|', so branch before mapping.
     if (action === 'BATCH') {
         if (insideBatch) return failure('NESTED_BATCH_FORBIDDEN');
         return parseBatch(rawAction, version, segments, valueSegs, doValidate, at);
@@ -178,12 +176,12 @@ function parseTopLevel(text, doValidate, insideBatch, strictWire, at) {
         actionString: canonicalize(action, kept),
         validation: null,
     };
+    attachWireVersion(result, segments);
     if (result.rawAction === undefined) delete result.rawAction;
     if (read.legacy) result.legacyVersion = true;
     if (mapped.ignored) result.ignoredSegments = mapped.ignored;
-    // Multi-leg formats additionally expose the legs in the shape
-    // FormatSelector.serialize accepts, so parse -> edit -> re-serialize
-    // round-trips without the caller re-deriving the group layout.
+    // Expose multi-leg formats in the shape FormatSelector.serialize accepts, so
+    // parse -> edit -> serialize round-trips without re-deriving the group layout.
     if (mapped.legs) result.legs = mapped.legs;
 
     if (doValidate)

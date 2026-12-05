@@ -22,6 +22,9 @@ const {
     TOKEN_BRIDGE: BRIDGE,
     AMOUNT_REPRESENTABILITY: REPR,
     BATCH_AIRDROP_LEG_WEIGHT: AIRDROP_WEIGHT,
+    AIRDROP_LEG_CAP,
+    DISPENSER_CANONICAL_WIRE,
+    BRIDGE_TICK_HARDENING,
     SAME_TOKEN_OFFER_REFUSAL: SAME_TOKEN,
     DISPENSE_CANCELLING_MATCH: CANCEL
 } = constants.ACTIVATION_MIRRORS;
@@ -47,7 +50,8 @@ const unarmed = (mirror, over = {}) => row(mirror, Object.assign({ testnet: 'UNA
 const allRows = (listOver, unit, nsOver = {}, bridgeOver = {}, gates1 = row(REPR) + row(CANCEL) + row(SAME_TOKEN)) => ({
     'gates_1.js': gates1,
     'gates_4.js': row(LIST, listOver, unit) + row(DISP) + row(LIST_ADDR) + row(LIST_TICK_COIN) + row(LIST_META),
-    'gates_6.js': row(AIRDROP_WEIGHT),
+    'gates_6.js': row(AIRDROP_WEIGHT) + row(AIRDROP_LEG_CAP)
+        + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING),
     'gates_3.js': unarmed(TICK_NS, nsOver),
     'shared_rows_4.js': unarmed(BRIDGE, bridgeOver)
 });
@@ -61,7 +65,9 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
         expect(checkActivationMirrors(indexerRoot({
             'gates_9.js': row(LIST) + row(LIST_ADDR),
             'shared_rows_7.js': row(DISP) + row(LIST_TICK_COIN) + row(LIST_META) + unarmed(TICK_NS) + unarmed(BRIDGE)
-                + row(REPR) + row(AIRDROP_WEIGHT) + row(CANCEL) + row(SAME_TOKEN)
+                + row(REPR) + row(AIRDROP_WEIGHT) + row(AIRDROP_LEG_CAP)
+                + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING)
+                + row(CANCEL) + row(SAME_TOKEN)
         }))).to.equal(0);
     });
 
@@ -80,7 +86,8 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
 
     it('fails when an AIRDROP leg-weight height moves', function () {
         const rows = allRows();
-        rows['gates_6.js'] = row(AIRDROP_WEIGHT, { 'BTC:testnet': 157296 });
+        rows['gates_6.js'] = row(AIRDROP_WEIGHT, { 'BTC:testnet': 157296 })
+            + row(AIRDROP_LEG_CAP) + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING);
         expect(checkActivationMirrors(indexerRoot(rows))).to.equal(1);
     });
 

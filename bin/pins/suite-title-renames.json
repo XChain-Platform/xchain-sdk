@@ -584,6 +584,10 @@
     },
     "test/unit/utils/list_tick_compaction.test.js": {
       "LIST ticker item compaction does not compact on an unarmed mainnet": "LIST ticker item compaction does not compact on the unarmed bare testnet plane"
+    },
+    "test/unit/carrier/mainnet_prelaunch_refusal.test.js": {
+      "mainnet prelaunch refusal allows an action at the launch time": "mainnet prelaunch refusal allows every action at and after the launch time",
+      "mainnet prelaunch refusal refuses an action before launch with MAINNET_NOT_LAUNCHED": "mainnet prelaunch refusal refuses an unlisted source before launch with MAINNET_NOT_LAUNCHED"
     }
   }
 }
