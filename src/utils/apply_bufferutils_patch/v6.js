@@ -29,7 +29,7 @@ const { MAX_U64, MAX_SAFE_BIG, verifyU64, narrowU64 } = require('./u64')
 // stopped Vite production builds of any consumer (xchain-sdk issue 41).
 const loadBip174V2Converter = (name) => IS_BITCOINJS_V7 || typeof module.require !== 'function'
     ? null
-    : module.require(['bip174', 'src', 'lib', 'converter', name].join('/'))
+    : module.require(['bip174-v2', 'src', 'lib', 'converter', name].join('/'))
 const bip174Tools = loadBip174V2Converter('tools')
 const witnessUtxoConverter = loadBip174V2Converter('input/witnessUtxo')
 
