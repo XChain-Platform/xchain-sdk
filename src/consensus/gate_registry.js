@@ -97,6 +97,7 @@ const registryEnv = {
     get XC_DIVIDEND_EMPTY_ALLOW_LIST_DENIES_REGTEST_ACTIVATION() { return sdkEnv.dividendEmptyAllowListDeniesRegtestActivation(); },
     get XC_AIRDROP_ZERO_LEGS_OMITTED_REGTEST_ACTIVATION() { return sdkEnv.airdropZeroLegsOmittedRegtestActivation(); },
     get XC_TICK_NORMALIZE_REGTEST_ACTIVATION() { return sdkEnv.tickNormalizeRegtestActivation(); },
+    get XC_ATTEST_CHAIN_RESPONSE_REGTEST_ACTIVATION() { return sdkEnv.attestChainResponseRegtestActivation(); },
 };
 
 const { registry } = core;
