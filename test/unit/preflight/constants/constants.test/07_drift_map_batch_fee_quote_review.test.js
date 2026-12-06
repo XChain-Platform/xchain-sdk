@@ -51,8 +51,8 @@ function stakeKeyProofArmingReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const heading = '### 2026-12-04 - STAKE and DELEGATE key claims carry a key proof behind STAKE_KEY_PROOF';
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
-    expect(entry).to.include('mainnet 0, BTC:testnet 165210, LTC:testnet 5133800, ' +
-        'DOGE:testnet 68146200, bare testnet 165210, regtest 0');
+    expect(entry).to.include('mainnet 0, BTC:testnet 165450, LTC:testnet 5155700, ' +
+        'DOGE:testnet 68153400, bare testnet 165450, regtest 0');
     expect(entry).to.not.include('unarmed on mainnet and testnet');
 }
 

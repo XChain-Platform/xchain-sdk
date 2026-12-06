@@ -6,7 +6,7 @@
 const { expect } = require('chai');
 const { mockSdk } = require('../helpers/mock.js');
 
-const TESTNET_HEIGHTS = Object.freeze({ BTC: 165100, LTC: 5127700, DOGE: 68143300 });
+const TESTNET_HEIGHTS = Object.freeze({ BTC: 165450, LTC: 5155700, DOGE: 68153400 });
 const NETWORK_NAMES = Object.freeze({ BTC: 'bitcoin', LTC: 'litecoin', DOGE: 'dogecoin' });
 
 function chainCode(coin, network) {
