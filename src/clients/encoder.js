@@ -19,7 +19,7 @@
  ********************************************************************/
 
 const axios = require('axios');
-const { SDKEncoderError, SDKRateLimitedError } = require('../utils/errors.js');
+const { SDKEncoderError, SDKRateLimitedError, SDKConfigError } = require('../utils/errors.js');
 const { withRetry, isRetryable, getRetryAfterSeconds } = require('../utils/retry.js');
 const Config = require('../config.js');
 const { hasHttpScheme, isHttpsUrl } = require('../utils/endpoints.js');
@@ -27,6 +27,7 @@ const { installMethods } = require('../utils/install_methods.js');
 const encoderTransactionMethods = require('./encoder/transactions.js');
 const { CREATE_TX_OPTION_FIELDS, pickCreateTxOptions } = require('./encoder/create_tx_options.js');
 const { getTxBlock, ...encoderPrototypeMethods } = encoderTransactionMethods;
+const { HTTP_MAX_CONTENT_BYTES } = require('./http_limits.js');
 
 // Return the JSON-RPC error object a non-2xx body carries, or null for any other
 // body (a proxy's HTML error page, an empty 500).
@@ -40,6 +41,34 @@ function rpcErrorFromBody(data) {
 function rpcErrorSuffix(rpcError) {
     if (!rpcError) return '';
     return ': ' + rpcError.message + (typeof rpcError.code === 'number' ? ' (code ' + rpcError.code + ')' : '');
+}
+
+// Build the exact URL axios will use so credential checks and requests compare
+// the same origin.
+function encoderBaseUrl(baseUrl, port) {
+    return hasHttpScheme(baseUrl) ? baseUrl : 'http://' + baseUrl + ':' + port;
+}
+
+// Normalize caller-authorized destinations to URL origins once at construction.
+function apiKeyOrigins(options, initialUrl) {
+    const configured = options.encoderApiKeyOrigins;
+    if (configured !== undefined && !Array.isArray(configured)) {
+        throw new SDKConfigError('ENCODER_API_KEY_ORIGINS_INVALID', 'encoderApiKeyOrigins must be an array');
+    }
+    const origins = new Set();
+    if (options.bindApiKeyToInitialOrigin !== false) origins.add(new URL(initialUrl).origin);
+    for (const value of configured || []) {
+        let parsed;
+        try { parsed = new URL(value); }
+        catch (e) {
+            throw new SDKConfigError('ENCODER_API_KEY_ORIGINS_INVALID', 'encoderApiKeyOrigins entries must be absolute URLs');
+        }
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            throw new SDKConfigError('ENCODER_API_KEY_ORIGINS_INVALID', 'encoderApiKeyOrigins entries must use http or https');
+        }
+        origins.add(parsed.origin);
+    }
+    return origins;
 }
 
 // Build the withRetry callback that reports one rpc call's retries, or null when
@@ -75,11 +104,10 @@ class EncoderClient {
         // deployment at all. Read here rather than per request because
         // buildClient() is also the hub-discovery rebuild path, and a header
         // attached at call time would have to be re-derived there. Guarded for
-        // browser bundles where process is undefined. Note the exposure this
-        // buys: with no pinned encoderUrl the hub overlay repoints the client,
-        // and the key then goes to whatever encoder host the hub named.
+        // browser bundles where process is undefined.
         this.apiKey = options.encoderApiKey ||
             Config.env.encoderApiKey() || '';
+        this.apiKeyOrigins = apiKeyOrigins(options, encoderBaseUrl(this.baseUrl, this.port));
 
         // Build the pooled axios client for the current baseUrl/port.
         this.buildClient();
@@ -103,7 +131,7 @@ class EncoderClient {
     // so connection pooling applies to public hosts too.
     buildClient() {
         let pool    = this._pool;
-        let baseURL = hasHttpScheme(this.baseUrl) ? this.baseUrl : 'http://' + this.baseUrl + ':' + this.port;
+        let baseURL = encoderBaseUrl(this.baseUrl, this.port);
         let isHttps = isHttpsUrl(baseURL);
         // An injected agent wins. The desktop wallet routes its traffic
         // through a SOCKS5 proxy when the user turns on Tor routing, and
@@ -121,10 +149,12 @@ class EncoderClient {
         // Only send x-api-key when one is configured: an empty header value is
         // still a header, and a keyed encoder would compare against it.
         let headers = { 'Content-Type': 'application/json' };
-        if (this.apiKey) headers['x-api-key'] = this.apiKey;
+        if (this.apiKey && this.apiKeyOrigins.has(new URL(baseURL).origin)) headers['x-api-key'] = this.apiKey;
         this.client = axios.create({
             baseURL: baseURL,
             proxy: false,
+            maxRedirects: 0,
+            maxContentLength: HTTP_MAX_CONTENT_BYTES,
             timeout: this.timeout,
             headers: headers,
             httpAgent:  isHttps ? undefined : this._agent,

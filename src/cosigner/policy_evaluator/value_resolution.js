@@ -160,6 +160,8 @@ function inCollection(collection, value) {
 function capFor(table, tick) {
     if (!table) return undefined;
     if (tick !== undefined) {
+        if (typeof tick !== 'string' && typeof tick !== 'number')
+            throw new TypeError('tick must be a string or number');
         const own = ownLookup(table, tick);
         if (own !== undefined) return own;
         // Match the configured name in any case, since consensus treats TOK and tok as one token.
@@ -185,11 +187,15 @@ function tickKeysFor(table, tick) {
     return Object.keys(table).filter((key) => key !== '*' && foldTick(key) === folded);
 }
 
-// Sum a window snapshot's spend for `tick` across every case variant it was recorded under.
+// Sum recorded usage without treating '*' as a policy wildcard.
 function windowUsedFor(perTick, tick) {
+    if (!perTick || typeof perTick !== 'object') return '0';
+    if (typeof tick !== 'string' && typeof tick !== 'number')
+        throw new TypeError('tick must be a string or number');
+    const folded = foldTick(tick);
     let used = '0';
-    for (const key of tickKeysFor(perTick, tick)) {
-        if (key === UNRESOLVED_TICK_BUCKET) continue;
+    for (const key of Object.keys(perTick)) {
+        if (key === UNRESOLVED_TICK_BUCKET || foldTick(key) !== folded) continue;
         const amount = ownLookup(perTick, key);
         if (amount !== undefined) used = addDecimal(used, amount);
     }

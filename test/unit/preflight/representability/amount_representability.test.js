@@ -8,9 +8,10 @@
 // The indexer refuses amount text that does not denote the number the ledger
 // credits (exponent notation, radix prefixes, a sign, an over-wide integer) wherever
 // amount_representability_activation is armed: BTC, LTC and DOGE testnet at time
-// 1791061097 and regtest from genesis (xchain-indexer src/protocol_changes/gates_1.js).
-// Mainnet is unarmed. So pre-flight refuses that family where it is armed, accepts it
-// where it is not and declares the rule there, and the two-argument SDK utility stays
+// 1791061097, mainnet and regtest from genesis (xchain-indexer src/protocol_changes/gates_1.js,
+// mainnet armed by MR-61). Only the bare testnet row, read by a coinless testnet plane, stays
+// unarmed. So pre-flight refuses that family where it is armed, accepts it where it is not
+// and declares the rule there, and the two-argument SDK utility stays
 // on the legacy rule the indexer keeps below the threshold.
 
 const { expect } = require('chai');
@@ -23,6 +24,9 @@ function reportFor(wire, explorerSpec, opts = {}) {
         explorerSpec: { getFeeQuote: () => ({ feeExempt: true }), ...explorerSpec } });
     return sdk.preflight(wire, { source: opts.source || 'me', preflight: opts.mode || 'report', ...opts });
 }
+
+// A plane naming no coin reads the bare testnet row, the one row still UNARMED.
+const UNARMED_NETWORK = 'testnet';
 
 const has = (r, code) => r.findings.some(f => f.code === code);
 const unverified = (r, check) => (r.unverified || []).some(u => u.check === check);
@@ -96,8 +100,14 @@ describe('amount representability: refused where armed, declared where not', fun
         expect(has(r, 'AMOUNT_FORMAT_INVALID')).to.equal(true);
     });
 
-    it('MINT accepts it on mainnet, which is unarmed, and declares the rule', async function () {
+    it('MINT refuses it on mainnet, active from genesis, and files no declaration', async function () {
         const r = await reportFor('MINT|0|JDOG|5e-19', JDOG18, { network: 'bitcoin-mainnet' });
+        expect(has(r, 'AMOUNT_FORMAT_INVALID')).to.equal(true);
+        expect(unverified(r, 'AMOUNT_REPRESENTABILITY')).to.equal(false);
+    });
+
+    it('MINT accepts it on the coinless testnet plane, which is unarmed, and declares the rule', async function () {
+        const r = await reportFor('MINT|0|JDOG|5e-19', JDOG18, { network: UNARMED_NETWORK });
         expect(has(r, 'AMOUNT_FORMAT_INVALID')).to.equal(false);
         expect(unverified(r, 'AMOUNT_REPRESENTABILITY')).to.equal(true);
         expect(r.unverified.find(u => u.check === 'AMOUNT_REPRESENTABILITY').reason).to.contain('not armed');
@@ -107,12 +117,14 @@ describe('amount representability: refused where armed, declared where not', fun
     // BigInt range check refuses '1e+5' outright (a rejection on the MAX_SUPPLY
     // field alone, unrelated to this rule), while '0x10' clears it and reaches the
     // decimals-aware amount-format check this rule is about.
-    it('ISSUE refuses a radix MAX_SUPPLY where armed and declares it on mainnet', async function () {
-        const armed = await reportFor('ISSUE|0|NEWTOK|0x10||8', { getToken: () => notFound() });
-        expect(has(armed, 'AMOUNT_FORMAT_INVALID')).to.equal(true);
-        const main = await reportFor('ISSUE|0|NEWTOK|0x10||8', { getToken: () => notFound() }, { network: 'bitcoin-mainnet' });
-        expect(has(main, 'AMOUNT_FORMAT_INVALID')).to.equal(false);
-        expect(unverified(main, 'AMOUNT_REPRESENTABILITY')).to.equal(true);
+    it('ISSUE refuses a radix MAX_SUPPLY where armed, mainnet included, and declares it where unarmed', async function () {
+        const fresh = { getToken: () => notFound() };
+        expect(has(await reportFor('ISSUE|0|NEWTOK|0x10||8', fresh), 'AMOUNT_FORMAT_INVALID')).to.equal(true);
+        const main = await reportFor('ISSUE|0|NEWTOK|0x10||8', fresh, { network: 'bitcoin-mainnet' });
+        expect(has(main, 'AMOUNT_FORMAT_INVALID')).to.equal(true);
+        const dark = await reportFor('ISSUE|0|NEWTOK|0x10||8', fresh, { network: UNARMED_NETWORK });
+        expect(has(dark, 'AMOUNT_FORMAT_INVALID')).to.equal(false);
+        expect(unverified(dark, 'AMOUNT_REPRESENTABILITY')).to.equal(true);
     });
 
     it('a DISPENSER create refuses a plus-signed escrow where armed', async function () {
@@ -128,7 +140,7 @@ describe('amount representability: the actions the lane measured as false accept
     beforeEach(resetUtility);
 
     // SEND, DESTROY, ORDER, SWAP, AIRDROP and DIVIDEND each refuse the family where
-    // armed and declare it on mainnet.
+    // armed (regtest and mainnet) and declare it on the unarmed coinless testnet plane.
     const WIRES = [
         ['SEND', 'SEND|0|JDOG|1e2|' + ADDR],
         ['DESTROY', 'DESTROY|0|JDOG|0x10|m'],
@@ -143,12 +155,14 @@ describe('amount representability: the actions the lane measured as false accept
         getAction: () => ({ action: 'LIST', status: 'valid' }),
     };
     for (const [action, wire] of WIRES) {
-        it(`${action} refuses a non-numeral amount where armed and declares it on mainnet`, async function () {
+        it(`${action} refuses a non-numeral amount on regtest and mainnet and declares it where unarmed`, async function () {
             const armed = await reportFor(wire, spec);
             expect(has(armed, 'AMOUNT_FORMAT_INVALID'), action + ' armed').to.equal(true);
             const main = await reportFor(wire, spec, { network: 'bitcoin-mainnet' });
-            expect(has(main, 'AMOUNT_FORMAT_INVALID'), action + ' mainnet').to.equal(false);
-            expect(unverified(main, 'AMOUNT_REPRESENTABILITY'), action + ' declares').to.equal(true);
+            expect(has(main, 'AMOUNT_FORMAT_INVALID'), action + ' mainnet').to.equal(true);
+            const dark = await reportFor(wire, spec, { network: UNARMED_NETWORK });
+            expect(has(dark, 'AMOUNT_FORMAT_INVALID'), action + ' unarmed').to.equal(false);
+            expect(unverified(dark, 'AMOUNT_REPRESENTABILITY'), action + ' declares').to.equal(true);
         });
     }
 });

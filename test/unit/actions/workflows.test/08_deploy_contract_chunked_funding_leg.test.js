@@ -50,6 +50,40 @@ describe('Workflows', function () {
                 'a DEPOSIT sent to the assembler index would fund nothing');
         });
 
+        it('resolves the chunked DEPLOY row instead of a constructor emission', async function () {
+            const reads = [];
+            const indexed = { actions: [
+                { action: 'ISSUE', action_index: 12 },
+                { action: 'DEPLOY', action_index: 10 },
+            ] };
+            const session = {
+                deployChunk: async () => ({ txid: 'chunk_tx' }),
+                deploy: async () => ({ txid: 'deploy_tx', indexed }),
+                deposit: async () => ({ txid: 'deposit_tx' }),
+            };
+            const sdk = {
+                actions: new Actions({ config: config.getConfig(), util: new Utility() }),
+                session: () => session,
+                getAction: async (index) => {
+                    reads.push(index);
+                    return { data: [{ action_index: index, deployed_contract_index: 15, assembly_status: 'valid' }] };
+                },
+                preflightContractLint: () => {},
+            };
+            const out = await new Workflows(sdk).deployContract(
+                FAKE_WIF, { code: 'x'.repeat(20000), gasLimit: 100000 }, [], { pollInterval: 1 });
+            assert.deepStrictEqual(reads, [10]);
+            assert.strictEqual(out.contractActionIndex, 15);
+        });
+    });
+});
+
+describe('Workflows', function () {
+
+    afterEach(() => sinon.restore());
+
+    describe('deployContract() chunked funding leg', function () {
+
         it('carries the single-shot contract index on the result without an explorer read', async function () {
             let reads = 0;
             const session = {

@@ -22,14 +22,15 @@ function tokenClient(tokens, calls) {
             calls.push({ rest, options });
             if (tokens[rest] instanceof Error) throw tokens[rest];
             if (!Object.prototype.hasOwnProperty.call(tokens, rest)) return null;
-            return { info: { tick_id: tokens[rest] } };
+            return { info: { tick: rest, tick_id: tokens[rest] } };
         }
     };
 }
 
 function harness(options = {}) {
     const network = options.network || 'bitcoin-regtest';
-    const coin = network.endsWith('-regtest') ? 'RBTC' : 'BTC';
+    // A null coin leaves a bare network plane, which reads the network-only activation row.
+    const coin = options.coin !== undefined ? options.coin : network.endsWith('-regtest') ? 'RBTC' : 'BTC';
     const btcCalls = [];
     const dogeCalls = [];
     let parentCalls = 0;
@@ -45,8 +46,14 @@ function harness(options = {}) {
             return { type: options.parentType };
         }
     });
+    const tickIds = options.tickIds || {
+        ...Object.fromEntries(Object.entries(options.btcTokens || {})
+            .filter(([, id]) => !(id instanceof Error)).map(([tick, id]) => [tick, id])),
+        ...Object.fromEntries(Object.entries(options.dogeTokens || {})
+            .filter(([, id]) => !(id instanceof Error)).map(([tick, id]) => ['DOGE:' + tick, id])),
+    };
     const sdk = {
-        options: { network, compactTickers: options.compactTickers },
+        options: { network, compactTickers: options.compactTickers, tickIds },
         config: { network },
         util: new Utility(),
         explorer
@@ -76,9 +83,11 @@ describe('LIST ticker item compaction', function () {
         assert.deepStrictEqual(h.btcCalls, [{ rest: 'FOO', options: { noRetry: true } }]);
     });
 
-    it('does not compact on an unarmed mainnet', async function () {
+    // Mainnet is armed from genesis (MR-61); the bare testnet row is the one still unarmed.
+    it('does not compact on the unarmed bare testnet plane', async function () {
         const h = harness({
-            network: 'bitcoin-mainnet',
+            network: 'testnet',
+            coin: null,
             btcTokens: { FOO: 5 },
             dogeTokens: { PEPE: 12 }
         });
@@ -90,8 +99,19 @@ describe('LIST ticker item compaction', function () {
         assert.deepStrictEqual(h.dogeCalls, []);
     });
 
+});
+
+describe('LIST ticker item compaction', function () {
+    it('compacts on mainnet, where the gate is active from genesis', async function () {
+        const h = harness({ network: 'bitcoin-mainnet', btcTokens: { FOO: 5 }, dogeTokens: { PEPE: 12 } });
+        const out = await h.resolver.resolveActionParams('LIST', { TYPE: '1', ITEM: ['DOGE:PEPE', 'BTC:FOO'] });
+
+        assert.deepStrictEqual(out.ITEM, ['DOGE:^12', 'BTC:^5']);
+    });
+
     it('keeps names when a lookup fails or reaches the cap', async function () {
-        const h = harness({ dogeTokens: { FAIL: new Error('offline') } });
+        const h = harness({ dogeTokens: { FAIL: new Error('offline') },
+            tickIds: { 'DOGE:FAIL': 10, 'LTC:SLOW': 11 } });
         const hangingCalls = [];
         h.resolver.lookupCapMs = 5;
         h.resolver.listCoinExplorers.LTC = {
@@ -116,6 +136,7 @@ describe('LIST ticker item compaction', function () {
 
         assert.deepStrictEqual((await h.resolver.resolveActionParams('LIST', params)).ITEM, ['DOGE:^12']);
         dogeTokens.PEPE = 13;
+        h.resolver.sdk.options.tickIds['DOGE:PEPE'] = 13;
         assert.deepStrictEqual((await h.resolver.resolveActionParams('LIST', params)).ITEM, ['DOGE:^13']);
         assert.strictEqual(h.dogeCalls.length, 2);
     });

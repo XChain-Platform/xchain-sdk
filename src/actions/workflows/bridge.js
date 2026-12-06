@@ -219,13 +219,18 @@ module.exports = {
         }
     },
 
-    // Extract an action_index from a submitAction `indexed` result, tolerating both
-    // shapes the waiter can resolve: a transaction ({ actions: [{ action_index }] })
-    // on the polling path, or a single action ({ action_index }) on the WS path.
-    actionIndexOf(indexed) {
+    // Extract an action_index from either waiter shape. Filter transaction rows
+    // when emissions share the submitted action's transaction.
+    actionIndexOf(indexed, action = null) {
         if (!indexed) return undefined;
         if (indexed.action_index !== undefined && indexed.action_index !== null) return indexed.action_index;
-        if (Array.isArray(indexed.actions) && indexed.actions.length) return indexed.actions[0].action_index;
-        return undefined;
+        if (!Array.isArray(indexed.actions) || !indexed.actions.length) return undefined;
+        if (!action) return indexed.actions[0].action_index;
+        const rows = indexed.actions.filter((row) => row && row.action === action
+            && row.action_index !== undefined && row.action_index !== null
+            && Number.isFinite(Number(row.action_index)));
+        if (!rows.length) return undefined;
+        return rows.reduce((lowest, row) => Number(row.action_index) < Number(lowest.action_index)
+            ? row : lowest).action_index;
     }
 };

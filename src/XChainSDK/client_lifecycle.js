@@ -40,6 +40,7 @@ function initializeEncoderClient(sdk, resolved, hooks, retry, pool, readyHook, p
             // spread the way HubConnector's are; without the line an
             // encoderApiKey passed to the SDK reaches no encoder request.
             encoderApiKey: resolved.encoderApiKey || sdk.options.encoderApiKey,
+            encoderApiKeyOrigins: resolved.encoderApiKeyOrigins || sdk.options.encoderApiKeyOrigins,
             timeout:     resolved.timeout,
             hooks:       hooks,
             retry:       retry,
@@ -47,6 +48,19 @@ function initializeEncoderClient(sdk, resolved, hooks, retry, pool, readyHook, p
             readyHook:   readyHook
         });
     }
+}
+
+function initializeExactQuoteClient(sdk, resolved, network, hooks, retry, pool, readyHook) {
+    if (!network || !resolved.exactQuoteUrl) return;
+    sdk.exactQuoteExplorer = new ExplorerClient({
+        network,
+        explorerUrl: resolved.exactQuoteUrl,
+        timeout: resolved.timeout,
+        hooks,
+        retry,
+        pool,
+        readyHook,
+    });
 }
 
 // Keep client setup and lifecycle behavior together so construction stays readable.
@@ -80,6 +94,7 @@ module.exports = {
             this.explorer = new ExplorerClient({ network, timeout: resolved.timeout, hooks, retry, pool, readyHook });
         }
 
+        initializeExactQuoteClient(this, resolved, network, hooks, retry, pool, readyHook);
         initializeEncoderClient(this, resolved, hooks, retry, pool, readyHook, pub);
 
         // WebSocket follows explorer URL/port unless an explicit websocketUrl is given.
@@ -183,7 +198,15 @@ module.exports = {
                 if (!this.isDowngrade('encoder', this.encoder, endpoints.encoderUrl))
                     this.encoder.setBase(endpoints.encoderUrl, endpoints.encoderPort);
             } else {
-                this.encoder = new EncoderClient({ encoderUrl: endpoints.encoderUrl, encoderPort: endpoints.encoderPort, encoderApiKey: this.options.encoderApiKey, timeout: this.options.timeout, hooks, retry, pool, readyHook });
+                this.encoder = new EncoderClient({
+                    encoderUrl: endpoints.encoderUrl,
+                    encoderPort: endpoints.encoderPort,
+                    encoderApiKey: this.options.encoderApiKey,
+                    encoderApiKeyOrigins: this.options.encoderApiKeyOrigins,
+                    bindApiKeyToInitialOrigin: false,
+                    timeout: this.options.timeout,
+                    hooks, retry, pool, readyHook
+                });
             }
         }
 

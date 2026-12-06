@@ -312,7 +312,7 @@ const ANCHOR_ACTIVATION = {
 const { UNARMED } = require('../consensus/gate_registry/core.js');
 
 const ARCHIVE_MATCH_COUNT_ACTIVATION = {
-    mainnet: UNARMED,
+    mainnet: 0,
     'BTC:testnet': 155001,
     'LTC:testnet': 4906040,
     'DOGE:testnet': 67962387,
@@ -413,13 +413,10 @@ const ENVELOPE_MAX_PAYLOAD = 390000;
 // validity across the fleet. Unknown/invalid codes degrade to serve-raw.
 const COMPRESSION_CODE_DEFLATE_RAW = '1';
 
-// Serve-side decompression ratio cap, enforced as a STREAMED abort (spec §5.5)
-// so a crafted payload cannot bomb a reader. 150:1 sits well under
-// deflate-raw's ~1032:1 theoretical maximum (a 1000:1 cap would guard nothing)
-// and well over real-world text ratios. No separate absolute output cap
-// exists: ENVELOPE_MAX_PAYLOAD makes ~60 MB the worst reachable inflation, so
-// one would be dead configuration. That bound is coupled to the envelope
-// ceiling: if it rises, revisit this ratio.
+// Enforce decompression as a STREAMED abort (spec §5.5). 150:1 stays well
+// below deflate-raw's ~1032:1 theoretical maximum (a 1000:1 cap would guard
+// nothing) and above real-world text ratios. Keep a separate absolute cap in every buffering reader because multipart
+// FILEs can carry far more compressed data than one envelope.
 const COMPRESSION_MAX_RATIO = 150;
 
 // Pre-compression input cap on rawData at the encoder (spec §5.2). The encoder
@@ -431,7 +428,7 @@ const COMPRESSION_MAX_INPUT_BYTES = 16 * 1024 * 1024;
 const MULTIPART_FILE_MAX_PARTS = 65535;
 const MULTIPART_FILE_MAX_BYTES = 262140000000;
 const FILE_MULTIPART_ACTIVATION_TIME = {
-    mainnet: null,
+    mainnet: 0,
     testnet: 1794787200,
     regtest: 0,
 };

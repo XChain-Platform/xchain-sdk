@@ -20,12 +20,12 @@ function authUtils() {
     return new XChainSDK({ network: NETWORK }).auth;
 }
 
-function signedLogin(auth, nonce) {
+function signedLogin(auth, nonce, { appId = APP_ID, origin = ORIGIN } = {}) {
     const probe = auth.signMessage('address probe', WIF);
     const timestamp = Date.now() - 100;
     const expiresAt = Date.now() + 60_000;
     const challenge = [
-        'XChain Sign-In v2', APP_ID, ORIGIN, probe.address, nonce, timestamp, expiresAt,
+        'XChain Sign-In v2', appId, origin, probe.address, nonce, timestamp, expiresAt,
     ].join(' / ');
     const signed = auth.signMessage(challenge, WIF);
     const entry = {
@@ -34,8 +34,8 @@ function signedLogin(auth, nonce) {
         challenge,
         challengeParts: {
             version: 2,
-            appId: APP_ID,
-            origin: ORIGIN,
+            appId,
+            origin,
             address: signed.address,
             nonce,
             timestamp,
@@ -51,6 +51,96 @@ function callback(result, claim) {
     const body = { v: 1, id: REQUEST_ID, method: 'login', ok: true, result };
     if (claim !== undefined) body.claim = claim;
     return body;
+}
+
+function balanceListing(total, accessIndex = -1) {
+    return Array.from({ length: total }, (_, index) => ({
+        tick: index === accessIndex ? 'ACCESS' : 'T' + String(index).padStart(5, '0'),
+        amount: '1',
+    }));
+}
+
+function pagedExplorer(rows) {
+    const calls = [];
+    return {
+        calls,
+        async getBalances(address, opts) {
+            calls.push({ address, opts });
+            const limit = (opts && opts.limit) || 500;
+            const page = (opts && opts.page) || 1;
+            return { data: rows.slice((page - 1) * limit, page * limit), total: rows.length };
+        },
+    };
+}
+
+function registerPagedBalanceReadCases() {
+    it('reads the page holding the requested token and keeps the first call compatible', async function () {
+        const explorer = pagedExplorer(balanceListing(501, 500));
+        const result = await authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        });
+        assert.strictEqual(result.holds, true);
+        assert.deepStrictEqual(explorer.calls, [
+            { address: 'address', opts: undefined },
+            { address: 'address', opts: { page: 2, limit: 500 } },
+        ]);
+    });
+
+    it('stops after page one when that page decides the requested token', async function () {
+        const explorer = pagedExplorer(balanceListing(501, 0));
+        const result = await authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        });
+        assert.strictEqual(result.holds, true);
+        assert.strictEqual(explorer.calls.length, 1);
+    });
+
+    it('returns zero only after reading a complete paged listing', async function () {
+        const explorer = pagedExplorer(balanceListing(501));
+        const result = await authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        });
+        assert.strictEqual(result.holds, false);
+        assert.strictEqual(result.amount.eq(0), true);
+        assert.strictEqual(explorer.calls.length, 2);
+    });
+}
+
+function registerPagedBalanceFailureCases() {
+    it('rejects empty and repeated pages instead of treating them as zero', async function () {
+        const first = { data: balanceListing(500), total: 501 };
+        for (const second of [{ data: [], total: 501 }, first]) {
+            let calls = 0;
+            const explorer = { async getBalances() { return ++calls === 1 ? first : second; } };
+            await assert.rejects(authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+                chainId: NETWORK, explorer,
+            }), (error) => error.code === 'BALANCES_READ_TRUNCATED');
+            assert.strictEqual(calls, 2);
+        }
+    });
+
+    it('caps an incomplete walk at twenty balance requests', async function () {
+        const explorer = pagedExplorer(balanceListing(20_000));
+        await assert.rejects(authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        }), (error) => error.code === 'BALANCES_READ_TRUNCATED');
+        assert.strictEqual(explorer.calls.length, 20);
+    });
+
+    it('rejects a repeated token row instead of granting from a shifted listing', async function () {
+        let calls = 0;
+        const firstRows = balanceListing(499);
+        firstRows.push({ tick: 'ACCESS', amount: '0.6' });
+        const pages = [
+            { data: firstRows, total: 501 },
+            { data: [{ tick: 'ACCESS', amount: '0.6' }], total: 501 },
+        ];
+        const explorer = { async getBalances() { return pages[calls++]; } };
+        await assert.rejects(authUtils().holdsAtLeast('address', 'ACCESS', '1', {
+            chainId: NETWORK, explorer,
+        }), (error) => error.code === 'BALANCES_READ_TRUNCATED');
+        assert.strictEqual(calls, 2);
+    });
 }
 
 describe('AuthUtils.holdsAtLeast()', function () {
@@ -100,6 +190,9 @@ describe('AuthUtils.holdsAtLeast()', function () {
             explorer: { getBalances: async () => ({ rows: [] }) },
         }), /data array/);
     });
+
+    registerPagedBalanceReadCases();
+    registerPagedBalanceFailureCases();
 });
 
 function callbackSetup() {
@@ -226,6 +319,36 @@ it('AuthUtils.receiveCallback() rejects replay, bad bindings, and bad claims', a
     const malformed = await auth.receiveCallback(callback(result, 'not-base64url'), { store });
     assert.strictEqual(malformed.accepted, false);
     assert.match(malformed.error, /claim/i);
+});
+
+it('AuthUtils.receiveCallback() requires receiver-pinned login bindings', async function () {
+    const auth = authUtils();
+    let verifyCalls = 0;
+    const originalVerify = auth.verifyLogin.bind(auth);
+    auth.verifyLogin = function (...args) {
+        verifyCalls += 1;
+        return originalVerify(...args);
+    };
+    const cases = [
+        { options: {}, challenge: { appId: 'foreign-app', origin: 'foreign-origin' } },
+        { options: {}, challenge: {} },
+        { options: { appId: APP_ID }, challenge: {} },
+        { options: { origin: ORIGIN }, challenge: {} },
+        { options: { appId: APP_ID, origin: '' }, challenge: {} },
+    ];
+
+    for (const sample of cases) {
+        const store = createMemoryCallbackStore();
+        const nonce = store.issueNonce('cross-device');
+        const result = signedLogin(auth, nonce, sample.challenge);
+        const received = await auth.receiveCallback(callback(result),
+            Object.assign({ store }, sample.options));
+        assert.strictEqual(received.accepted, false);
+        assert.match(received.error, /appId\/origin are required/);
+        assert.strictEqual(store.get(REQUEST_ID), null);
+        assert.deepStrictEqual(store.takeNonce(nonce), { mode: 'cross-device' });
+    }
+    assert.strictEqual(verifyCalls, 0);
 });
 
 it('AuthUtils.receiveCallback() stores other successes and wallet rejections', async function () {

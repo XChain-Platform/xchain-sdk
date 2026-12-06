@@ -67,7 +67,9 @@ describe('MCP submit_action retry contract', () => {
         });
         const client = await connected();
 
-        expect((await submit(client)).isError).to.equal(true);
+        const failed = await submit(client);
+        expect(failed.isError).to.equal(true);
+        expect(JSON.parse(failed.content[0].text)).to.not.have.any.keys('txid', 'broadcast');
         const retry = await submit(client);
         expect(retry.isError, JSON.stringify(retry.content)).to.not.equal(true);
         expect(JSON.parse(retry.content[0].text)).to.include({
@@ -98,6 +100,46 @@ describe('MCP submit_action retry contract', () => {
             .find((tool) => tool.name === 'submit_action').description;
         expect(description).to.match(/failed before broadcasting can be repeated/i);
         expect(description).to.match(/without a txid.*outcome is unknown/i);
+        expect(description).to.match(/broadcast:true.*on the wire/i);
+        expect(description).to.match(/broadcast:'unknown'.*uncertain/i);
+    });
+});
+
+describe('MCP submit_action broadcast errors', () => {
+    afterEach(() => sinon.restore());
+
+    it('surfaces top-level txid and broadcast state after an in-flight failure', async () => {
+        const failure = Object.assign(new Error('reveal rejected'), {
+            code: 'CHUNK_REVEAL_BROADCAST_FAILED', txid: 'commit-tx', broadcast: true,
+            spentInputs: [], details: { commitTxid: 'commit-tx', revealTxid: 'reveal-tx', broadcast: true },
+        });
+        const body = sinon.stub(WalletSession.prototype, 'submitInner').rejects(failure);
+        const client = await connected();
+
+        const failed = JSON.parse((await submit(client)).content[0].text);
+        expect(failed).to.include({
+            code: 'CHUNK_REVEAL_BROADCAST_FAILED', txid: 'commit-tx', broadcast: true,
+        });
+        const retry = JSON.parse((await submit(client)).content[0].text);
+        expect(retry).to.include({ code: 'POLICY_DUPLICATE_SUBMIT', txid: 'commit-tx' });
+        expect(body.calledOnce).to.equal(true);
+    });
+
+    it('surfaces unknown broadcast state but rejects unrecognized values', async () => {
+        const body = sinon.stub(WalletSession.prototype, 'submitInner');
+        body.onFirstCall().rejects(Object.assign(new Error('ack lost'), {
+            details: { txid: 'unknown-tx', broadcast: 'unknown' },
+        }));
+        body.onSecondCall().rejects(Object.assign(new Error('bad marker'), {
+            details: { txid: 'invalid-tx', broadcast: { untrusted: true } }, broadcast: true,
+        }));
+        const client = await connected();
+
+        const unknown = JSON.parse((await submitParams(client, { tick: 'TOK', amount: '4' })).content[0].text);
+        expect(unknown).to.include({ txid: 'unknown-tx', broadcast: 'unknown' });
+        const invalid = JSON.parse((await submitParams(client, { tick: 'TOK', amount: '3' })).content[0].text);
+        expect(invalid).to.include({ txid: 'invalid-tx' });
+        expect(invalid).to.not.have.key('broadcast');
     });
 });
 

@@ -63,13 +63,9 @@ function initializeCoreModules(sdk) {
     sdk.config    = config.getConfig();
     sdk.util      = new Utility();
     sdk.actions   = new Actions(sdk);
-    // Ticker compaction: rewrites a ticker name to its smaller `^<id>` wire
-    // form before serialization (on by default; { compactTickers: false } to
-    // opt out). See tick_resolver.js.
+    // Use local tickIds pins confirmed by the explorer for ticker compaction.
     sdk.tickResolver = new TickResolver(sdk);
-    // Address compaction: the address twin of tickResolver, rewrites an address
-    // to its smaller `^<id>` wire form before serialization (on by default;
-    // { compactAddresses: false } to opt out). See address_resolver.js.
+    // Require opt-in because explorer address ids are not locally verified.
     sdk.addressResolver = new AddressResolver(sdk);
     sdk.contracts = new ContractUtils();
     sdk.musig2    = new MuSig2();
@@ -92,6 +88,30 @@ function initializeNetworkUtilities(sdk, network) {
     // layer shares its fail-closed, ratio-bounded deflate-raw read path so a
     // compressed payload cannot bypass the same expansion limit elsewhere.
     sdk.compression = new CompressionUtils();
+}
+
+// Link auth balance reads to the SDK's live explorer and transport settings.
+function linkAuthExplorer(sdk) {
+    const options = sdk.options;
+    Object.defineProperties(sdk.auth, {
+        explorer: {
+            get: () => sdk.explorer,
+            enumerable: false,
+            configurable: true,
+        },
+        _explorerConfig: {
+            value: {
+                explorerUrl: options.explorerUrl,
+                explorerPort: options.explorerPort,
+                timeout: options.timeout,
+                hooks: options.hooks || {},
+                retry: options.retry !== undefined ? options.retry : {},
+                pool: options.pool || {},
+            },
+            enumerable: false,
+            configurable: true,
+        },
+    });
 }
 
 // Attach action helper namespaces together so related builders initialize together.
@@ -211,6 +231,7 @@ class XChainSDK {
 
         // Service clients (initialized by initClients or init)
         this.explorer = null;
+        this.exactQuoteExplorer = null;
         this.encoder  = null;
         this.hub      = null;
         this.ws       = null;
@@ -235,6 +256,7 @@ class XChainSDK {
         }
 
         this.initClients(options);
+        linkAuthExplorer(this);
     }
 
 }

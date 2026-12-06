@@ -19,6 +19,11 @@
  ********************************************************************/
 
 const { installMethods } = require('../utils/install_methods.js');
+const transportMethods = require('./explorer/transport.js');
+const ledgerReadMethods = require('./explorer/ledger_reads.js');
+const feeQuoteReadMethods = require('./explorer/fee_quote_reads.js');
+const activityReadMethods = require('./explorer/activity_reads.js');
+const networkReadMethods = require('./explorer/network_reads.js');
 
 class ExplorerClient {
 
@@ -44,6 +49,13 @@ class ExplorerClient {
 
 }
 
-installMethods(ExplorerClient.prototype, require('./explorer/transport.js'), require('./explorer/ledger_reads.js'), require('./explorer/activity_reads.js'), require('./explorer/network_reads.js'));
+installMethods(
+    ExplorerClient.prototype,
+    transportMethods,
+    ledgerReadMethods,
+    feeQuoteReadMethods,
+    activityReadMethods,
+    networkReadMethods,
+);
 
 module.exports = ExplorerClient;

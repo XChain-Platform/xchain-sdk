@@ -353,9 +353,13 @@ async function startApi({ port = SDK_API_PORT } = {}) {
     const app = createApp(sdk);
 
     // Start the server
-    return app.listen(port, () => {
+    const server = app.listen(port, () => {
         log.log('SDK API listening on port ' + port);
     });
+    server.requestTimeout = 30 * 1000;
+    server.headersTimeout = 15 * 1000;
+    server.connectionsCheckingInterval = 1000;
+    return server;
 }
 
 module.exports = { createApp, startApi };

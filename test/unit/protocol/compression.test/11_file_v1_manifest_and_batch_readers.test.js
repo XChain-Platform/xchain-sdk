@@ -106,8 +106,47 @@ function registerBatchAndWriterTests(compression) {
     });
 }
 
+function registerNormalizedVersionTests(compression) {
+    it('normalizes FILE versions like the indexer reader', function () {
+        for (const version of ['', '0', '00', ' 0', '0.0', '"0"', "'0'"]) {
+            const action = 'FILE|' + version + '|a.txt|text/plain|T|M|||||1';
+            assert.strictEqual(compression.isCompressedAction(action), true, version);
+        }
+        for (const version of ['1', '01', '"1"', ' 1 ']) {
+            const fields = manifest({}).split('|');
+            fields[1] = version;
+            assert.strictEqual(compression.isCompressedAction(fields.join('|')), true, version);
+        }
+    });
+
+    it('rejects fractional, nonnumeric, and out-of-range FILE versions', function () {
+        for (const version of ['0.5', 'abc', '256', '1x']) {
+            const action = 'FILE|' + version + '|a.txt|text/plain|T|M|||||1';
+            assert.strictEqual(compression.isCompressedAction(action), false, version);
+            assert.strictEqual(compression.compressionFieldOf(action), '', version);
+        }
+    });
+
+    it('trims gate tickers in both FILE layouts', function () {
+        assert.strictEqual(compression.isGatedAction('FILE|0|a.txt|text/plain|T|M|   ||||1'), false);
+        assert.strictEqual(compression.isGatedAction('FILE|0|a.txt|text/plain|T|M|TOK||||1'), true);
+        const fields = manifest({}).split('|');
+        fields[9] = '   ';
+        assert.strictEqual(compression.isGatedAction(fields.join('|')), false);
+        fields[9] = 'TOK';
+        assert.strictEqual(compression.isGatedAction(fields.join('|')), true);
+    });
+
+    it('keeps noncanonical FILE versions unavailable to the writer', function () {
+        for (const action of ['FILE| 0|a.txt|text/plain', 'FILE||a.txt'])
+            assert.throws(() => compression.withCompressionField(action, '1'),
+                err => err instanceof SDKCompressionError && err.code === 'NOT_A_FILE_ACTION');
+    });
+}
+
 describe('CompressionUtils: FILE v1 manifest and BATCH-wrapped FILE readers', function () {
     const compression = new CompressionUtils();
     registerManifestReaderTests(compression);
     registerBatchAndWriterTests(compression);
+    registerNormalizedVersionTests(compression);
 });

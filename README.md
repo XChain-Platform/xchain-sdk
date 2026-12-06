@@ -5,7 +5,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/npm/v/%40dankest-llc%2Fxchain-sdk" alt="npm version">
-  <img src="https://img.shields.io/badge/tests-7%2C716%2B%20passing-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/tests-7%2C990%2B%20passing-brightgreen" alt="Tests">
   <img src="https://img.shields.io/badge/node-%3E%3D22-green" alt="Node">
   <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue" alt="License">
 </p>
@@ -41,7 +41,7 @@ Developer-facing SDK for the [XChain Platform](https://xchain.io/): generate XCh
 - **Contract-targeted staking**: `session.stakeToContract({ amount, signingPubkey, targetContractIndex, tick })`, `session.unstakeFromContract({...})`, and `session.delegateForContract({...})` emit STAKE v3 / UNSTAKE v1 / DELEGATE v1 against a smart contract deployed via DEPLOY v1 (with `COOLDOWN_BLOCKS` + `SLASH_DESTINATION`). High-level recipes: `sdk.deployStakeableContract()` and `sdk.stakeToContractAndDelegate()`
 - **NFT helpers**: `sdk.nft.unique()`, `sdk.nft.edition()`, `sdk.nft.collectionItem()`, `sdk.nft.attachContentParams()`, and `sdk.nft.isNft()` for building the NFT pattern (ISSUE with DECIMALS=0 + LOCK_MAX_SUPPLY=1) plus high-level `sdk.issueNft()`, `sdk.issueNftEdition()`, `sdk.issueCollectionItem()`, and `sdk.attachContent()` submit recipes
 - **Project registry helpers**: `sdk.project.rosterParams()` and `sdk.project.rosterEditParams()` build LIST actions for owner-attested token rosters; `sdk.setRoster()` runs LIST then LINK and waits for the indexer
-- **Ticker compaction**: on by default; resolves token tickers to their compact `^id` wire form via the explorer before encoding to shrink on-chain payload size; opt out with `{ compactTickers: false }`
+- **Ticker compaction**: emits compact `^id` references only when a local `tickIds` pin and the explorer response agree; otherwise the ticker name stays on the wire
 - **MCP server**: `npx xchain-mcp` exposes all explorer query tools as Model Context Protocol tools for AI agent use
 - **Wallet & auth**: key management, PSBT signing, challenge-response verification
 - **Wallet request authoring**: `sdk.connect.signAction()` returns a validated request object and its wallet link for servers and agents
@@ -208,7 +208,7 @@ await sdk.findToken('MYTOKEN');     // the unwrapped info record, or null
 | `SDK_API_RATE_WINDOW_MS` | No | `60000` | Length of the fixed rate-limit window, in milliseconds. Anything other than a positive whole number of milliseconds (`60s`, `1e5`, `1.5`, `0`) falls back to `60000` and logs a warning at startup |
 | `EXPLORER_URL` / `EXPLORER_PORT` | No | `https://explorer.xchain.io` on mainnet and testnet; `localhost:8080` on regtest | xchain-explorer location. An `explorerPort` option given without a URL points the explorer and its WebSocket at `localhost` on every network and pins them against hub discovery. The helper API and the REPL pass `EXPLORER_PORT` in as that option, so there, on mainnet and testnet, `EXPLORER_PORT` without `EXPLORER_URL` points at `localhost`; in library use, `EXPLORER_PORT` alone leaves the public explorer in place |
 | `ENCODER_URL` / `ENCODER_PORT` | No | `https://encoder.xchain.io/<COIN>` on mainnet and testnet; none on regtest unless configured, with port `3003` for a bare host | xchain-encoder location |
-| `ENCODER_API_KEY` | No | (none) | API key sent as `x-api-key` to an xchain-encoder whose operator set `API_KEY`; also settable per instance as the `encoderApiKey` option. Only an `encoderUrl` or `encoderPort` constructor option pins the encoder: without one, hub discovery can repoint the encoder client and the key then goes to whatever encoder host the hub names. An `encoderPort` option given without a URL points the encoder at `localhost` on every network. The helper API (`npm run api`) and the REPL (`npm run repl`) pass `ENCODER_URL` and `ENCODER_PORT` in as those options, so there either one pins; in library use, the variables alone do not. Treat as a credential |
+| `ENCODER_API_KEY` | No | (none) | API key sent as `x-api-key` to an xchain-encoder whose operator set `API_KEY`; also settable per instance as the `encoderApiKey` option. The SDK binds the key to the encoder's initial origin and drops it after a cross-origin hub repoint. Additional destinations require explicit authorization through the `encoderApiKeyOrigins` option, an array of absolute HTTP(S) origins. A client created only from hub discovery receives no key unless that origin is authorized. Treat as a credential |
 | `HUB_URL` | No | (none) | Full xchain-hub URL read only by the REPL (`npm run repl`), where it takes precedence over `HUB_API_HOST`; the library and the helper API ignore it |
 | `HUB_API_HOST` / `HUB_PORT` | No | `https://hub.xchain.io/<COIN>` on mainnet and testnet; no hub on regtest | xchain-hub location read by the library and the helper API. Takes a bare host (joined with `HUB_PORT`, default `10000`) or a full `http://` or `https://` URL, in which case `HUB_PORT` is ignored. The helper API passes `HUB_PORT` in as the `hubPort` option, so there, on mainnet and testnet, `HUB_PORT` without `HUB_API_HOST` points at a hub on `localhost`; in library use, `HUB_PORT` alone leaves the public hub in place |
 | `HUB_API_KEY` | No | (none) | API key for `getallconfigs` against keyed hubs; public zero-config discovery should use the hub's chain-registry endpoint instead |
@@ -219,7 +219,7 @@ await sdk.findToken('MYTOKEN');     // the unwrapped info record, or null
 | Command | Description |
 |---|---|
 | `npm run api` | Start JSON-RPC server (port from `SDK_API_PORT`, default 3005) |
-| `npm test` | Run unit tests (7,358 tests) |
+| `npm test` | Run unit tests (7,632 tests) |
 | `npm run repl` | Start interactive REPL with a pre-configured SDK instance |
 | `npm run build` | Production browser bundle -> `dist/xchain_sdk.min.js` |
 | `npm run build:dev` | Development browser bundle -> `dist/xchain_sdk.js` |

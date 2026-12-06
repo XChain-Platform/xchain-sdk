@@ -108,7 +108,13 @@ describe('coin-qualified LIST ticker integration', function(){
         };
 
         assert.strictEqual(await sdkParser.isListTickCoinActive(sdk('bitcoin-regtest', regtestExplorer)), true);
-        assert.strictEqual(await sdkParser.isListTickCoinActive(sdk('bitcoin-mainnet', mainnetExplorer)), false);
+        // Mainnet is armed from genesis (MR-61); a testnet tip below its height stays closed.
+        const earlyTestnetExplorer = {
+            coin: 'TBTC',
+            async getStatus(){ return { last_block: { TBTC: 1000 } }; },
+        };
+        assert.strictEqual(await sdkParser.isListTickCoinActive(sdk('bitcoin-mainnet', mainnetExplorer)), true);
+        assert.strictEqual(await sdkParser.isListTickCoinActive(sdk('bitcoin-testnet', earlyTestnetExplorer)), false);
         assert.strictEqual(await sdkParser.isListTickCoinActive(sdk('bitcoin-regtest', null)), false);
     });
 });

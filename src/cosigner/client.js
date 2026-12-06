@@ -42,6 +42,7 @@ const { deriveMuSig2P2TR2of3 } = require('./account.js');
 const { SDKPolicyError } = require('../utils/errors.js');
 const { taprootKeyPathSighash } = require('./co_signer.js');
 const { isBytes, toBuffer, toHex } = require('../utils/bytes');
+const { readJsonBounded } = require('../clients/http_limits.js');
 
 function toBytes(v, label) {
     if (v instanceof Uint8Array) return v;
@@ -119,7 +120,7 @@ function httpTransport(endpoint, opts = {}) {
         // network fault or a non-JSON body may collapse to the transport error; a
         // reverse proxy answering 502 with an HTML page still lands there.
         let parsed = null;
-        try { parsed = await res.json(); } catch (e) { parsed = null; }
+        try { parsed = await readJsonBounded(res); } catch (e) { parsed = null; }
 
         if (!res.ok) {
             if (parsed && typeof parsed.reason === 'string')

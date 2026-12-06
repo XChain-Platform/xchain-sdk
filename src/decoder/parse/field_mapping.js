@@ -235,6 +235,14 @@ function canonicalize(action, valueSegs) {
     return [action, ...parts].join('|');
 }
 
+function canonicalizeKeyProof(fieldNames, valueSegs) {
+    const index = fieldNames.indexOf('KEY_PROOF');
+    if (index === -1 || index >= valueSegs.length || valueSegs[index] === '') return null;
+    if (!/^[0-9a-f]{128}$/.test(String(valueSegs[index])))
+        return failure('INVALID_KEY_PROOF', 'invalid: KEY_PROOF (bad signature)');
+    return null;
+}
+
 // Project multi-leg arrays to their first slot for validator input:
 // validator.js rules are single-leg shaped (TICK/AMOUNT scalars), and
 // findings are advisory - first-leg projection keeps them meaningful
@@ -290,6 +298,7 @@ module.exports = {
     mapFields,
     mapRepeatedFields,
     canonicalize,
+    canonicalizeKeyProof,
     validatorFields,
     runValidation,
 };

@@ -5,7 +5,9 @@
 
 const { expect } = require('chai');
 const { buildServer } = require('../../../../mcp/server.js');
+const { unboundableActions } = require('../../../../mcp/server_dependencies.js');
 const { evaluatePolicy } = require('../../../../src/cosigner/policy_evaluator.js');
+const { TABLE } = require('../../../../src/cosigner/policy/value_derivability.js');
 
 const build = (policy) => () => buildServer({
     sdkFactory: () => ({ agentSession: () => ({ address: 'agentaddr' }) }),
@@ -52,7 +54,11 @@ describe('MCP wallet ceiling must bind every tick', function () {
 
 describe('MCP wallet ceiling must bind every tick', function () {
     it('refuses actions whose value no amount ceiling can bind', function () {
-        for (const action of ['BATCH', 'EXECUTE', 'CALLBACK', 'SWEEP']) {
+        const refused = [
+            'BATCH', 'EXECUTE', 'CALLBACK', 'SWEEP', 'AIRDROP', 'DIVIDEND',
+            'ORDER', 'SWAP', 'DISPENSER', 'ISSUE', 'BET', 'COINPAY',
+        ];
+        for (const action of refused) {
             const policies = [
                 { allowedActions: [action], maxPerWindow: { hours: 24, perTick: { '*': '10' } } },
                 { allowedActions: [action], maxPerAction: { [action]: { '*': '10' } } },
@@ -64,13 +70,23 @@ describe('MCP wallet ceiling must bind every tick', function () {
 
     it('normalizes unboundable action names and still allows bounded actions', function () {
         expect(build({
-            allowedActions: ['send', 'execute'],
+            allowedActions: ['send', 'order'],
             maxPerWindow: { hours: 24, perTick: { '*': '10' } },
-        })).to.throw(/EXECUTE.*no amount cap can bind/);
+        })).to.throw(/ORDER.*no amount cap can bind/);
         expect(build({
-            allowedActions: ['SEND', 'MINT'],
+            allowedActions: ['SEND', 'MINT', 'DESTROY', 'DEPOSIT', 'STAKE', 'XBRIDGE', 'VOTE'],
             maxPerWindow: { hours: 24, perTick: { '*': '10' } },
         })).to.not.throw();
+    });
+
+    it('derives the startup refusal from every classified action version', function () {
+        for (const action of Object.keys(TABLE)) {
+            const expected = Object.values(TABLE[action]).some((entry) =>
+                entry.class === 'UNBOUNDED' || entry.class === 'NATIVE'
+                || (Array.isArray(entry.unless) && entry.unless.length > 0));
+            expect(unboundableActions({ allowedActions: [action] }), action)
+                .to.deep.equal(expected ? [action] : []);
+        }
     });
 
     it('the evaluator holds an unlisted tick to the wildcard the gate now requires', function () {

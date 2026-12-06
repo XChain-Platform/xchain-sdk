@@ -83,7 +83,37 @@ a green gate here against an indexer tree WITHOUT that change as the finding it
 is: the nine rows will report drift, and the answer is the missing indexer
 commit, not a re-pin back.
 
-**Pins taken at indexer commit:** `33fbabce2`
+**Pins taken at indexer commit:** `34b92689b`
+
+(Not re-anchored 2026-12-03. Nine pins move to the hashes of indexer `dd4ac6918`, where the
+security-pattern hardening lands; the review log below says what was read. The anchor stays on
+`34b92689b`.)
+
+(Not re-anchored 2026-12-01. The `issue` pin alone moves to `3651b42a`, the hash of indexer
+`33be265e9`, where the MR-61 lockstep arms CHILD_TOKEN_INDEPENDENT_EDITS on mainnet; the review
+log below says what was read. The anchor stays on `34b92689b`.)
+
+(Not re-anchored 2026-12-01. The `send` pin alone moves to `6b817d5a`, the hash of indexer
+`ae7609e22`, where a multi-leg SEND reads and writes its legs in bulk; the review log below
+says what was read. The anchor stays on `34b92689b`.)
+
+(Re-anchored 2026-11-30 to `34b92689b`, the current reachable indexer develop tip. The
+`airdrop` pin previously moved from `188c409e` to `c3b5f928` for the review recorded in the
+2026-11-29 entry, and all sixteen mapped rows match this tree. The review commit `3abcef85b`
+is not reachable from develop; its AIRDROP changes landed there through `f59dcc0d9`. The
+previous anchor `441c6c84e` is an ancestor.)
+
+(Re-anchored 2026-11-27 to `441c6c84e`, the committed indexer tip containing the activation-bound
+mandatory-native BATCH fee quote review below. Only the `batch` pin moves, from `8047029e` to
+`ffabf674`; the other fifteen rows match this tree. The previous anchor `33fbabce2` is an ancestor.)
+
+(Not re-anchored 2026-11-22. The `batch` pin alone moves to `8047029e`, the hash of indexer
+`b89e4dc55`, where a BATCH fee quote reads a filling ORDER or SWAP fee from its original action
+index. The anchor stays on `33fbabce2`; the review log below records the seven hashed parts.)
+
+(Not re-anchored 2026-11-22. The `batch` pin alone moves to `ed92d5a2`, the hash of indexer
+`fea02d561`, the mandatory-native BATCH fee quote, which lands on develop paired with this
+commit; the review log below says what was read. The anchor stays on `33fbabce2`.)
 
 (Not re-anchored 2026-11-19. The `batch` pin alone moves to `1c42ba29`, the hash of indexer
 `a11e0d7be`, a commit of the next review-round branch that sits ahead of this anchor and is not yet
@@ -567,7 +597,7 @@ stands and only its anchor is unreachable.)
 That anchor is the left-hand side of the review. To see what a drifted
 handler actually did since it was pinned:
 
-    git -C ../xchain-indexer diff 33fbabce2..HEAD -- src/actions/<handler>.js
+    git -C ../xchain-indexer diff 34b92689b..HEAD -- src/actions/<handler>.js
 
 Re-anchor this line whenever you re-pin the table, in the same edit. The gate
 asserts it: `checkAnchorConsistency` reads the commit id out of the command
@@ -640,22 +670,22 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8` |
-| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f` |
+| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e` |
 | `checks/mint.js` | `src/actions/mint/` | `8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53` |
-| `checks/issue.js` | `src/actions/issue/` | `259d00551b5985147a3f253245fb6705362dd53fc248d468b69979f77f93c978` |
-| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `65209162a134ea9d067ccff5e0ed5127bdc3397ec72ff9efde2ef7cb86542a3a` |
-| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `302ff0ba22c0ce8953db67b2eea23223162e4823302bd191ad8058ac52824cdc` |
-| `checks/trading.js` (ORDER) | `src/actions/order/` | `faa64e31b2a882a6f337db72069b5b5bb8e0ef253f8a15916d5c1626b5d1088b` |
-| `checks/trading.js` (SWAP) | `src/actions/swap/` | `93af1143be284be5bd2007ab4b8f0df509065ece59367bcbd737648d7134939e` |
-| `checks/airdrop.js` | `src/actions/airdrop/` | `188c409ef4027a2291657c4db6050f72c3921bd0ae43f01d7ea03dfc6f7d7ace` |
-| `checks/dividend.js` | `src/actions/dividend/` | `6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c` |
-| `checks/batch.js` | `src/actions/batch/` | `1c42ba29d46e2d5f6ef9689c90336c8fea2d68f841abf1063f79878b7b1b11d2` |
+| `checks/issue.js` | `src/actions/issue/` | `898eadd4f550a1e827070bf18a2b67ea6d1ce687cc77ba3942780473801b9c80` |
+| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `85e7214f922c1e705790ff3b16baf13951af03c9f7f54583a2aeb87697077d34` |
+| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `47bbf73350ecabb5883ff38e95014d1836bfaabbbf2f5471d39f49f603ae51a8` |
+| `checks/trading.js` (ORDER) | `src/actions/order/` | `276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5` |
+| `checks/trading.js` (SWAP) | `src/actions/swap/` | `964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000` |
+| `checks/airdrop.js` | `src/actions/airdrop/` | `dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d` |
+| `checks/dividend.js` | `src/actions/dividend/` | `869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc` |
+| `checks/batch.js` | `src/actions/batch/` | `1d550586a19551d646c33fb69eafe1061065e80cc1680cc8a261d53b5ffab3bc` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0b7385b14af8430c951e586eb2ec7955eee24d6189a15a25830cb133548aec62` |
-| `checks/misc.js` (STAKE) | `src/actions/stake/` | `791da27d6f8a49fc3498344b8a6bc4044bf9bdf4ff5811d88c9503077845e025` |
-| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `d1d5a599a1f9031c54d4c5f163b78007eb983090f406e241a0a7480e730eb8ad` |
+| `checks/misc.js` (STAKE) | `src/actions/stake/` | `e8c9c80dcd0f38925f9f9cdd4531da662b70b390f843d15d56f0ff71905e4941` |
+| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `d0a21f8a6246efe1495345e007707377b943fa1cfe6729bab72e6392275da99f` |
 
 The mapped custody disclosures are checks/misc.js (DEPOSIT) and
 checks/misc.js (WITHDRAW). The STAKE row covers the capability-stake balance check in
@@ -681,6 +711,199 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-04 - STAKE and DELEGATE key claims carry a key proof behind STAKE_KEY_PROOF
+
+The `stake` pin moves from `791da27d` to `e8c9c80d`, hashed from the committed indexer tree that lands with it by `node bin/preflight_handler_dirs.js <indexer> src/actions/stake/`, and read against the anchor `34b92689b`. The mapped diff is in `stake/index.js`, `capability_stake.js` and `contract_stake.js`, which read a trailing `KEY_PROOF` on STAKE v1 and v3 and check it through `src/consensus/key_proof/` at or above `stake_key_proof_activation.STAKE_KEY_PROOF_ACTIVATION` (mainnet 0, BTC:testnet 165450, LTC:testnet 5155700, DOGE:testnet 68153400, bare testnet 165450, regtest 0). Above the gate a missing proof gives `invalid: KEY_PROOF (required)` and a wrong or malformed one gives `invalid: KEY_PROOF (bad signature)`, both after the shape checks and before the key-in-use reads. STAKE v3 checks the AMOUNT shape before it checks the proof. Below the gate the trailing field is ignored and every result is unchanged.
+
+`checks/misc.js` (STAKE) does not check KEY_PROOF. The SDK builders sign it when given the claimed key seed, and the serializer and decoder refuse a proof that is not 128 lowercase hex, so a malformed proof never reaches the wire; a missing proof is left to the server at the gate height. NO CLIENT CHECK MOVES.
+
+**Direction: WIDENS STAKE rejection at the gate height only.** One row re-pins and the anchor stays.
+
+### 2026-12-04 - a BATCH fee quote dispatches EXECUTE only on the exact quote path
+
+The `batch` pin moves from `ffabf674` to `1d550586`, hashed from the committed indexer tree that lands with it by `node bin/preflight_handler_dirs.js <indexer> src/actions/batch/`, and read against the anchor `34b92689b`. The whole mapped diff is in `batch/index.js`: the sub-command dispatch that lets EXECUTE through a BATCH fee quote now also requires the synthetic `BATCH_FEE_QUOTE_EXACT` marker, which only the API-key gated exact quote sets and no decoded transaction carries. A keyless fee quote can no longer run a BATCH EXECUTE in the VM. Block processing never sets either marker, so no on-chain verdict moves.
+
+`checks/batch.js` reads neither marker and judges a BATCH by its legs, so nothing in it must follow. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity; the keyless BATCH fee quote narrows.** One row re-pins and the anchor stays.
+
+### 2026-12-04 - DIVIDEND rejects holder-independent failures before its holder read behind REJECTED_HOLDER_SCAN
+
+The `dividend` pin moves from `6f309158` to `869e7653`, hashed from the committed indexer tree that lands with it by `node bin/preflight_handler_dirs.js <indexer> src/actions/dividend/`, and read against the anchor `34b92689b`. The whole mapped diff is in `dividend/index.js`. At or above `rejected_holder_scan_activation.REJECTED_HOLDER_SCAN_ACTIVATION` (unarmed on mainnet and testnet, regtest 0), the handler runs `validateDividend` before it reads TICK holders, and refuses a DIVIDEND whose SOURCE holds no DIVIDEND_TICK with `invalid: insufficient funds (TICK)`, the same text settle.js already gives an uncovered DEBIT. Below the gate the order and results are unchanged.
+
+One result narrows at the gate height: a zero DIVIDEND_TICK balance with no eligible holders, which settles today as a valid no-op with a zero DEBIT, is refused. `checks/dividend.js` leaves the debit (balance against per-unit times holder units) to Tier-1 and keeps its estimate a warning, so it holds no balance check that must follow. NO CLIENT CHECK MOVES.
+
+**Direction: NARROWS DIVIDEND validity at the gate height only.** One row re-pins and the anchor stays.
+
+### 2026-12-03 - the security-pattern hardening re-pins nine handlers with no client check moving
+
+Nine pins move, each hashed from the committed indexer tree at `dd4ac6918` and read against the anchor `34b92689b`: the `send` pin moves from `6b817d5a` to `bd576303`, the `destroy` pin moves from `a52180e4` to `29c606df`, the `issue` pin moves from `3651b42a` to `898eadd4`, the `dispenser` pin moves from `65209162` to `85e7214f`, the `dispense` pin moves from `302ff0ba` to `47bbf733`, the `order` pin moves from `faa64e31` to `276ac28e`, the `swap` pin moves from `93af1143` to `964b08e4`, the `airdrop` pin moves from `c3b5f928` to `dd4f9fca`, the `bet` pin moves from `d1d5a599` to `d0a21f8a`. Most of the change is bound-and-isolate hardening (leg caps, list lookup budgets, `bcparses` before balance arithmetic) plus address-identity normalization behind ADDRESS_IDENTITY_POLICY_ACTIVATION. Every new refusal on a public network is either behind a gate whose mainnet and testnet entries are unarmed, or already rejected earlier by the SDK. NO CLIENT CHECK MOVES for any row.
+
+- **send.** Read all src/actions/send/ changes from anchor 34b92689b through indexer dd4ac6918, including a4755c1d8, 561bd85a0 and 574e8d9c9. The bulk read and write path bounds statements without moving admission, fees or settlement results. The new address-identity normalization can change destination-list and gated-handoff outcomes only behind ADDRESS_IDENTITY_POLICY_ACTIVATION, whose mainnet and testnet entries are unarmed, so it stays on the arming list. The bcparses isolation prevents malformed unknown-token legs from reaching merge arithmetic, but a well-formed action cannot hit it and checks/send.js already rejects known-token malformed legs while universal TOKEN_NOT_FOUND rejects the unknown-token case. The explicit await and VERSION comment are neutral. Direction: resource bound plus publicly unarmed normalization, with no current public-network refusal gap. NO CLIENT CHECK MOVES.
+- **destroy.** Read the src/actions/destroy/ mapped diff at indexer commit dd4ac6918 against anchor 34b92689b. Commit 574e8d9c9 adds bcparses to the consolidation-key predicate, isolating an unparsable raw amount before any bcadd. The newly settled unknown-token case is already rejected client-side by the universal TICK existence rule, and checks/send.js already rejects a known-token raw leg that fails isValidAmountMergeFormat; the remaining legacy-shape known-token unparsable case is not newly refused by destroy/validate.js in this diff. The client check would therefore not let through a newly introduced active refusal. NO CLIENT CHECK MOVES.
+- **issue.** Read src/actions/issue/bridge_opt_in.js and tick_rules.js from anchor 34b92689b through indexer dd4ac6918. CHILD_TOKEN_INDEPENDENT_EDITS is armed from genesis on mainnet, which loosens the parent ownership and escrow coupling for dotted-child edits and creates no client refusal. Format 7 gains a rooted-copy length refusal only when an existing BRIDGE_CHAINS value is set and BRIDGE_TICK_HARDENING_ACTIVATION is active. That gate is now mirrored as live from genesis on mainnet, armed at the per-chain testnet heights and live from genesis on regtest, so checks/issue.js raises invalid: TICK (too long to bridge) at an exact target height. Direction: one mainnet loosening plus one armed tightening. CLIENT CHECK MOVES.
+- **dispenser.** Read src/actions/dispenser/ from the 34b92689b merge-base through indexer dd4ac6918; the mapped change is in 574e8d9c9. context.js compares the raw TX_DATA VERSION token with the parsed format and adds invalid: VERSION (non-canonical) for alternate spellings such as an empty, quoted, or hexadecimal version. DISPENSER_CANONICAL_WIRE_ACTIVATION is now mirrored as live from genesis on mainnet, armed at the per-chain testnet heights and live from genesis on regtest. checks/dispenser.js preserves the original VERSION token and raises the refusal at an exact target height. Direction: widens rejection where the armed gate is active. CLIENT CHECK MOVES.
+- **dispense.** Read src/actions/dispense/ from the 34b92689b merge-base through indexer dd4ac6918; the mapped change is in 574e8d9c9. pricing.js routes all six DISPENSE list reads through readAddressList, preserving exact-string membership below the gate and using stored address identity after an exact miss above it, with a shared cache bounding repeated address-id reads. ADDRESS_IDENTITY_POLICY_ACTIVATION is UNARMED on mainnet and testnet and active only on regtest from height 0, so the normalization is on the arming list rather than a current public-network client refusal. checks/dispenser.js already declares DISPENSER_RESTRICTIONS and exact settlement matching as server-side, so no client check moves. Direction: gated normalization, neutral on current public networks.
+- **order.** Read src/actions/order/ from the 34b92689b merge-base through indexer dd4ac6918; the mapped change is in 574e8d9c9. reserveGiveAmount adds an ungated bcparses refusal for format-0 non-native, non-ownership GIVE_AMOUNT immediately before balance arithmetic. The SDK does not let the indexer's regression spelling 1.+5 through: universal numeric field validation already returns the non-overridable GIVE_AMOUNT must be numeric error before checks/trading.js runs, while canonical 1.5 remains accepted. The active indexer hardening therefore closes a server halt path without opening a client false accept, so no client check moves. Direction: widens safe server rejection, client-neutral.
+- **swap.** Read src/actions/swap/validate.js from anchor 34b92689b through indexer dd4ac6918. reserveGiveAmount adds an ungated bcparses guard for format 0 balance-mode GIVE_AMOUNT before hasBalance and debitBalances, converting the malformed amount's former arithmetic halt into invalid: GIVE_AMOUNT (format). The SDK already rejects this wire earlier through its universal whole-field GIVE_AMOUNT numeric validation and its armed public-network amount-representability check; focused probes rejected 1.+5, 1.-5, 01 .5 and 00e5. on mainnet, and the parser trims whitespace exactly as the indexer does. checks/trading.js therefore does not move. Direction: ungated tightening and halt hardening already covered client-side. NO CLIENT CHECK MOVES.
+- **airdrop.** Read the src/actions/airdrop/ mapped diff at indexer commit dd4ac6918 against anchor 34b92689b. Commit 574e8d9c9 adds a ten-leg action cap and a shared ten-member TICK LIST lookup budget, with the two new verdicts invalid: AIRDROP (too many legs) and invalid: LIST (too many ticks). AIRDROP_LEG_CAP_ACTIVATION is now mirrored as live from genesis on mainnet, armed at the per-chain testnet heights and live from genesis on regtest. checks/airdrop.js raises both refusals at an exact target height. CLIENT CHECK MOVES.
+- **bet.** Read the src/actions/bet/ mapped diff at indexer commit dd4ac6918 against anchor 34b92689b. Commit 574e8d9c9 replaces exact-string SOURCE membership misses with addressListMatcher, which keeps exact matches unchanged and, only when ADDRESS_IDENTITY_POLICY_ACTIVATION is active, compares the stored address row identity for feed allow and block lists. The gate is 0 only on regtest and UNARMED on mainnet and testnet, and universal.js does not claim to predict server-side feed list membership. The tightening side of the normalization therefore stays on the arming list. NO CLIENT CHECK MOVES.
+
+**Direction: WIDENS rejection where the newly armed gates are active, plus server halt hardening the client already covers.** Nine rows re-pin and the anchor stays.
+
+### 2026-12-01 - the MR-61 mainnet arming moves CHILD_TOKEN_INDEPENDENT_EDITS and the mirrored rows
+
+The `issue` pin moves from `259d0055` to `3651b42a`, hashed from the committed indexer tree at
+`33be265e9` (the MR-61 lockstep hand worktree) by
+`node bin/preflight_handler_dirs.js <indexer> src/actions/issue/` and read against the anchor
+`34b92689b`. The whole mapped diff is one line in `issue/tick_rules.js`: the
+`CHILD_TOKEN_INDEPENDENT_EDITS_ACTIVATION` height gate moves its mainnet entry from `UNARMED` to
+`0`, so the loosening described in the 2026-10-20 entry below is active from genesis on mainnet.
+Testnet and regtest entries do not move. `checks/issue.js` never judged parent ownership or parent
+escrow for a dotted child, so it raises no refusal this removes. NO CLIENT CHECK MOVES for this row.
+
+The same lockstep arms every mainnet entry of the mirrored activation rows at `0`, matching the
+armed indexer: LIST_ADDRESS_REF, LIST_TICK_COIN, LIST_REFERENCE_VALIDITY, LIST_META,
+DISPENSER_SETTLEMENT_PRICE, TICK_NAMESPACE, TOKEN_BRIDGE, AMOUNT_REPRESENTABILITY,
+BATCH_AIRDROP_LEG_WEIGHT and SAME_TOKEN_OFFER_REFUSAL in `activation.js`, and the
+ORDER_GET_ADDRESS_COIN time row (indexer `flag_times.js` `ORDER_GET_ADDRESS_COIN_MAINNET_TIME = 0`).
+Only the bare `testnet` key keeps `UNARMED`. This supersedes every earlier entry that calls one of
+these rows unarmed on mainnet, the 2026-11-27 LIST_TICK_COIN entry included.
+
+**Direction: WIDENS rejection on mainnet** for the mirrored rows, which now refuse there from
+genesis, and LOOSENS the dotted-child edit path on mainnet. One row re-pins and the anchor stays.
+
+### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk
+
+The `send` pin moves from `3e4d1e27` to `6b817d5a`, hashed from the committed indexer tree at
+`ae7609e22` by `node bin/preflight_handler_dirs.js <indexer> src/actions/send/` and read against
+the anchor `34b92689b`. The whole mapped diff is one commit, `a4755c1d8`, which touches `index.js`,
+`prefetch.js` and `settle.js`:
+
+- `prefetch.js` reads balances, policies and recipient addresses for all legs of one SEND in one
+  bulk read per table, and `settle.js` stages the ledger rows and writes them in one bulk write per
+  table.
+- `index.js` installs the action-wide controller-policy snapshot around the leg loop and skips
+  `runSendGuards` when the snapshot shows no controller, which yields the same error, fee and tick
+  result the guard returns for a token without one.
+- No admission predicate, error text, amount rule or fee rule moves; the indexer pins its ledger
+  rows against the pre-change code in `test/unit/actions/send/multi_leg_query_count.test.js`.
+
+**Client side:** `checks/send.js` judges the same predicates in the same order. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity.** One row re-pins and the anchor stays.
+
+### 2026-11-30 - restore AIRDROP anchor bookkeeping
+
+The AIRDROP review entry dated 2026-11-29 sits below the 2026-10-10 entry and records the
+`airdrop` pin move from `188c409e` to `c3b5f928` at review commit `3abcef85b`. That commit
+is not reachable from current indexer develop, where the equivalent AIRDROP change landed
+through `f59dcc0d9`. The map is therefore re-anchored to reachable develop tip `34b92689b`:
+the prior anchor `441c6c84e` is in its history, and the drift gate confirms that all sixteen
+mapped handlers match their pins there.
+
+### 2026-11-27 - a mandatory-native BATCH quote dispatches EXECUTE only after activation
+
+The `batch` pin moves from `8047029e` to `ffabf674`, hashed from committed indexer
+`441c6c84e` by `node bin/preflight_handler_dirs.js <indexer> src/actions/batch/` and read from
+the previous anchor `33fbabce2` through that HEAD. Of the seven normalized parts only `index.js`
+moves from the preceding pin:
+
+    b19e6a088facfac26bd67855a59bfddbb1d28f6bbbfff0149724979c00b6d039  fees.js
+    38f95b3df5b91fbb3b6f2dc563e8cfcda70a5170efd6ce02966ae1c7a059336b  index.js
+    693aa2d033af778c86089f2113e802c666c5fbe2642d765ea90766ea39cd6b75  limits.js
+    321cf64a145bfb338c519663c6a2d97c7e4786e83c4070271c8ea5dca22aff4c  mint_cap.js
+    96b78122449efed596ed53535d9aedc481350077728a7a958c3cbd2858fea76b  probe.js
+    d236111c50707f972a4909c5c0ce244b4fa0a10810a48ae28ea9f755b1ceda26  sub_command.js
+    582b7844ae32d30d5c600120dab7985c8f06a90688e01d0131ee86aa108c7ecc  validate.js
+
+The full `33fbabce2..441c6c84e` range also contains the COINPAY dry-run status isolation,
+initial mandatory-native fee collection and filling-offer fee lookup already reviewed in the
+2026-11-19 and two 2026-11-22 entries below. Their client conclusions remain unchanged.
+
+- **BATCH, `batch/index.js`:** the mandatory-native fee quote exception that dispatches an
+  `EXECUTE` sub-command now also requires `EXECUTE_NATIVE_METERED_GAS_ACTIVATION` to be active at
+  the synthetic transaction's block index. Before activation the inert guard refuses that
+  sub-command as it did before the fee quote exception existed. At and after activation the quote
+  still executes it and records its settled metered fee.
+- **BATCH, `batch/probe.js`:** no bytes move from the preceding pin. Its collectors still create
+  `PROBE_BATCH_FEES` only for the synthetic `BATCH_FEE_QUOTE` run and return without fee work on
+  every other probe path.
+
+**Client side:** decoded transactions and the SDK pre-flight surface never set
+`BATCH_FEE_QUOTE`, so this activation condition cannot change their command dispatch, status or
+sub-command verdicts. BATCH remains in `TIER1_DENYLIST`, and `checks/batch.js` neither refuses nor
+allows a new transaction shape. The only observable change is the synthetic public quote below
+activation. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity.** One row re-pins and the anchor moves.
+
+### 2026-11-27 - the ISSUE coin-qualified tick check runs on every ISSUE format
+
+No handler pin moves. The SDK now applies `LIST_TICK_COIN` to ISSUE formats 0 through 7,
+matching `validateTickCoinPrefix`, whose call path and probe predicate have no FORMAT condition.
+The gate is active from genesis on regtest and at its pinned per-chain height on testnet, but it
+remains unarmed on mainnet. This supersedes the 2026-10-01 entry's statement that testnet is
+unarmed.
+
+The indexer predicate lives under `src/utility/list_tick/`, outside every mapped `src/actions/`
+hash row, so the drift gate cannot detect a change to it. The format coverage is bound by
+`test/unit/preflight/issue/issue_tick_coin_prefix.test.js`, while
+`test/unit/preflight/issue/tick_coin_prefix_verdict.test.js` binds candidate tick behavior.
+
+**Direction: WIDENS rejection, behind the LIST_TICK_COIN activation.**
+
+### 2026-11-22 - a filling BATCH offer reads its fee from the originating action
+
+The `batch` pin moves from `ed92d5a2` to `8047029e`, hashed from committed indexer `b89e4dc55`
+by `node bin/preflight_handler_dirs.js <indexer> src/actions/batch/` and read from the map anchor
+`33fbabce2` through that HEAD. The gate printed these seven normalized parts:
+
+    b19e6a088facfac26bd67855a59bfddbb1d28f6bbbfff0149724979c00b6d039  fees.js
+    f5c765aa7b605772050d90c6c4d61650df40e9b04e5aec39f617a7b951067e00  index.js
+    693aa2d033af778c86089f2113e802c666c5fbe2642d765ea90766ea39cd6b75  limits.js
+    321cf64a145bfb338c519663c6a2d97c7e4786e83c4070271c8ea5dca22aff4c  mint_cap.js
+    96b78122449efed596ed53535d9aedc481350077728a7a958c3cbd2858fea76b  probe.js
+    d236111c50707f972a4909c5c0ce244b4fa0a10810a48ae28ea9f755b1ceda26  sub_command.js
+    582b7844ae32d30d5c600120dab7985c8f06a90688e01d0131ee86aa108c7ecc  validate.js
+
+Only `index.js` and `probe.js` move from the preceding pin. `dispatchSubCommands` now passes the
+sub-command's primary verdict snapshot into `recordSubFee`, which uses its original action index
+after a filling ORDER or SWAP replaces `ACTION_INDEX` with the match index. This changes which
+already-staged fee a mandatory-native BATCH quote reports. It does not change command dispatch,
+status, validation, persisted rows, or any check in `checks/batch.js`.
+
+On a decoded transaction `collect` is false. On the SDK's BATCH pre-flight path
+`BATCH_FEE_QUOTE` is false, so `PROBE_BATCH_FEES` is absent and `recordSubFee` returns before the
+new lookup. The only observable change is the public quote amount for a filling offer, not a
+client-visible validity rule. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity.** One row re-pins and the anchor stays.
+
+### 2026-11-22 - a mandatory-native BATCH fee quote dispatches EXECUTE and records each sub-command's fee
+
+The `batch` pin moves from `1c42ba29` to `ed92d5a2`, hashed from the committed indexer branch at
+`fea02d561` by `node bin/preflight_handler_dirs.js <indexer> src/actions/batch/` and read against
+the indexer develop tip `9f6d7aafb` it sits on. Of the seven parts `index.js` and `probe.js` move;
+`fees.js`, `limits.js`, `mint_cap.js`, `sub_command.js` and `validate.js` hash as before.
+
+- **BATCH, `batch/index.js`:** the structural VM refusal on the inert-guard path now lets an
+  `EXECUTE` sub-command through only when `data['BATCH_FEE_QUOTE']` is true, a flag set by nothing
+  but `computeFeeQuote`'s synthetic transaction for a mandatory-native (LTC, DOGE) BATCH quote. Every
+  other forbidden sub-action, and `EXECUTE` on every other run, is refused as before. When the probe
+  collectors are seeded (`collect`, from `DRY_RUN`), each sub-command's staged fee is recorded after
+  it runs.
+- **BATCH, `batch/probe.js`:** `seedProbeCollectors` seeds `PROBE_BATCH_FEES` only under
+  `BATCH_FEE_QUOTE`, and the new `recordSubFee` returns at once when it is absent, so a
+  feequote, preflight or feequotedryrun run without the flag writes nothing new.
+
+**Client side:** on a decoded transaction neither `DRY_RUN` nor `BATCH_FEE_QUOTE` is set, so no
+verdict, error text or fee written to a block moves. The pre-flight surface never sets
+`BATCH_FEE_QUOTE`, so `applyTier1` reads the same `status` and `subCommands`, and BATCH stays in
+`TIER1_DENYLIST` (see the note beside it in `src/preflight/constants.js`). NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity.** One row re-pins and the anchor stays.
 
 ### 2026-11-19 - the client mirrors the 250-character amount width on stored amounts and lone SEND and DESTROY legs
 
@@ -4092,3 +4315,12 @@ mirrored yet. When the gate is armed, the matching `checks/` modules should reje
 same non-integer values; that is a client change to make with the arming, not before.
 All three hashes re-pinned at indexer `090a25136`; the trunk before `be3a5277b` was
 clean against the previous pins.
+
+### 2026-11-29 - AIRDROP dry-run native fee probe legs
+
+Indexer `3abcef85b` changes `src/actions/airdrop/fees.js` and `legs.js` for review-round finding
+20613. A read-only `DRY_RUN` that takes BTC's XCHAIN-balance fee fallback now records the
+native leg it would owe in `PROBE_NATIVE_FEE_LEGS`, and the tally eligibility test moves
+into `airdropNativeFeeTallyEligible` with the same `!inBatch && active` rule. No
+validity rule and no verdict moves, so no `checks/` module changes. **Direction:
+NEUTRAL.** The `airdrop` pin moves from `188c409e` to `c3b5f928`.

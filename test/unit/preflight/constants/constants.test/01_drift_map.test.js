@@ -203,7 +203,7 @@ function registerSupplyBoundReviewTest() {
         expect(mint, 'mint directory row').to.exist;
         expect(issue, 'issue directory row').to.exist;
         expect(mint.hash).to.equal('8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53');
-        expect(issue.hash).to.equal('259d00551b5985147a3f253245fb6705362dd53fc248d468b69979f77f93c978');
+        expect(issue.hash).to.equal('898eadd4f550a1e827070bf18a2b67ea6d1ce687cc77ba3942780473801b9c80');
         const heading = '### 2026-10-14 - MINT and ISSUE total supply bound behind an activation';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -223,7 +223,7 @@ function registerFiatPricingReviewTest() {
         const dispense = rows.find((r) => r.handler === 'src/actions/dispense/');
         expect(dispenser, 'dispenser directory row').to.exist;
         expect(dispense, 'dispense directory row').to.exist;
-        expect(dispense.hash).to.equal('302ff0ba22c0ce8953db67b2eea23223162e4823302bd191ad8058ac52824cdc');
+        expect(dispense.hash).to.equal('47bbf73350ecabb5883ff38e95014d1836bfaabbbf2f5471d39f49f603ae51a8');
         const heading = '### 2026-10-14 - DISPENSER and DISPENSE fiat pricing behind an activation';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -243,9 +243,9 @@ function registerTextAmountRefusalReviewTest() {
         expect(send, 'send directory row').to.exist;
         expect(destroy, 'destroy directory row').to.exist;
         expect(dividend, 'dividend directory row').to.exist;
-        expect(send.hash).to.equal('3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8');
-        expect(destroy.hash).to.equal('a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348');
-        expect(dividend.hash).to.equal('6f30915832b6c50d037914f9a0bd58f9d9ab72cc4ea926fd27aec114a99b094c');
+        expect(send.hash).to.equal('bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f');
+        expect(destroy.hash).to.equal('29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e');
+        expect(dividend.hash).to.equal('869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc');
         const heading = '### 2026-10-15 - SEND, DESTROY and DIVIDEND refuse text amounts and unknown-tick legs';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -263,8 +263,8 @@ function registerSupplyPrefetchReviewTest() {
         const rows = parseMap(REAL_MAP);
         expect(rows.find((r) => r.handler === 'src/actions/dispenser/'), 'dispenser directory row').to.exist;
         const expected = {
-            'src/actions/order/': 'faa64e31b2a882a6f337db72069b5b5bb8e0ef253f8a15916d5c1626b5d1088b',
-            'src/actions/swap/': '93af1143be284be5bd2007ab4b8f0df509065ece59367bcbd737648d7134939e',
+            'src/actions/order/': '276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5',
+            'src/actions/swap/': '964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000',
         };
         for (const [handler, hash] of Object.entries(expected)) {
             const row = rows.find((r) => r.handler === handler);
@@ -299,8 +299,8 @@ function registerConsolidationLegGateReviewTest() {
     it('pins and records the SEND and DESTROY consolidation leg gate retirement review', function () {
         const text = fs.readFileSync(REAL_MAP, 'utf8');
         const rows = parseMap(REAL_MAP);
-        expect(rows.find((r) => r.handler === 'src/actions/send/').hash).to.equal('3e4d1e274403cac24057c65453cf2168f5fc761fe15bf6f048aa01cf5a73cdc8');
-        expect(rows.find((r) => r.handler === 'src/actions/destroy/').hash).to.equal('a52180e45cacbbb02ee302391bbff6c95eecdee68d6e62b8da97bc25eeb9b348');
+        expect(rows.find((r) => r.handler === 'src/actions/send/').hash).to.equal('bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f');
+        expect(rows.find((r) => r.handler === 'src/actions/destroy/').hash).to.equal('29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e');
         const heading = '### 2026-10-18 - CONSOLIDATION_LEG_AMOUNT gate is retired';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -315,8 +315,8 @@ function registerNotNullRowKeyReviewTest() {
         const rows = parseMap(REAL_MAP);
         expect(rows.find((r) => r.handler === 'src/actions/dispenser/'), 'dispenser directory row').to.exist;
         const expected = {
-            'src/actions/order/': 'faa64e31b2a882a6f337db72069b5b5bb8e0ef253f8a15916d5c1626b5d1088b',
-            'src/actions/swap/': '93af1143be284be5bd2007ab4b8f0df509065ece59367bcbd737648d7134939e',
+            'src/actions/order/': '276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5',
+            'src/actions/swap/': '964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000',
             'src/actions/deposit.js': '2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31',
             'src/actions/withdraw.js': 'cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af',
         };

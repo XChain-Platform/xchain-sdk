@@ -65,6 +65,10 @@ async function withNativeFeeOutputs(sdk, actionString, encoderOpts, opts) {
         nativeOpts.payFeeInNativeCoin = opts.payFeeInNativeCoin;
     else if (typeof encoderOpts.payFeeInNativeCoin === 'boolean')
         nativeOpts.payFeeInNativeCoin = encoderOpts.payFeeInNativeCoin;
+    if (opts.maxNativeFeeSats !== undefined)
+        nativeOpts.maxNativeFeeSats = opts.maxNativeFeeSats;
+    else if (encoderOpts.maxNativeFeeSats !== undefined)
+        nativeOpts.maxNativeFeeSats = encoderOpts.maxNativeFeeSats;
     const nativeOutputs = await sdk.nativeFeeOutputs(actionString, nativeOpts);
     if (!nativeOutputs.length) return encoderOpts;
     const customOutputs = mergeNativeFeeOutputs(encoderOpts.customOutputs, nativeOutputs);
@@ -180,7 +184,7 @@ function markBroadcastUnknown(error, txid) {
 
 async function prepareSubmission(manager, actionData, encoderOpts, opts) {
     const setup = normalizeSubmission(manager, actionData, opts);
-    assertMainnetLaunched(manager.sdk.network, actionData);
+    assertMainnetLaunched(manager.sdk.network, actionData, undefined, nativeFeeQuoteSource(encoderOpts));
     const { encoder, progress, wif } = setup;
     if (opts.strictFreshness) await manager.sdk.assertFresh();
     progress('creating', { action: actionData.action });
@@ -221,7 +225,8 @@ class LifecycleManager {
     // encoderOpts  - { pubkey, change, utxos, rawData, encoding, fee, feePerKb,
     //                  rbf, dust, unconfirmed, compressedPubKey, customOutputs,
     //                  attachPrevTx, feeQuote, compress, options, sourceAddress,
-    //                  maxFeeSats, maxPhaseFundingSats, payFeeInNativeCoin }
+    //                  maxFeeSats, maxNativeFeeSats, maxPhaseFundingSats,
+    //                  payFeeInNativeCoin }
     // opts:
     //   wif             - WIF private key for signing (required)
     //   waitForIndexer  - wait for indexer confirmation (default true)
@@ -243,6 +248,7 @@ class LifecycleManager {
     //                     result.contractBalance.
     //   maxFeeSats      - miner-fee ceiling applied to each transaction separately;
     //                     opts wins over encoderOpts
+    //   maxNativeFeeSats - native protocol-fee output ceiling; opts wins over encoderOpts
     //   maxPhaseFundingSats - local shaped-funding ceiling; opts wins over encoderOpts
     //   explorer        - explorer client polled during the indexer wait
     //   explorerUrl     - explorer URL for constructing that client

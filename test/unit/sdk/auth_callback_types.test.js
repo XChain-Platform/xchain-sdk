@@ -62,8 +62,9 @@ describe('wallet holding callback types', function () {
         assert.strictEqual(options, [
             'export interface HoldsAtLeastOptions {',
             '    chainId: string;',
+            '    /** Overrides the SDK, environment, public, and localhost explorer resolution. */',
             '    explorer?: {',
-            '        getBalances(address: string): Promise<unknown>;',
+            '        getBalances(address: string, opts?: { page?: number; limit?: number }): Promise<unknown>;',
             '    };',
         ].join('\n'));
     });

@@ -26,7 +26,7 @@ const NET = bitcoin.networks.regtest;
 function payTo() {
     const pubkey = Buffer.from(secp256k1.getPublicKey(crypto.randomBytes(32), true));
     const p = bitcoin.payments.p2wpkh({ pubkey, network: NET });
-    return { script: p.output, address: p.address };
+    return { script: p.output, address: p.address, pubkey };
 }
 
 // Build an unsigned PSBT: one 100000-sat input from `funding`, plus `outputs`.
@@ -37,6 +37,18 @@ function psbtHex(funding, outputs) {
         witnessUtxo: { script: funding.script, value: 100000 },
     });
     for (const out of outputs) psbt.addOutput(out);
+    return psbt.toHex();
+}
+
+function multiInputHex(fundings, outputs) {
+    const psbt = new bitcoin.Psbt({ network: NET });
+    for (const funding of fundings) {
+        const previous = new bitcoin.Transaction();
+        previous.addInput(crypto.randomBytes(32), 0);
+        previous.addOutput(funding.script, funding.value);
+        psbt.addInput({ hash: previous.getHash(), index: 0, nonWitnessUtxo: previous.toBuffer() });
+    }
+    for (const output of outputs) psbt.addOutput(output);
     return psbt.toHex();
 }
 
@@ -69,6 +81,28 @@ function registerLargeFeeCapCase() {
     });
 }
 
+function registerForeignInputChangeCase() {
+    it('REJECTS foreign-input change when more than one unsigned input needs signing', function () {
+        const victim = Object.assign(payTo(), { value: 100000 });
+        const foreign = Object.assign(payTo(), { value: 1000 });
+        const hex = multiInputHex([victim, foreign], [
+            carrier(0), { script: foreign.script, value: 100000 },
+        ]);
+        assert.throws(() => reconcileEncoded(hex, {
+            network: NET, callerIdentities: victim.pubkey.toString('hex'),
+        }),
+            (e) => e.code === 'UNRECONCILED_OUTPUT');
+
+        const owned = multiInputHex([victim, foreign], [
+            carrier(0), { script: victim.script, value: 100000 },
+        ]);
+        const result = reconcileEncoded(owned, {
+            network: NET, callerIdentities: victim.pubkey.toString('hex'),
+        });
+        assert.strictEqual(result.fee, 1000n);
+    });
+}
+
 describe('reconcileEncoded (encoder-authored PSBT vs submitted intent)', function () {
 
     it('accepts the ordinary shape: a zero-value carrier plus change back to the funding script', function () {
@@ -86,6 +120,8 @@ describe('reconcileEncoded (encoder-authored PSBT vs submitted intent)', functio
             () => reconcileEncoded(psbtHex(funding, [carrier(0), { script: attacker.script, value: 90000 }]), { network: NET }),
             (e) => e.code === 'UNRECONCILED_OUTPUT');
     });
+
+    registerForeignInputChangeCase();
 
     it('accepts a customOutput the caller submitted, and caps it at the submitted value', function () {
         const funding = payTo(), recipient = payTo();

@@ -54,7 +54,7 @@ describe('pre-flight activation disclosures track the authority maps', function 
     });
 });
 
-// The tick-namespace and token-bridge rows are armed per testnet chain and dark on mainnet.
+// The tick-namespace and token-bridge rows are armed per testnet chain and from genesis on mainnet.
 function issueReport(wire, getToken, coin) {
     const network = { TBTC: 'bitcoin-testnet', BTC: 'bitcoin-mainnet' }[coin];
     const sdk = mockSdk({ explorerSpec: { getFeeQuote: () => ({ feeExempt: true }), getToken }, network });
@@ -76,10 +76,23 @@ describe('pre-flight ISSUE disclosures read the tick-namespace and token-bridge 
         }
     });
 
-    it('the same create on mainnet says this chain is not armed', async function () {
+    it('the same create on mainnet says the rule is active from genesis there', async function () {
         const text = tickWarning(await issueReport('ISSUE|0|ABC|1000', fresh, 'BTC'), 'length');
-        expect(text).to.contain('this chain is not armed for it');
+        // BTC:mainnet arms at 950001, one block above BTC's XChain genesis block.
+        expect(text).to.contain('it is armed at height 950001 on this chain');
+        expect(text).to.contain('active from genesis on mainnet, regtest');
+        expect(text).to.contain('armed at height 950001 on BTC:mainnet');
         expect(text).to.contain('armed at height 67951140 on DOGE:testnet');
+        expect(text).to.not.contain('this chain is not armed for it');
+    });
+
+    // The bare testnet row is the one plane still unarmed, so it carries the not-armed wording.
+    it('the same create on a coinless testnet plane says this chain is not armed', async function () {
+        const sdk = mockSdk({ explorerSpec: { getFeeQuote: () => ({ feeExempt: true }), getToken: fresh }, network: 'testnet' });
+        sdk.explorer.coin = null;
+        const text = tickWarning(await sdk.preflight('ISSUE|0|ABC|1000', { source: 'me', preflight: 'report' }), 'length');
+        expect(text).to.contain('this chain is not armed for it');
+        expect(text).to.contain('unarmed on testnet');
     });
 
     it('the format-7 activation note carries the pinned per-chain heights', async function () {

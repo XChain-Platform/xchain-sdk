@@ -36,7 +36,7 @@ function registerProtocolTests() {
         assert.strictEqual(MULTIPART_FILE_MAX_PARTS, 65535);
         assert.strictEqual(MULTIPART_FILE_MAX_BYTES, 262140000000);
         assert.deepStrictEqual(FILE_MULTIPART_ACTIVATION_TIME, {
-            mainnet: null,
+            mainnet: 0,
             testnet: 1794787200,
             regtest: 0,
         });

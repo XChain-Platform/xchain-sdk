@@ -20,6 +20,7 @@
 
 const coins = require('../../coins');
 const { isHttpsUrl } = require('../../utils/endpoints.js');
+const { HTTP_MAX_CONTENT_BYTES } = require('../http_limits.js');
 
 // Local { coin -> consensusHash } per network, computed on first use. The bundled
 // coin registry cannot change under a running process, so re-hashing it on every
@@ -99,11 +100,14 @@ function hubEnvelopeMarks(result){
 // has several URLs and they can differ in scheme, so the choice is made per
 // URL rather than once per client.
 function agentOptsFor(url, pool){
-    if(!pool) return { proxy: false };
+    const options = { proxy: false, maxRedirects: 0, maxContentLength: HTTP_MAX_CONTENT_BYTES };
+    if(!pool) return options;
     let isHttps = isHttpsUrl(url);
     let agent = isHttps ? pool.httpsAgent : pool.httpAgent;
-    if(!agent) return { proxy: false };
-    return isHttps ? { proxy: false, httpsAgent: agent } : { proxy: false, httpAgent: agent };
+    if(!agent) return options;
+    if(isHttps) options.httpsAgent = agent;
+    else options.httpAgent = agent;
+    return options;
 }
 
 // Build the network string → hub config keys mapping (bitcoin-testnet →

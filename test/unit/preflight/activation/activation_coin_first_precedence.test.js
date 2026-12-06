@@ -44,7 +44,8 @@ describe('pre-flight activation lookup is coin-first', function () {
 
     it('falls back to the bare network row when no coin row exists', function () {
         expect(activationThreshold('LIST_ADDRESS_REF', sdkFor('testnet', null))).to.equal('UNARMED');
-        expect(activationThreshold('LIST_ADDRESS_REF', sdkFor('bitcoin-mainnet', 'BTC'))).to.equal('UNARMED');
+        // Mainnet has no coin row and its bare row is armed from genesis (MR-61).
+        expect(activationThreshold('LIST_ADDRESS_REF', sdkFor('bitcoin-mainnet', 'BTC'))).to.equal(0);
         expect(activationThreshold('LIST_ADDRESS_REF', sdkFor('bitcoin-regtest', 'RBTC'))).to.equal(0);
     });
 });

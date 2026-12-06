@@ -32,6 +32,7 @@ const { safeTokenEqual } = require('../utils/safe_compare.js');
 // One body ceiling for BOTH co-signer transports, derived from the protocol's
 // envelope payload maximum rather than hardcoded here (http_body_limit.js).
 const { resolveMaxBodyBytes, tooLargeHandler } = require('./http_body_limit.js');
+const { createLoopbackHostGuard } = require('./security/host_guard.js');
 const { getLogger } = require('../observability/logger.js');
 const logger = getLogger('xchain-sdk:cosigner');
 
@@ -149,6 +150,7 @@ function createCoSignerApp(coSigner, opts = {}) {
     const maxBodyBytes = resolveMaxBodyBytes(opts.maxBodyBytes);
 
     const app = express();
+    app.use(createLoopbackHostGuard());
     app.use(express.json({ limit: maxBodyBytes }));
 
     app.post('/cosign', (req, res) => handleCoSignRequest(req, res, coSigner, token, log));

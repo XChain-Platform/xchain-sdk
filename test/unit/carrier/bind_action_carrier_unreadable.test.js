@@ -129,4 +129,18 @@ describe('carrier binding: a bare-multisig carrier this SDK cannot read back', f
         expect(e && e.code).to.equal('CARRIER_UNREADABLE');
         expect(e.details.reason).to.equal('MULTISIG_CARRIER_UNSUPPORTED');
     });
+
+    it('refuses the decoder loose-equality multisig shape beside a matching carrier', function () {
+        const slot = (b) => Buffer.concat([Buffer.from([0x02]), Buffer.alloc(32, b)]);
+        for (const spelling of ['174', ' 174', '0xae', '+174', '1.74e2']) {
+            const psbt = rawBodyPsbt(bitcoin.script.compile([Buffer.from(SEND_A, 'utf8')]));
+            psbt.addOutput({ script: bitcoin.script.compile([
+                bitcoin.opcodes.OP_RETURN, slot(0x11), slot(0x22), bitcoin.opcodes.OP_1,
+                bitcoin.opcodes.OP_1, Buffer.from(spelling),
+            ]), value: 0 });
+            const e = bindError({ psbt, actionString: SEND_A, encoding: 'OP_RETURN' });
+            expect(e && e.code, spelling).to.equal('CARRIER_UNREADABLE');
+            expect(e.details.reason, spelling).to.equal('MULTISIG_CARRIER_UNSUPPORTED');
+        }
+    });
 });

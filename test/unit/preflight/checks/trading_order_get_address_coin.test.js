@@ -41,16 +41,18 @@ const getCoinDisclosures = (result) => result.unverified.filter((u) =>
     u.check === 'VALIDATOR_SEMANTICS' && u.reason.includes('GET_ADDRESS'));
 
 describe('pre-flight ORDER cross-chain GET_ADDRESS against GET_COIN', function () {
-    it('pins the gate as unarmed on mainnet, armed on testnet and active from genesis on regtest', function () {
+    it('pins the gate as active from genesis on mainnet and regtest, armed on testnet', function () {
         expect(DISCLOSURE_MIRRORS.ORDER_GET_ADDRESS_COIN.table)
-            .to.deep.equal({ mainnet: 'UNARMED', testnet: 1794873600, regtest: 0 });
+            .to.deep.equal({ mainnet: 0, testnet: 1794873600, regtest: 0 });
     });
 
     it('reads the testnet gate by the wall clock on either side of its instant', function () {
         const sdk = { config: { network: 'bitcoin-testnet' } };
         expect(activeByWallClock('ORDER_GET_ADDRESS_COIN', sdk, 1794873599 * 1000)).to.equal(false);
         expect(activeByWallClock('ORDER_GET_ADDRESS_COIN', sdk, 1794873600 * 1000)).to.equal(true);
-        expect(activeByWallClock('ORDER_GET_ADDRESS_COIN', { config: { network: 'bitcoin-mainnet' } })).to.equal(false);
+        // Mainnet is active from genesis (MR-61), so every instant reads active there.
+        expect(activeByWallClock('ORDER_GET_ADDRESS_COIN', { config: { network: 'bitcoin-mainnet' } }, 0)).to.equal(true);
+        expect(activeByWallClock('ORDER_GET_ADDRESS_COIN', { config: { network: 'bitcoin-mainnet' } })).to.equal(true);
     });
 
     it('accepts a GET_ADDRESS that is a valid GET_COIN address', async function () {
@@ -83,11 +85,17 @@ describe('pre-flight ORDER cross-chain GET_ADDRESS against GET_COIN', function (
         expect(getCoinErrors(await report('LTC', 'C:BTC:5'))).to.deep.equal([]);
     });
 
-    it('adds nothing on a network where the gate is unarmed', async function () {
+});
+
+describe('pre-flight ORDER cross-chain GET_ADDRESS against GET_COIN', function () {
+    it('refuses a local-chain GET_ADDRESS on mainnet, where the gate is active from genesis', async function () {
         const result = await report('LTC', ADDR.bc, { network: 'bitcoin-mainnet', coin: 'BTC' });
-        expect(getCoinErrors(result)).to.deep.equal([]);
+        const found = getCoinErrors(result);
+        expect(found).to.have.length(1);
+        expect(found[0].overridable).to.equal(false);
+        expect(found[0].message).to.contain('not a LTC mainnet address');
         expect(getCoinDisclosures(result)).to.deep.equal([]);
-        // The address the gate would accept there is untouched too.
+        // A valid LTC mainnet address passes the same gate.
         expect(getCoinErrors(await report('LTC', ADDR.ltc, { network: 'bitcoin-mainnet', coin: 'BTC' })))
             .to.deep.equal([]);
     });

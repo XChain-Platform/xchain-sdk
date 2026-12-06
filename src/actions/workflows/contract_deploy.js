@@ -79,9 +79,8 @@ async function executeDeploy(owner, session, deployParams, deposits, opts, prepa
     const { plan, assembleParams } = prepared;
     if (plan.single) {
         p.deploy = await session.deploy(deployParams, {}, opts);
-        // An inline deploy IS the contract's action, so its own indexed row
-        // answers the index and there is nothing to resolve.
-        p.contractActionIndex = owner.actionIndexOf(p.deploy.indexed);
+        // Select DEPLOY because constructor emissions share this transaction.
+        p.contractActionIndex = owner.actionIndexOf(p.deploy.indexed, 'DEPLOY');
     } else {
         // Phase 1: each ordered base64 slice as its own DEPLOY v4 carrier, confirmed in turn so
         // they are all on-chain (at lower action_index) before the assembling DEPLOY runs.
@@ -102,7 +101,7 @@ async function executeDeploy(owner, session, deployParams, deposits, opts, prepa
         // explorer. Skipped when the assembler's index is unresolvable, which
         // is the caller submitting without an indexer wait: there is then no
         // action to look up and the deposit leg below refuses as it always has.
-        const assemblerActionIndex = owner.actionIndexOf(p.deploy.indexed);
+        const assemblerActionIndex = owner.actionIndexOf(p.deploy.indexed, 'DEPLOY');
         if (assemblerActionIndex !== undefined && assemblerActionIndex !== null)
             p.contractActionIndex = await owner.resolveDeployedContract(assemblerActionIndex, opts);
     }
@@ -194,7 +193,7 @@ module.exports = {
                 // was assembled with no contract reference at all, after the deploy had
                 // been broadcast and paid for. actionIndexOf resolves both shapes, which
                 // is what every other flow in this file already uses it for.
-                let contractActionIndex = this.actionIndexOf(p.deploy.indexed);
+                let contractActionIndex = this.actionIndexOf(p.deploy.indexed, 'DEPLOY');
                 // Nullish, not falsy: index 0 is a valid index and must fund. Throwing
                 // rather than skipping matches attachContent and setRoster, because a
                 // caller that asked for deposits and got a SUCCESS carrying none was told

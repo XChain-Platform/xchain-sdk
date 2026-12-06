@@ -151,10 +151,13 @@ function createHostedCoSignerApp(opts = {}) {
         if (tls && (!tls.key || !tls.cert))
             throw new Error('tls needs both key and cert');
 
-        if (tls) {
-            return https.createServer(tls, app).listen(args.port, host, args.onListening);
-        }
-        return app.listen(args.port, host, args.onListening);
+        const server = tls
+            ? https.createServer(tls, app).listen(args.port, host, args.onListening)
+            : app.listen(args.port, host, args.onListening);
+        server.requestTimeout = 30 * 1000;
+        server.headersTimeout = 15 * 1000;
+        server.connectionsCheckingInterval = 1000;
+        return server;
     };
 
     return app;

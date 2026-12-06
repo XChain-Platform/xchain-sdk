@@ -366,3 +366,27 @@ describe('pre-flight lifecycle', function () {
         });
     });
 });
+
+describe('pre-flight lifecycle', function () {
+    describe('coalescing across the run budget', function () {
+        it('numeric and string timeoutMs callers coalesce after normalization', async function () {
+            const { sdk, calls } = countingSdk();
+            const [a, b] = await Promise.all([
+                sdk.preflight(A, { source: SRC, timeoutMs: '3000' }),
+                sdk.preflight(A, { source: SRC, timeoutMs: 3000 }),
+            ]);
+            expect(a).to.equal(b);
+            expect(calls).to.have.length(1);
+        });
+
+        it('an invalid timeoutMs coalesces with the default', async function () {
+            const { sdk, calls } = countingSdk();
+            const [a, b] = await Promise.all([
+                sdk.preflight(A, { source: SRC, timeoutMs: -5 }),
+                sdk.preflight(A, { source: SRC }),
+            ]);
+            expect(a).to.equal(b);
+            expect(calls).to.have.length(1);
+        });
+    });
+});

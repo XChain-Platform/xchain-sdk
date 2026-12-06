@@ -18,7 +18,7 @@ const assert  = require('assert');
 const crypto  = require('crypto');
 const Checkpoint = require('../../../src/checkpoint.js');
 const eq         = require('../../../src/consensus/equivocation_header.js');
-const { assertCheckpointVectors, rawCanonical } = require('./checkpoint.test/helpers/checkpoint_assertions.js');
+const { assertCanonicalCheckpoint, rawCanonical } = require('./checkpoint.test/helpers/checkpoint_assertions.js');
 
 // Raw-hex Ed25519 keypair via Node crypto (SPKI/PKCS8 DER stripping mirrors
 // ValidatorIdentity's prefixes).
@@ -52,13 +52,8 @@ function makeCheckpoint(overrides = {}) {
 }
 
 describe('CheckpointVerifier (SDK)', function () {
-
     it('canonical string matches the ANCHOR spec byte-for-byte', function () {
-        assert.strictEqual(
-            Checkpoint.canonicalCheckpoint(makeCheckpoint()),
-            'XCHECKPOINT|BTC|mainnet|900123|' + 'ab'.repeat(32) + '|' + 'cd'.repeat(32) +
-            '|' + 'ef'.repeat(32) + '|' + '01'.repeat(32) + '|417|900120');
-        assertCheckpointVectors(Checkpoint.canonicalCheckpoint);
+        assertCanonicalCheckpoint(Checkpoint, makeCheckpoint());
     });
 
     it('SPV Phase 2: a post-flag-day rooted checkpoint commits the roots and verifies', function () {

@@ -76,6 +76,21 @@ describe('policyEvaluator tick case folding: windows, confirmations, collisions'
         expect(usage.perTick).to.deep.equal({ TOK: '60', tok: '30' });
     });
 
+    it('counts the literal star token without mixing other usage buckets', function () {
+        const policy = { allowedActions: new Set(['SEND']), maxPerWindow: { hours: 24, perTick: { '*': '1000' } } };
+        const full = { count: 1, perTick: { '*': '1000' } };
+        const denied = evaluatePolicy(policy, send('*', '1'), full);
+        expect(denied.violation.code).to.equal('POLICY_WINDOW_AMOUNT_EXCEEDED');
+        expect(denied.violation.details.windowTotal).to.equal('1000');
+        expect(evaluatePolicy(policy, send('*', '1'), { count: 1, perTick: { '*': '999' } }).ok).to.equal(true);
+        expect(evaluatePolicy(policy, send('*', '1'), { count: 1, perTick: { TOK: '1000' } }).ok).to.equal(true);
+        expect(evaluatePolicy(policy, send('TOK', '1'), full).ok).to.equal(true);
+        expect(evaluatePolicy(policy, send('*', '1'), {
+            count: 1, perTick: { [UNRESOLVED_TICK_BUCKET]: '1000' },
+        }).ok).to.equal(true);
+        expect(full.perTick).to.deep.equal({ '*': '1000' });
+    });
+
     it('keeps the reserved unresolved bucket out of a real tick total', function () {
         const policy = { allowedActions: new Set(['SEND']), maxPerWindow: { hours: 24, perTick: { '*': '100' } } };
         const usage = { count: 1, perTick: { [UNRESOLVED_TICK_BUCKET]: '95' } };

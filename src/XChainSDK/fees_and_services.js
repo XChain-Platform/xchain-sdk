@@ -18,19 +18,42 @@
  *
  ********************************************************************/
 
-const { reconcileEncoded, psbtPrevouts, feeQuoteAuthorizedOutput } = require('../carrier/reconcile_encoded.js');
 const { exactU64 } = require('../carrier/reconcile_encoded/script_matching.js');
-const { assertCarrierBinding, assertPhaseFundingBound } = require('../carrier/bind_action_carrier.js');
+const { reconcileSignableResult } = require('../carrier/reconcile_signable_result.js');
 const { nativeFeeQuoteSource, mergeNativeFeeOutputs } = require('../carrier/native_fee_source.js');
 const EncoderClient = require('../clients/encoder.js');
 const { SDKConfigError, SDKExplorerError } = require('../utils/errors.js');
 const coins = require('../coins');
 const { parseCoinCode } = require('../utils/endpoints.js');
 
+const DEFAULT_MAX_NATIVE_FEE_SATS = Object.freeze({
+    BTC: 1000000n,
+    LTC: 100000000n,
+    DOGE: 100000000000n,
+});
+
+function validateFeeQuote(quote) {
+    if (quote && typeof quote === 'object' && !Array.isArray(quote) &&
+        typeof quote.supported === 'boolean') return quote;
+    const detail = quote && typeof quote === 'object' && quote.error
+        ? String(quote.error) : 'not a quote object';
+    throw new SDKExplorerError('EXPLORER_BAD_FEEQUOTE',
+        'Explorer returned a malformed native-fee quote (' + detail +
+        '): refusing to size the fee output', {
+            quote: typeof quote === 'string' ? quote.slice(0, 200) : quote,
+        });
+}
+
+function isExactRouteRefusal(request, quote) {
+    return String(request.action || '').trim().toUpperCase() === 'EXECUTE' &&
+        quote.supported === false && quote.denied === true &&
+        /\bfeequoteexact\b/i.test(String(quote.error || ''));
+}
+
 // Validate and append a quoted native fee so refused quotes cannot reach the encoder.
 // `chain` is the connected chain's coin config (null when unknown): the output it adds is
 // later authorized as caller intent, so its address comes from the pinned bundle, never the quote.
-function appendNativeFeeOutput(nativeFeeQuote, customOutputs, hint = '', chain = null) {
+function appendNativeFeeOutput(nativeFeeQuote, customOutputs, hint = '', chain = null, callerCap) {
     // Paying the fee in the native coin only works where the network offers it for this action.
     if (!nativeFeeQuote || nativeFeeQuote.supported === false)
         throw new SDKConfigError('NATIVE_FEE_UNSUPPORTED', 'Native-coin fee not available for this action: ' + ((nativeFeeQuote && nativeFeeQuote.error) || 'unsupported') + hint, { quote: nativeFeeQuote });
@@ -45,7 +68,23 @@ function appendNativeFeeOutput(nativeFeeQuote, customOutputs, hint = '', chain =
     if (sats === null || sats > BigInt(Number.MAX_SAFE_INTEGER))
         throw new SDKConfigError('NATIVE_FEE_INVALID', 'Native-coin fee quote carries a malformed amount: ' + String(exact) + hint, { quote: nativeFeeQuote });
     if (sats === 0n) return;
-    customOutputs.push({ address: pinnedFeeDestination(nativeFeeQuote, chain), value: Number(sats) });
+    const destination = pinnedFeeDestination(nativeFeeQuote, chain);
+    const capValue = callerCap === undefined
+        ? chain && DEFAULT_MAX_NATIVE_FEE_SATS[chain.tick]
+        : callerCap;
+    if (capValue === undefined || capValue === null)
+        throw new SDKConfigError('NATIVE_FEE_CAP_UNSET',
+            'Native-coin fee output has no client-side spend ceiling' + hint, { quote: nativeFeeQuote });
+    const cap = exactU64(capValue);
+    if (cap === null)
+        throw new SDKConfigError('NATIVE_FEE_CAP_INVALID',
+            'maxNativeFeeSats must be a non-negative integer', { maxNativeFeeSats: capValue });
+    if (sats > cap)
+        throw new SDKConfigError('NATIVE_FEE_OVER_CAP',
+            `Native-coin fee quote ${sats} exceeds maxNativeFeeSats ${cap}`, {
+                quote: nativeFeeQuote, maxNativeFeeSats: String(cap),
+            });
+    customOutputs.push({ address: destination, value: Number(sats) });
 }
 
 // Pick the fee output's address: the consensus-pinned FEE_DESTINATION, which the quote must name too.
@@ -73,17 +112,27 @@ function nativeFeeDisabled(quote) {
     return dest == null || dest === '' || /^X{34}$/.test(String(dest));
 }
 
+// A missing/stale oracle price prevents native conversion, but not XCHAIN balance payment.
+function nativeFeeOracleUnavailable(quote) {
+    if (!quote || quote.supported !== true || quote.valid !== false) return false;
+    return /^no current oracle price for [A-Z0-9._-]+\/USD \(missing or stale beyond \d+s\)$/.test(String(quote.error || ''));
+}
+
 // Decide one action's native fee outputs for every signing path, so estimateFees and submitAction cannot drift apart again.
-// An explicit payFeeInNativeCoin is strict; a registry-native chain default also tolerates a node with native fees off.
+// An explicit payFeeInNativeCoin is strict; a chain default can fall back to XCHAIN balance payment.
 async function resolveNativeFeeOutputs(sdk, actionData, opts, source) {
     if (!sdk.nativeFeeRequired(opts)) return { quote: null, outputs: [] };
     const quote = await sdk.quoteNativeFee(actionData, { source });
     const outputs = [];
     const chainDefault = typeof opts.payFeeInNativeCoin !== 'boolean';
-    if (chainDefault && nativeFeeDisabled(quote)) return { quote, outputs };
+    const route = parseCoinCode(sdk.explorer && sdk.explorer.coin);
+    const btcOracleFallback = route && route.coin === 'BTC' && nativeFeeOracleUnavailable(quote);
+    if (chainDefault && (nativeFeeDisabled(quote) || btcOracleFallback))
+        return { quote, outputs };
+    const chain = feePaymentConfig(sdk.explorer && sdk.explorer.coin);
     appendNativeFeeOutput(quote, outputs,
         chainDefault ? ' (this chain requires a native-coin fee output by default; pass payFeeInNativeCoin:false to build without one)' : '',
-        feePaymentConfig(sdk.explorer && sdk.explorer.coin));
+        chain, opts.maxNativeFeeSats);
     return { quote, outputs };
 }
 
@@ -103,81 +152,19 @@ function buildFeeEstimateRequest(result, encoderOpts, customOutputs) {
     return req;
 }
 
-// Bind the returned carrier to the action the caller asked the encoder to price.
-function assertFeeEstimateCarrier(feeResult, result, encoderOpts, reconcileNetwork) {
-    assertCarrierBinding({
-        psbt:           feeResult.psbt,
-        actionString:   result.actionString,
-        encoding:       feeResult.encoding,
-        carrierScripts: feeResult.carrierScripts,
-        callerIdentities: encoderOpts.pubkey,
-        rawData:        encoderOpts.rawData == null ? null : encoderOpts.rawData,
-        network:        reconcileNetwork,
-        label:          'fee estimate',
-    });
-}
-
-// Apply the same intent gate to an envelope reveal while keeping it local.
-function reconcileEnvelopeEstimateReveal(revealPsbt, reconcileIntent, phaseFunding) {
-    if (!revealPsbt) return;
-    reconcileEncoded(revealPsbt, Object.assign({}, reconcileIntent, {
-        label: 'envelope reveal',
-        customOutputs: [],
-        requiredSpends: phaseFunding,
-    }));
-}
-
 // Reconcile and annotate the fee result synchronously before it becomes signable.
 function reconcileFeeEstimate(sdk, feeResult, result, encoderOpts, customOutputs, nativeFeeQuote) {
     // Keep an envelope reveal local after using it to pin and reconcile both legs.
     // Envelope signing and recovery remain the responsibility of submitAction.
-    let revealPsbt = feeResult.revealPsbt;
+    const revealPsbt = feeResult.revealPsbt;
     delete feeResult.revealPsbt;
 
-    // The returned PSBT is documented as directly signable, and the encoder that
-    // authored it is a REMOTE service, so it gets the SAME fail-closed intent gate
-    // LifecycleManager.submitAction applies before it signs. Without this the
-    // blessed estimate-then-sign fast path was the one signing route in the SDK
-    // with no reconciliation on it, and a compromised encoder could swap outputs
-    // or drop change on it. Fail-closed: reconcileEncoded throws, so
-    // the single PSBT this method returns is one it could account for in full.
-    let reconcileNetwork;
-    try { reconcileNetwork = sdk.wallet.getBitcoinNetwork(); } catch (e) { reconcileNetwork = undefined; }
-    // The hub feeQuote output is added by the encoder, not listed in customOutputs,
-    // so authorize it from the caller's own quote. Phase-aware, as submitAction is: a
-    // chunked P2SH/P2WSH action is indexed from its reveal, so its funding PSBT pays no quote.
-    const quoteOutput = feeQuoteAuthorizedOutput(encoderOpts.feeQuote);
-    const twoPhase = feeResult.encoding === 'P2SH' || feeResult.encoding === 'P2WSH';
-    const reconcileIntent = {
-        network:             reconcileNetwork,
-        changeAddresses:     encoderOpts.change,
-        callerIdentities:    encoderOpts.pubkey,
-        maxFeeSats:          encoderOpts.maxFeeSats,
-        maxPhaseFundingSats: encoderOpts.maxPhaseFundingSats,
-    };
-    const reconciled = reconcileEncoded(feeResult.psbt, Object.assign({}, reconcileIntent, {
-        customOutputs:       twoPhase ? []
-            : (quoteOutput ? customOutputs.concat([quoteOutput]) : customOutputs),
-        label:               'fee estimate',
-        // Single-phase only: an estimate carries phase 1 (plus an envelope's reveal
-        // when the encoder answered as a pair), never a chunked action's phase 2.
-        phaseShapes: twoPhase ? ['p2sh', 'p2wsh'] : (revealPsbt ? ['p2tr'] : []),
-        phaseSpends: revealPsbt ? (psbtPrevouts(revealPsbt) || []) : null,
-    }));
-    reconcileEnvelopeEstimateReveal(revealPsbt, reconcileIntent, reconciled.phaseFunding);
-
-    // ... and the same carrier bind, for the same reason. The gate above reads
-    // outputs, values and the fee and deliberately never reads the data carrier,
-    // so a PSBT that reconciles perfectly can still carry a different command
-    // than the one this method was asked to price. A signable PSBT handed back
-    // unbound is the identical exposure to signing it here.
-    assertFeeEstimateCarrier(feeResult, result, encoderOpts, reconcileNetwork);
-    assertPhaseFundingBound({
-        phaseFunding: reconciled.phaseFunding,
-        carrierScripts: feeResult.carrierScripts,
-        encoding: feeResult.encoding,
-        network: reconcileNetwork,
+    reconcileSignableResult(sdk, feeResult, result.actionString, encoderOpts, {
+        customOutputs,
         label: 'fee estimate',
+        revealPsbt,
+        // Estimates bind any carrier present but do not yet require one.
+        requireCarrier: false,
     });
 
     feeResult.actionString = result.actionString;
@@ -220,8 +207,8 @@ module.exports = {
     },
 
     // Quote the native fee for an action and return the encoder customOutputs that pay it,
-    // or [] when this chain does not take the fee as a coin output. A refused quote throws
-    // before anything is composed, so no fee-forfeiting transaction is built.
+    // or [] when this chain takes the fee from XCHAIN balance. A refused quote throws unless
+    // a BTC chain-default native quote lacks a current oracle price and can use that fallback.
     async nativeFeeOutputs(actionData, opts = {}) {
         return (await resolveNativeFeeOutputs(this, actionData, opts, opts.source)).outputs;
     },
@@ -241,10 +228,10 @@ module.exports = {
     // Native-coin protocol fee (added by default on registry-native chains, opt-in on others via
     // encoderOpts.payFeeInNativeCoin, and payFeeInNativeCoin:false opts out): pay the XCHAIN
     // protocol fee in BTC/LTC/DOGE at the USD-equivalent by adding a FEE_DESTINATION output.
-    // This runs the indexer pre-flight (quoteNativeFee) to size that output exactly and REFUSES
-    // to build a doomed tx (unsupported action / stale-or-missing oracle price). A failed
-    // native-fee action forfeits the fee on-chain, so we never produce one that can't be priced.
-    // The quote is attached as feeResult.nativeFeeQuote.
+    // This runs the indexer pre-flight (quoteNativeFee) to size that output exactly. Under the
+    // BTC chain default, a missing/stale oracle price omits the output so the fee comes from
+    // XCHAIN balance; an explicit native opt-in and every other refusal still fail closed. The
+    // quote is attached as feeResult.nativeFeeQuote.
     async estimateFees(actionData, encoderOpts = {}) {
         let result = this.actions.createAction(actionData);
         let encoder = this.requireEncoder();
@@ -264,11 +251,10 @@ module.exports = {
     // FEE_DESTINATION output to `requiredFeeSatsExact` and refuse to broadcast when
     // `supported === false` or `valid === false`.
     //
-    // `valid === null` is a third answer, not a failure: the VM actions (DEPLOY/EXECUTE) are
-    // priced from the indexer's gas schedule without a dry-run (`staticQuote:true`,
-    // `validated:false`), so the fee is authoritative but on-chain validity was never judged.
-    // Size the output and broadcast, but surface that the action itself is unverified: those two
-    // are otherwise unpayable on native-only chains, which have no XCHAIN fee lane to fall back to.
+    // `valid === null` is a third answer, not a failure: DEPLOY is priced from the indexer's
+    // gas schedule without a dry-run (`staticQuote:true`, `validated:false`). A metered EXECUTE
+    // refusal is retried through feequoteexact only when exactQuoteUrl is configured.
+    // Size a static output and broadcast, but surface that the action itself is unverified.
     // A `busy:true, retryable:true` quote (indexer
     // admission cap) is retried once after a short delay (opts.busyRetryDelayMs, default 1s)
     // before being returned. See xchain-documentation/concepts/GAS.md.
@@ -305,14 +291,9 @@ module.exports = {
     },
 
     async fetchFeeQuote(request) {
-        let quote = await this.requireExplorer().getFeeQuote(request);
-        // An explorer that doesn't serve this coin can answer 200 with an HTML page or an
-        // unrelated JSON body; treating that as a quote builds a doomed fee-forfeiting tx.
-        if (!quote || typeof quote !== 'object' || Array.isArray(quote) || typeof quote.supported !== 'boolean') {
-            let detail = (quote && typeof quote === 'object' && quote.error) ? String(quote.error) : 'not a quote object';
-            throw new SDKExplorerError('EXPLORER_BAD_FEEQUOTE', 'Explorer returned a malformed native-fee quote (' + detail + '): refusing to size the fee output', { quote: typeof quote === 'string' ? quote.slice(0, 200) : quote });
-        }
-        return quote;
+        const quote = validateFeeQuote(await this.requireExplorer().getFeeQuote(request));
+        if (!this.exactQuoteExplorer || !isExactRouteRefusal(request, quote)) return quote;
+        return validateFeeQuote(await this.exactQuoteExplorer.getFeeQuoteExact(request));
     },
 
     // The indexer's native-fee quote for one already-split request ({ action, params, source,

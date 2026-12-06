@@ -20,6 +20,11 @@ const { envelopeLeafFromPsbtInput } = require('../envelope.js');
 const { ENVELOPE_MAX_PAYLOAD } = require('../../protocol/constants.js');
 const { MAX_ACTION_DATA_LENGTH } = require('../../contract/chunk_helper.js');
 const { isBytes } = require('../../utils/bytes');
+const {
+    isCanonicalOpReturnCarrier,
+    isDecoderOpReturnCarrierShape,
+    isDecoderMultisigCarrierShape,
+} = require('../../carrier/decoder_carrier_shape.js');
 
 function fail(reason, detail) { return { ok: false, reason, detail: detail || null }; }
 
@@ -56,6 +61,24 @@ function deobfuscate(data, txidHex) {
     return Buffer.concat([d.update(data), d.final()]);
 }
 
+// Report whether the decoder would read this output as an extra XCHN carrier
+// that the canonical OP_RETURN decode below never counts. Mirrors the decoder's
+// lanes: a 2-element script whose first chunk loosely equals OP_RETURN, or a
+// 6-element script ending in a chunk loosely equal to OP_CHECKMULTISIG whose
+// slot 1 and 2 bytes (first byte dropped) deobfuscate to the magic word. Other
+// OP_RETURN or bare-multisig shapes stay ignored, as the decoder ignores them.
+function isHiddenDecoderCarrier(decomp, txidHex) {
+    let data = null;
+    if (isDecoderMultisigCarrierShape(decomp))
+        data = Buffer.concat([Buffer.from(decomp[1]).subarray(1), Buffer.from(decomp[2]).subarray(1)]);
+    else if (isDecoderOpReturnCarrierShape(decomp) && !isCanonicalOpReturnCarrier(decomp))
+        data = Buffer.from(decomp[1]);
+    if (data === null) return false;
+    let plain;
+    try { plain = deobfuscate(data, txidHex); } catch (e) { return true; }
+    return plain.length >= MAGIC_WORD.length && plain.subarray(0, MAGIC_WORD.length).equals(MAGIC_WORD);
+}
+
 /*
  * Decode an XChain action from a PSBT.
  *
@@ -70,7 +93,8 @@ function deobfuscate(data, txidHex) {
 // is the pure byte-recovery half shared by both public decoders (deobfuscate ->
 // magic word -> inline script push -> utf8). It fails closed on anything that is
 // not a single well-formed inline OP_RETURN action payload (no/multi OP_RETURN,
-// the P2SH/P2WSH two-phase tag, oversized, decompile or utf8 failure). Callers
+// an extra carrier the decoder reads through another lane, the P2SH/P2WSH
+// two-phase tag, oversized, decompile or utf8 failure). Callers
 // that need policy judgment layer the format/rest/multi-leg gates on top.
 //
 // @returns { ok:true, actionString } | { ok:false, reason, detail }
@@ -93,8 +117,8 @@ function extractInlineActionString(psbtOrHex, opts = {}) {
     for (const out of psbt.txOutputs) {
         let decomp;
         try { decomp = bitcoin.script.decompile(out.script); } catch (e) { continue; }
-        if (decomp && decomp.length === 2 &&
-            decomp[0] === bitcoin.opcodes.OP_RETURN && isBytes(decomp[1])) {
+        if (isHiddenDecoderCarrier(decomp, firstInputTxid)) return fail('MIXED_CARRIER');
+        if (isCanonicalOpReturnCarrier(decomp)) {
             opReturnCount++;
             payload = decomp[1];
         }
@@ -167,8 +191,10 @@ function extractEnvelopeActionString(psbt) {
     for (const out of psbt.txOutputs) {
         let decomp;
         try { decomp = bitcoin.script.decompile(out.script); } catch (e) { continue; }
-        if (decomp && decomp.length >= 1 && decomp[0] === bitcoin.opcodes.OP_RETURN)
+        if (decomp && decomp.length >= 1 && (decomp[0] === bitcoin.opcodes.OP_RETURN
+            || isDecoderOpReturnCarrierShape(decomp)))
             return fail('ENVELOPE_MIXED_CARRIER');
+        if (isDecoderMultisigCarrierShape(decomp)) return fail('ENVELOPE_MIXED_CARRIER');
         // Refuse any bare-multisig output too: the decoder reads one as a MULTISIGN carrier.
         if (decomp && decomp.length >= 1 && decomp[decomp.length - 1] === bitcoin.opcodes.OP_CHECKMULTISIG)
             return fail('ENVELOPE_MIXED_CARRIER');

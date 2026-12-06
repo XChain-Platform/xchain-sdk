@@ -54,7 +54,10 @@ function registerBasicSegwitAmountCases() {
 
     it('accepts hash-bound previous transactions and catches a stated mismatch', function () {
         const prevs = [previous(walletScript(), 10000), previous(walletScript(), 12000)];
-        assert.strictEqual(reconcileEncoded(spending(prevs, { full: true }).toHex(), { network: NET }).fee, 1000n);
+        const caller = bitcoin.address.fromOutputScript(prevs[0].outs[0].script, NET);
+        assert.strictEqual(reconcileEncoded(spending(prevs, { full: true }).toHex(), {
+            network: NET, callerIdentities: caller,
+        }).fee, 1000n);
         assert.throws(() => reconcileEncoded(spending(prevs, { full: true,
             values: [9000, 12000] }).toHex(), { network: NET }),
         (e) => e.code === 'INCONSISTENT_PREVOUT');
@@ -110,7 +113,10 @@ function registerMixedSegwitAmountCases() {
         const tapKey = ECPair.makeRandom().publicKey.subarray(1);
         const taproot = bitcoin.payments.p2tr({ internalPubkey: tapKey, network: NET }).output;
         const mixed = [previous(walletScript(), 10000), previous(taproot, 12000)];
-        assert.strictEqual(reconcileEncoded(spending(mixed).toHex(), { network: NET }).fee, 1000n);
+        const caller = bitcoin.address.fromOutputScript(mixed[0].outs[0].script, NET);
+        assert.strictEqual(reconcileEncoded(spending(mixed).toHex(), {
+            network: NET, callerIdentities: caller,
+        }).fee, 1000n);
     });
 
     it('binds witness-only reveal inputs to SDK-trusted transactions', function () {

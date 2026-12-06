@@ -38,6 +38,7 @@
 
 const M      = require('../../merkle.js');
 const pinned = require('../pinned_checkpoints.js');
+const { readJsonBounded } = require('../../clients/http_limits.js');
 
 function resolveFetch(impl){
     let f = impl || (typeof fetch === 'function' ? fetch : null);
@@ -80,7 +81,7 @@ function baseUrl(u){ let s = String(u || ''); while (s.endsWith('/')) s = s.slic
 async function fetchJson(f, url){
     let r = await f(url);
     if (!r.ok) throw new Error('LightClient: explorer returned HTTP ' + r.status);
-    return r.json();
+    return readJsonBounded(r);
 }
 
 // Fetch a proof route that can refuse with an authoritative answer. The explorer
@@ -89,10 +90,10 @@ async function fetchJson(f, url){
 // { refusal: code }. Every other non-2xx still throws, with status and code attached.
 async function fetchProofReply(f, url){
     let r = await f(url);
-    if (r.ok) return { body: await r.json() };
+    if (r.ok) return { body: await readJsonBounded(r) };
     let body = null;
     // Read the error body best-effort: an unreadable body must not mask the HTTP status.
-    try { body = await r.json(); } catch (_){ body = null; }
+    try { body = await readJsonBounded(r); } catch (_){ body = null; }
     const code = body && typeof body.code === 'string' && body.code ? body.code : null;
     if (r.status === 409 && code) return { refusal: code };
     const err = new Error('LightClient: explorer returned HTTP ' + r.status + (code ? ' (' + code + ')' : ''));

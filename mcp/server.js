@@ -36,7 +36,7 @@ const { z } = require('zod');
 const { version: SDK_VERSION } = require('./package.json');
 const {
     AgentSessionClass, COIN_NETWORKS, LifecycleManagerClass, XChainSDKClass,
-    assertMainnetLaunched, hasEnforceableCap, uncappedActions,
+    assertMainnetLaunched, assertSinglePhaseCompose, hasEnforceableCap, submissionErrorExtra, uncappedActions,
 } = require('./server_dependencies.js');
 
 const DOCS_BASE = 'https://docs.xchain.io';
@@ -296,7 +296,7 @@ function buildServer(options = {}) {
                 + 'POLICY_DUPLICATE_SUBMIT and the original txid when known, so a call that timed out does not '
                 + 'pay twice. A call that failed before broadcasting can be repeated unchanged. A duplicate '
                 + 'refusal without a txid means the earlier attempt\'s outcome is unknown; check wallet history '
-                + 'before passing a new key. The guard is bounded by the policy\'s idempotency retention horizon '
+                + 'before passing a new key. A failure with broadcast:true is on the wire; check its txid rather than rebuilding. broadcast:\'unknown\' means the outcome is uncertain. The guard is bounded by the policy\'s idempotency retention horizon '
                 + '(30 days by default), not unlimited: an identical call made after the key has aged out is '
                 + 'treated as a new payment. To make a DELIBERATE second identical payment, pass a new '
                 + 'idempotency_key. The response includes the indexer status, whether it is known, and its source; '
@@ -328,10 +328,10 @@ function buildServer(options = {}) {
                     policy: result.policy,
                 });
             } catch (err) {
-                // Surface a known prior txid for resumption. A txid-less duplicate is
+                // Surface a known prior txid and broadcast state for resumption. A txid-less duplicate is
                 // explicitly unknown; nothing else is copied out of error details.
-                const txid = err && err.details && err.details.txid;
-                if (txid) return fail(err, { txid });
+                const extra = submissionErrorExtra(err);
+                if (extra) return fail(err, extra);
                 if (err && err.code === 'POLICY_DUPLICATE_SUBMIT')
                     return fail(err, { txid: null, outcome: 'unknown' });
                 return fail(err);
@@ -341,10 +341,9 @@ function buildServer(options = {}) {
 
     // Composing is a write on the encoder: create_tx claims the sender's UTXOs for
     // several minutes so a second build cannot double-spend them, and returns a
-    // ticket that hands them back. The ticket is passed through and
-    // release_reservation redeems it, so an abandoned compose does not starve the
+    // ticket that release_reservation redeems, so an abandoned compose does not starve the
     // sender's next build.
-    tool('compose_action', 'Compose an unsigned transaction for an XChain action: returns the ACTION string and an unsigned PSBT. Nothing is signed or broadcast; the caller signs externally. '
+    tool('compose_action', 'Compose an unsigned single-transaction OP_RETURN PSBT for an XChain action. Two-phase or compressed results are refused with ENCODING_TWO_PHASE_UNSUPPORTED; use submit_action for them. Nothing is signed or broadcast. '
         + 'The encoder RESERVES the sender\'s selected UTXOs for about 5 minutes; if the PSBT will not be signed, pass the returned reservation.id to release_reservation to free them.'
         + ' Before mainnet launch, protocol actions on mainnet are refused with MAINNET_NOT_LAUNCHED, as submit_action refuses them.'
         + (wallet ? ' Defaults to the configured agent wallet\'s pubkey.' : ' Requires pubkey (no wallet is configured).'),
@@ -359,7 +358,7 @@ function buildServer(options = {}) {
             if (!sender) throw Object.assign(new Error('pubkey is required: no agent wallet is configured'), { code: 'MISSING_PUBKEY' });
             const sdk = sdkFor(coin);
             const ACTION = String(action).toUpperCase();
-            if (assertMainnetLaunched) assertMainnetLaunched(sdk.network, { action: ACTION, params });
+            if (assertMainnetLaunched) assertMainnetLaunched(sdk.network, { action: ACTION, params }, undefined, sender);
             const actionResult = await sdk.createAction({ action: ACTION, params });
             const actionString = actionResult && actionResult.actionString !== undefined ? actionResult.actionString : actionResult;
             // Match submit's launch and halt gates, then add any native-fee output.
@@ -369,6 +368,7 @@ function buildServer(options = {}) {
                 ? await sdk.nativeFeeOutputs(actionString, { source: sender }) : [];
             const tx = await sdk.encodeTx(Object.assign({ pubkey: sender, data: actionString },
                 feeOutputs.length ? { customOutputs: feeOutputs } : {}));
+            await assertSinglePhaseCompose(sdk, tx, actionString);
             const composed = { action_string: actionString, psbt: tx.psbt, encoding: tx.encoding, signed: false };
             if (tx.reservation) composed.reservation = tx.reservation;
             return composed;

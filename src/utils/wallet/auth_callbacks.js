@@ -4,7 +4,9 @@
 'use strict';
 
 const ExplorerClient = require('../../clients/explorer.js');
+const config = require('../../config.js');
 const { getNetwork } = require('../../protocol/networks.js');
+const { SDKExplorerError } = require('../errors.js');
 const AuthUtils = require('../auth.js');
 const { publicDefaults } = require('../endpoints.js');
 const { installMethods } = require('../install_methods.js');
@@ -14,6 +16,7 @@ const { parseLoginChallenge } = require('./login_challenge.js');
 
 const REQUEST_ID = /^[A-Za-z0-9_-]{22}$/;
 const CLAIM = /^[A-Za-z0-9_-]{22}$/;
+const BALANCE_PAGE_CAP = 20;
 const defaultStores = new WeakMap();
 const fallbackStore = createMemoryCallbackStore();
 
@@ -64,15 +67,83 @@ function balanceRows(response) {
     throw new TypeError('Explorer balances response must contain a data array');
 }
 
+function balanceTotal(response, rows) {
+    if (Array.isArray(response) || response.total === undefined) return rows.length;
+    if (!Number.isSafeInteger(response.total) || response.total < 0) {
+        throw new TypeError('Explorer balances response total must be a non-negative safe integer');
+    }
+    return response.total;
+}
+
+function completeTickOnPage(rows, tick) {
+    return rows.some((row) => row && row.tick === tick)
+        && rows.length > 0 && (!rows[rows.length - 1] || rows[rows.length - 1].tick !== tick);
+}
+
+function truncatedBalances(address, tick, total, rows, requests) {
+    throw new SDKExplorerError('BALANCES_READ_TRUNCATED',
+        'Explorer balance pages ended before the requested holding could be decided',
+        { address, tick, total, scanned: rows.length, requests });
+}
+
+async function readBalanceRows(explorer, address, tick) {
+    const first = await explorer.getBalances(address);
+    const rows = balanceRows(first).slice();
+    const total = balanceTotal(first, rows);
+    if (rows.length >= total || completeTickOnPage(rows, tick)) return rows;
+    if (!rows.length) return truncatedBalances(address, tick, total, rows, 1);
+
+    const limit = rows.length;
+    const seenTicks = new Set(rows.map((row) => row && row.tick));
+    for (let page = 2; page <= BALANCE_PAGE_CAP; page++) {
+        const response = await explorer.getBalances(address, { page, limit });
+        const pageRows = balanceRows(response);
+        const pageTotal = balanceTotal(response, pageRows);
+        if (pageTotal !== total || !pageRows.length) {
+            return truncatedBalances(address, tick, total, rows, page);
+        }
+        for (const row of pageRows) {
+            const rowTick = row && row.tick;
+            if (seenTicks.has(rowTick)) {
+                return truncatedBalances(address, tick, total, rows, page);
+            }
+            seenTicks.add(rowTick);
+        }
+        rows.push(...pageRows);
+        if (rows.length >= total || completeTickOnPage(pageRows, tick)) return rows;
+    }
+    return truncatedBalances(address, tick, total, rows, BALANCE_PAGE_CAP);
+}
+
+function receiverExplorer(receiver, chainId) {
+    const explorer = receiver && receiver.explorer;
+    if (!explorer || typeof explorer.getBalances !== 'function') return null;
+    if (!receiver._explorerConfig) return explorer;
+    if (typeof explorer.deriveCoinPrefix !== 'function') return null;
+    return explorer.coin === explorer.deriveCoinPrefix(chainId) ? explorer : null;
+}
+
+function fallbackExplorer(receiver, chainId) {
+    const bound = receiver && receiver._explorerConfig || {};
+    const explorerPort = bound.explorerPort || config.env.explorerPort();
+    const defaults = publicDefaults(chainId);
+    return new ExplorerClient({
+        network: chainId,
+        explorerUrl: bound.explorerUrl || config.env.explorerUrl()
+            || (bound.explorerPort ? undefined : defaults.explorerUrl),
+        explorerPort: explorerPort ? parseInt(explorerPort, 10) : undefined,
+        timeout: bound.timeout,
+        hooks: bound.hooks,
+        retry: bound.retry,
+        pool: bound.pool,
+    });
+}
+
 function resolveExplorer(receiver, chainId, options) {
     if (options.explorer && typeof options.explorer.getBalances === 'function') {
         return options.explorer;
     }
-    if (receiver && receiver.explorer && typeof receiver.explorer.getBalances === 'function') {
-        return receiver.explorer;
-    }
-    const defaults = publicDefaults(chainId);
-    return new ExplorerClient({ network: chainId, explorerUrl: defaults.explorerUrl });
+    return receiverExplorer(receiver, chainId) || fallbackExplorer(receiver, chainId);
 }
 
 async function holdsAtLeast(address, tick, min, options = {}) {
@@ -86,8 +157,8 @@ async function holdsAtLeast(address, tick, min, options = {}) {
     }
     getNetwork(chainId);
     const explorer = resolveExplorer(this, chainId, options);
-    const response = await explorer.getBalances(address);
-    return holdingFromBalances(balanceRows(response), tick, min);
+    const rows = await readBalanceRows(explorer, address, tick);
+    return holdingFromBalances(rows, tick, min);
 }
 
 function loginResult(body) {
@@ -101,8 +172,8 @@ function loginBindings(result, options) {
     return {
         nonce: parsed.parts.nonce,
         expected: {
-            appId: options.appId === undefined ? parsed.parts.appId : options.appId,
-            origin: options.origin === undefined ? parsed.parts.origin : options.origin,
+            appId: options.appId,
+            origin: options.origin,
             nonce: parsed.parts.nonce,
             maxAgeMs: options.maxAgeMs,
         },
@@ -110,6 +181,10 @@ function loginBindings(result, options) {
 }
 
 async function receiveLoginCallback(receiver, body, options, store) {
+    if (typeof options.appId !== 'string' || options.appId.length === 0
+        || typeof options.origin !== 'string' || options.origin.length === 0) {
+        return callbackFailure(body.id, 'Expected login appId/origin are required.');
+    }
     const result = loginResult(body);
     const bindings = loginBindings(result, options);
     if (bindings.error) return callbackFailure(body.id, bindings.error);

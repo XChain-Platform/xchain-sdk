@@ -112,4 +112,31 @@ describe('pre-flight balance read against a stale explorer mirror', function () 
         const ctx = ctxFor(build({ rows: [], freshness: null, getToken: fresh404 }));
         expect(await ctx.balance(H, '^5')).to.equal('0');
     });
+
+    it('treats a stale empty token array as unverified', async function () {
+        const sdk = build({ rows: [], freshness: STALE, getToken: () => [] });
+        const balanceCtx = ctxFor(sdk);
+        expect(await balanceCtx.balance(H, '^5')).to.equal(null);
+        expect(balanceCtx.unverified.map((u) => u.check)).to.include('TOKEN_LOOKUP');
+
+        const tokenCtx = ctxFor(sdk);
+        expect(await tokenCtx.token('^5')).to.equal(undefined);
+    });
+
+    it('control: a fresh empty token array remains authoritative absence', async function () {
+        const freshness = { stale: false, tipBlock: 114903 };
+        const sdk = build({ rows: [], freshness, getToken: () => [] });
+        const balanceCtx = ctxFor(sdk);
+        expect(await balanceCtx.balance(H, '^5')).to.equal('0');
+
+        const tokenCtx = ctxFor(sdk);
+        expect(await tokenCtx.token('^5')).to.equal(null);
+        expect(tokenCtx.unverified.map((u) => u.check)).to.not.include('TOKEN_LOOKUP');
+    });
+
+    it('control: a stale populated token array returns the token', async function () {
+        const token = { info: { tick: 'FOO' }, decimals: 8 };
+        const sdk = build({ rows: [], freshness: STALE, getToken: () => [token] });
+        expect(await ctxFor(sdk).token('^5')).to.deep.equal(token);
+    });
 });

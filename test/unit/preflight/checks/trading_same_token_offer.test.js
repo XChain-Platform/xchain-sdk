@@ -73,13 +73,23 @@ describe('pre-flight ORDER and SWAP same-token offer refusal', function () {
         expect(errors(result)).to.deep.equal([]);
         expect(result.unverified.some((entry) => entry.reason.includes('same-token offer check'))).to.equal(false);
     });
+});
 
-    it('accepts equal token ids while the network is unarmed', async function () {
+describe('pre-flight ORDER and SWAP same-token offer refusal', function () {
+    it('accepts equal token ids below the BTC testnet height gate', async function () {
         const result = await report('SWAP', 'ALPHA', '^7', {
-            height: 200000, network: 'bitcoin-mainnet', coin: 'BTC',
+            height: 158556, network: 'bitcoin-testnet', coin: 'TBTC',
         });
         expect(errors(result)).to.deep.equal([]);
         expect(sameTokenDisclosure(result)).to.equal(false);
+    });
+
+    it('refuses equal token ids on mainnet, where the gate is active from genesis', async function () {
+        const result = await report('SWAP', 'ALPHA', '^7', {
+            height: 200000, network: 'bitcoin-mainnet', coin: 'BTC',
+        });
+        expect(sameTokenErrors(result)).to.have.length(1);
+        expect(sameTokenErrors(result)[0].overridable).to.equal(false);
     });
 
     it('discloses an unknown target height without refusing', async function () {

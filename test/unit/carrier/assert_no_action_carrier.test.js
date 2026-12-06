@@ -50,6 +50,17 @@ describe('actionless transaction carrier guard', function () {
             refusedWith('UNEXPECTED_DATA_CARRIER', 'MULTISIG_CARRIER'));
     });
 
+    it('refuses a pushed-174 multisig shape the decoder accepts by coercion', function () {
+        const slot = value => Buffer.concat([Buffer.from([0x02]), Buffer.alloc(32, value)]);
+        const script = bitcoin.script.compile([
+            bitcoin.opcodes.OP_1, slot(3), slot(4), bitcoin.opcodes.OP_1,
+            bitcoin.opcodes.OP_1, Buffer.from('174'),
+        ]);
+        const psbt = transaction([{ script, value: 0n }, { script: OWN, value: 99000n }]);
+        assert.throws(() => assertNoActionCarrier({ psbt, network: NET }),
+            refusedWith('UNEXPECTED_DATA_CARRIER', 'MULTISIG_CARRIER'));
+    });
+
     it('fails closed on an unreadable PSBT', function () {
         assert.throws(() => assertNoActionCarrier({ psbt: 'not-hex', network: NET }),
             refusedWith('CARRIER_UNREADABLE', 'PSBT_PARSE_FAILED'));

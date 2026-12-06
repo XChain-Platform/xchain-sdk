@@ -49,6 +49,8 @@ const { applyTier1 } = require('./index/tier1_findings.js');
 // lazy require to break. The INSTANCE stays lazy below; only the class moved.
 const Actions = require('../actions/index.js');
 
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 // Virtual actions have no user-encodable wire FORMAT (they are settled
 // on-chain by other means) but the wallet still needs a pre-flight for
 // them. DISPENSE (buying from a dispenser: the user sends native coin,
@@ -187,6 +189,20 @@ function computeVerdict(findings) {
 // Bound the elapsed clock without a bare Date.now sprinkled everywhere.
 function nowMs() { return Date.now(); }
 
+function isPlainObject(value) {
+    if (value === null || typeof value !== 'object') return false;
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+}
+
+function frozenCopy(value) {
+    if (Array.isArray(value)) return Object.freeze(value.map(frozenCopy));
+    if (!isPlainObject(value)) return value;
+    const out = {};
+    for (const key of Object.keys(value)) out[key] = frozenCopy(value[key]);
+    return Object.freeze(out);
+}
+
 // What the shared-report key names for a normalized input. A ParsedAction the caller
 // built is passed through untouched, so its actionString alone does not say what Tier 2
 // will read from it; a digest of the fields the checks read joins the key, which keeps two
@@ -203,6 +219,13 @@ function coalesceIdentity(parsed, actionData) {
     return String(parsed.actionString) + '#' + crypto.createHash('sha256').update(body).digest('hex');
 }
 
+function normalizeTimeoutMs(value) {
+    const timeout = typeof value === 'number' ? value
+        : (typeof value === 'string' && value.trim() ? Number(value) : NaN);
+    if (!Number.isFinite(timeout) || timeout <= 0) return DEFAULT_TIMEOUT_MS;
+    return Math.min(timeout, MAX_TIMER_MS);
+}
+
 async function runPreflight(sdk, actionData, opts = {}) {
     const mode = resolveMode(opts.preflight, sdk._preflightMode);
     if (mode === false) return null;
@@ -212,7 +235,7 @@ async function runPreflight(sdk, actionData, opts = {}) {
     const identity = coalesceIdentity(parsed, actionData);
 
     const chain = opts.chain || opts.chainId || (sdk.config && sdk.config.network) || null;
-    const timeoutMs = opts.timeoutMs || DEFAULT_TIMEOUT_MS;
+    const timeoutMs = normalizeTimeoutMs(opts.timeoutMs);
 
     // The producer is shared by every coalesced joiner, so it must not run
     // under the signal of whichever caller happened to create it: that
@@ -292,7 +315,7 @@ async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
         elapsedMs: nowMs() - started,
         _stampedAt: nowMs(),
     };
-    return report;
+    return frozenCopy(report);
 }
 
 function summarizeErrors(findings) {
@@ -312,4 +335,6 @@ function attach(sdk, option) {
     sdk.preflight.mode = sdk._preflightMode;
 }
 
-module.exports = { attach, runPreflight, normalizeInput, resolveMode, computeVerdict, applyTier1 };
+module.exports = {
+    attach, runPreflight, normalizeInput, resolveMode, computeVerdict, applyTier1, normalizeTimeoutMs,
+};

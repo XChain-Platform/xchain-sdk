@@ -43,11 +43,24 @@ describe('Workflows', function () {
     describe('deployContract() funding leg', function () {
         it('funds from the polling waiter shape ({ actions: [...] })', async function () {
             const calls = [];
-            const wf = new Workflows(makeDepositSdk(calls, { actions: [{ action_index: 7 }] }));
+            const wf = new Workflows(makeDepositSdk(calls, { actions: [{ action: 'DEPLOY', action_index: 7 }] }));
             const out = await wf.deployContract(FAKE_WIF, { code: 'x', gasLimit: 1 },
                 [{ tick: 'TOK', quantity: '5' }]);
             assert.strictEqual(out.deposits.length, 1);
             assert.strictEqual(calls[0].contractActionIndex, 7);
+        });
+
+        it('funds the inline DEPLOY row instead of a constructor emission', async function () {
+            const calls = [];
+            const indexed = { actions: [
+                { action: 'ISSUE', action_index: 12 },
+                { action: 'DEPLOY', action_index: 10 },
+            ] };
+            const wf = new Workflows(makeDepositSdk(calls, indexed));
+            const out = await wf.deployContract(FAKE_WIF, { code: 'x', gasLimit: 1 },
+                [{ tick: 'TOK', quantity: '5' }]);
+            assert.strictEqual(out.contractActionIndex, 10);
+            assert.strictEqual(calls[0].contractActionIndex, 10);
         });
 
         it('funds on action_index 0', async function () {

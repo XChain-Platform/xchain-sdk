@@ -20,6 +20,10 @@ const { spawnSync } = require('node:child_process');
 
 const repoRoot = path.join(__dirname, '..');
 const exceptionsPath = path.join(repoRoot, 'AUDIT-EXCEPTIONS.md');
+const auditTrees = [
+    { name: 'sdk', directory: repoRoot },
+    { name: 'mcp', directory: path.join(repoRoot, 'mcp') },
+];
 
 function usage(message) {
     if (message) console.error(`audit-gate: ${message}`);
@@ -52,25 +56,24 @@ function readExceptions() {
     return accepted;
 }
 
-function runAudit() {
+function runAudit(tree) {
     const result = spawnSync('npm', ['audit', '--omit=dev', '--json'], {
-        cwd: repoRoot,
+        cwd: tree.directory,
         encoding: 'utf8',
         maxBuffer: 16 * 1024 * 1024,
     });
     if (result.error) throw result.error;
     if (result.status !== 0 && result.status !== 1) {
-        throw new Error(`npm audit exited ${result.status}${result.stderr ? `: ${result.stderr.trim()}` : ''}`);
+        throw new Error(`${tree.name} npm audit exited ${result.status}${result.stderr ? `: ${result.stderr.trim()}` : ''}`);
     }
     return result.stdout;
 }
 
-function readReport(file) {
-    const raw = file ? fs.readFileSync(file, 'utf8') : runAudit();
+function readReport(raw, source) {
     const report = JSON.parse(raw);
     if (!report || report.auditReportVersion !== 2 || !report.vulnerabilities
         || Array.isArray(report.vulnerabilities) || typeof report.vulnerabilities !== 'object') {
-        throw new Error('expected npm audit JSON report version 2');
+        throw new Error(`${source}: expected npm audit JSON report version 2`);
     }
     return report;
 }
@@ -99,23 +102,36 @@ function main() {
     try {
         const file = inputPath(process.argv.slice(2));
         const accepted = readExceptions();
-        const report = readReport(file);
-        const severe = Object.entries(report.vulnerabilities)
-            .filter(([, vulnerability]) => ['high', 'critical'].includes(vulnerability.severity));
-        const ignored = severe.filter(([name]) => chainAccepted(name, report.vulnerabilities, accepted));
-        const failures = severe.filter(([name]) => !chainAccepted(name, report.vulnerabilities, accepted));
+        const reports = file
+            ? [{ name: 'input', report: readReport(fs.readFileSync(file, 'utf8'), file) }]
+            : auditTrees.map((tree) => ({
+                name: tree.name,
+                report: readReport(runAudit(tree), `${tree.name} npm audit`),
+            }));
+        let failureCount = 0;
 
-        if (ignored.length > 0) {
-            console.log(`audit-gate: accepted ${ignored.length} high/critical dependency record(s): ${ignored.map(([name]) => name).join(', ')}`);
-        }
-        if (failures.length > 0) {
-            for (const [name, vulnerability] of failures) {
-                console.error(`audit-gate: ${vulnerability.severity}: ${name}`);
+        for (const { name: treeName, report } of reports) {
+            const severe = Object.entries(report.vulnerabilities)
+                .filter(([, vulnerability]) => ['high', 'critical'].includes(vulnerability.severity));
+            const ignored = severe.filter(([name]) => chainAccepted(name, report.vulnerabilities, accepted));
+            const failures = severe.filter(([name]) => !chainAccepted(name, report.vulnerabilities, accepted));
+
+            if (ignored.length > 0) {
+                console.log(`audit-gate (${treeName}): accepted ${ignored.length} high/critical dependency record(s): ${ignored.map(([name]) => name).join(', ')}`);
             }
-            console.error(`audit-gate: found ${failures.length} unaccepted high/critical production dependency record(s)`);
+            for (const [name, vulnerability] of failures) {
+                console.error(`audit-gate (${treeName}): ${vulnerability.severity}: ${name}`);
+            }
+            failureCount += failures.length;
+            if (failures.length === 0) {
+                console.log(`audit-gate (${treeName}): no unaccepted high or critical production advisories`);
+            }
+        }
+
+        if (failureCount > 0) {
+            console.error(`audit-gate: found ${failureCount} unaccepted high/critical production dependency record(s)`);
             process.exit(1);
         }
-        console.log('audit-gate: no unaccepted high or critical production advisories');
     } catch (error) {
         console.error(`audit-gate: ${error.message}`);
         process.exit(2);

@@ -129,12 +129,18 @@ export interface SDKOptions {
     network?: string;
     /** Hostname or IP of the xchain-explorer service */
     explorerUrl?: string;
+    /** Explorer base URL that serves the rate-limited EXECUTE feequoteexact route. */
+    exactQuoteUrl?: string;
     /** Port of the xchain-explorer service (default: 8080) */
     explorerPort?: number;
     /** Hostname or IP of the xchain-encoder service */
     encoderUrl?: string;
     /** Port of the xchain-encoder service (default: 3000) */
     encoderPort?: number;
+    /** API key sent only to its initial encoder origin or an explicitly allowed origin */
+    encoderApiKey?: string;
+    /** Additional absolute HTTP(S) origins authorized to receive encoderApiKey */
+    encoderApiKeyOrigins?: string[];
     /** Hostname or IP of the xchain-hub service */
     hubUrl?: string;
     /** Port of the xchain-hub service (default: 8001) */
@@ -150,14 +156,18 @@ export interface SDKOptions {
     /** HTTP connection-pool settings applied to explorer and encoder clients */
     pool?: PoolConfig;
     /**
-     * Compact ticker names to their smaller `^<id>` wire form before encoding,
-     * to shrink the on-chain payload (default: `true`). Best-effort: an existing
-     * token's numeric id is looked up via the explorer for each action; on
-     * any miss (token not yet indexed, explorer offline) the supplied name is
-     * used. The defining `TICK` of an `ISSUE` is never compacted. Set `false` to
-     * always emit ticker names verbatim.
+     * Compact ticker names only when a local tickIds pin and the explorer's
+     * name and id agree. Set false to always emit ticker names verbatim.
      */
     compactTickers?: boolean;
+    /** Local ticker-name to numeric-id pins used to authorize ticker compaction. */
+    tickIds?: Record<string, number | string>;
+    /**
+     * Compact eligible address fields using explorer-provided ids (default: false).
+     * Enabling this trusts the explorer to choose recipients because the SDK cannot
+     * verify the id-to-address binding locally.
+     */
+    compactAddresses?: boolean;
 }
 
 
@@ -230,6 +240,8 @@ export interface EncoderOptions {
      * Submit opts wins; unsigned builders that return ActionResult ignore it.
      */
     maxFeeSats?: number | bigint | string;
+    /** Maximum native protocol-fee output authorized for this request. */
+    maxNativeFeeSats?: number | bigint | string;
     /**
      * Local shaped-funding ceiling for submitAction and estimateFees.
      * Submit opts wins; unsigned builders that return ActionResult ignore it.
@@ -273,10 +285,10 @@ export interface ActionResult {
     encoding?: EncodingType;
     /** Unsigned PSBT in hex, or null when an envelope pair must use submitAction */
     psbt?: string | null;
-    /** Whether the returned PSBT may be signed directly */
+    /** True only after outputs, change, fee, and data carrier match the request */
     signable?: boolean;
     /** Why an encoded result must use the managed submission path */
-    unsignableReason?: 'ENVELOPE_PAIR_SIGN_VIA_SUBMIT_ACTION';
+    unsignableReason?: 'ENVELOPE_PAIR_SIGN_VIA_SUBMIT_ACTION' | 'TWO_PHASE_SIGN_VIA_SUBMIT_ACTION';
     /** Redeem scripts required to verify and complete a chunked carrier */
     carrierScripts?: string[];
     /** Exact bytes reported when the encoder compressed the payload */
@@ -392,8 +404,8 @@ export interface PreflightUnverified {
 
 export interface PreflightReport {
     /** REPORT_SCHEMA_VERSION at the time of the run; additive-only by convention. */
-    schemaVersion: number;
-    verdict: PreflightVerdict;
+    readonly schemaVersion: number;
+    readonly verdict: PreflightVerdict;
     /**
      * True means the report covers a proper SUBSET of the checks the action
      * warrants. Never a completeness claim either way. The engine this type
@@ -401,17 +413,17 @@ export interface PreflightReport {
      * reading a report cannot know that without being told, and because the
      * partial producers outside the SDK stamp true (constants.js names them).
      */
-    restricted: boolean;
+    readonly restricted: boolean;
     /** Codes of every check that ran, including those that produced no finding. */
-    checksRun: string[];
-    findings: PreflightFinding[];
-    unverified: PreflightUnverified[];
+    readonly checksRun: readonly string[];
+    readonly findings: readonly PreflightFinding[];
+    readonly unverified: readonly PreflightUnverified[];
     /** Tier-1 answer when one was obtained, else null. Untyped because it is a preflight verdict or a fee quote, whichever the explorer served. */
-    quote: unknown;
+    readonly quote: unknown;
     /** Block height the network answered at, or null when Tier-1 gave no verdict. */
-    stateHeight: number | null;
+    readonly stateHeight: number | null;
     /** Wall-clock cost of the run, in ms. */
-    elapsedMs: number;
+    readonly elapsedMs: number;
     /**
      * When the engine stamped this report (`nowMs()`), for staleness.
      *
@@ -425,7 +437,7 @@ export interface PreflightReport {
      * to read; omitting it from this declaration would describe a report the
      * engine does not produce.
      */
-    _stampedAt: number;
+    readonly _stampedAt: number;
 }
 
 
@@ -1089,6 +1101,34 @@ export interface CreateActionData {
     /** When present (and pubkey is set), the action is also encoded into a PSBT */
     encoder?: EncoderOptions;
 }
+
+export interface KeyProofContext {
+    network: 'mainnet' | 'testnet' | 'regtest';
+    coin: string;
+    source: string;
+    action: 'STAKE' | 'DELEGATE';
+    version: 0 | 1 | 3 | '0' | '1' | '3';
+    targetContractIndex?: number | string;
+    tick?: string;
+}
+
+export interface KeyProofResult {
+    message: string;
+    keyProof: string;
+    signingPubkey: string;
+}
+
+export type Ed25519SigningKey = string | Uint8Array | {
+    privateKey?: string | Uint8Array;
+    signingKey?: string | Uint8Array;
+};
+
+export interface KeyClaimSigningKeys {
+    stake?: Ed25519SigningKey;
+    delegate?: Ed25519SigningKey;
+}
+
+export declare function buildKeyProof(signingKey: Ed25519SigningKey, context: KeyProofContext): KeyProofResult;
 
 
 /*
@@ -1840,7 +1880,8 @@ export declare class XChainSDK {
 
     /**
      * Create an XChain action string and, when `data.encoder.pubkey` is set,
-     * encode it into an unsigned PSBT via the encoder service.
+     * encode it into an unsigned PSBT via the encoder service. Throws
+     * `SDKActionError` when the encoder reply cannot be reconciled to the request.
      */
     createAction(data: CreateActionData): Promise<ActionResult>;
 
@@ -1891,9 +1932,9 @@ export declare class XChainSDK {
     address(params: AddressParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
 
     // Staking action convenience methods (BTC-only)
-    stake(params: StakeParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
+    stake(params: StakeParams | ActionParams, encoder?: EncoderOptions, signingKey?: Ed25519SigningKey): Promise<ActionResult>;
     unstake(params: UnstakeParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
-    delegate(params: DelegateParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
+    delegate(params: DelegateParams | ActionParams, encoder?: EncoderOptions, signingKey?: Ed25519SigningKey): Promise<ActionResult>;
     revokeDelegation(params: RevokeDelegationParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
     claimRewards(params?: ClaimRewardsParams | ActionParams, encoder?: EncoderOptions): Promise<ActionResult>;
 
@@ -1960,7 +2001,7 @@ export declare class XChainSDK {
      * or `valid: false`. A busy answer is retried once after `busyRetryDelayMs` (default 1000).
      */
     /** The native-coin fee outputs to append to a transaction for this action; empty when no native fee applies. Uses `opts.source` to price the action. */
-    nativeFeeOutputs(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number; payFeeInNativeCoin?: boolean }): Promise<CustomOutput[]>;
+    nativeFeeOutputs(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number; payFeeInNativeCoin?: boolean; maxNativeFeeSats?: number | bigint | string }): Promise<CustomOutput[]>;
     quoteNativeFee(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number }): Promise<NativeFeeQuote>;
 
     /** Ping the encoder service. Returns the RPC result. */
@@ -2216,7 +2257,7 @@ export declare class XChainSDK {
      */
 
     /** Raw bytes of a gated FILE action (token-gated content). */
-    getGatedFileRaw(actionIndex: number | string, coin?: string): Promise<any>;
+    getGatedFileRaw(actionIndex: number | string, coin?: string | null, options?: { maxBytes?: number }): Promise<any>;
     /** Multi-part FILE assembly state, or null when the action is not a multi-part manifest. */
     getFileAssembly(actionIndex: number | string, coin?: string): Promise<{
         file_hash: string;
@@ -2482,7 +2523,7 @@ export declare class XChainSDK {
     cancelOrder(wif: string, orderActionIndex: number, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
 
     /** Stake and optionally delegate a signing key */
-    stakeAndDelegate(wif: string, stakeParams: StakeParams | ActionParams, delegateParams?: DelegateParams | ActionParams, opts?: Partial<SubmitActionOpts>): Promise<{ stake: SubmitActionResult; delegate: SubmitActionResult | null }>;
+    stakeAndDelegate(wif: string, stakeParams: StakeParams | ActionParams, delegateParams?: DelegateParams | ActionParams, opts?: Partial<SubmitActionOpts>, signingKeys?: Ed25519SigningKey | KeyClaimSigningKeys): Promise<{ stake: SubmitActionResult; delegate: SubmitActionResult | null }>;
 
     /** Deploy a contract and optionally deposit initial tokens */
     deployAndFund(wif: string, deployParams: DeployParams | ActionParams, deposits?: Array<{ tick: string; quantity: string | number }>, opts?: Partial<SubmitActionOpts> & DeployPreflightOptions): Promise<{ deploy: SubmitActionResult; deposits: SubmitActionResult[] }>;
@@ -2714,8 +2755,9 @@ export type HoldingMinimum = string | number;
 
 export interface HoldsAtLeastOptions {
     chainId: string;
+    /** Overrides the SDK, environment, public, and localhost explorer resolution. */
     explorer?: {
-        getBalances(address: string): Promise<unknown>;
+        getBalances(address: string, opts?: { page?: number; limit?: number }): Promise<unknown>;
     };
 }
 
@@ -2746,7 +2788,9 @@ export interface CallbackBody {
 
 export interface ReceiveCallbackOptions {
     store?: CallbackStore;
+    /** Login callbacks are rejected unless this is the receiver's own app id */
     appId?: string;
+    /** Login callbacks are rejected unless this is the receiver's own origin */
     origin?: string;
     maxAgeMs?: number;
 }
@@ -2841,6 +2885,7 @@ export declare class AuthUtils {
     verifyOwnership(address: string, message: string, signature: string, network?: XChainNetwork, opts?: { format?: MessageSignatureFormat }): VerifyResult;
     verifyMessage(address: string, message: string, signature: string, network?: XChainNetwork, opts?: { format?: MessageSignatureFormat }): VerifyResult;
     verifyLogin(result: LoginResult, expected: LoginExpected): LoginVerifyResult;
+    /** Reads balance pages until the holding is decided; rejects with BALANCES_READ_TRUNCATED if the listing cannot be completed. */
     holdsAtLeast(address: string, tick: string, min: HoldingMinimum, options: HoldsAtLeastOptions): Promise<HoldingResult>;
     receiveCallback(body: CallbackBody, options?: ReceiveCallbackOptions): Promise<ReceiveCallbackResult>;
 }
@@ -2929,6 +2974,8 @@ export interface SubmitActionOpts {
      * Wins over encoderOpts.maxFeeSats. Malformed values are refused.
      */
     maxFeeSats?: number | bigint | string;
+    /** Maximum native protocol-fee output authorized for this submission. */
+    maxNativeFeeSats?: number | bigint | string;
     /** Local shaped-funding ceiling; wins over encoderOpts. Malformed values are refused. */
     maxPhaseFundingSats?: number | bigint | string;
     /**
@@ -3141,6 +3188,8 @@ export interface FeeSchedule {
 export interface ExplorerClient {
     /** Native-coin fee pre-flight for one action. */
     getFeeQuote(opts: { action: string; params?: ActionParams; source?: string; feeOutputSats?: number }): Promise<FeeQuote>;
+    /** Exact native-coin EXECUTE fee quote through the explorer's protected proxy. */
+    getFeeQuoteExact(opts: { action: string; params?: ActionParams; source?: string; feeOutputSats?: number }): Promise<FeeQuote>;
     /** Native-coin fee schedule plus current oracle prices. */
     getFeeSchedule(): Promise<FeeSchedule>;
     [key: string]: any;
@@ -3227,20 +3276,20 @@ export declare class WalletSession {
     sleep(params: SleepParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     address(params: AddressParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     coinpay(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
-    stake(params: StakeParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
+    stake(params: StakeParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>, signingKey?: Ed25519SigningKey): Promise<SubmitActionResult>;
     unstake(params: UnstakeParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
-    delegate(params: DelegateParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
+    delegate(params: DelegateParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>, signingKey?: Ed25519SigningKey): Promise<SubmitActionResult>;
     revokeDelegation(params: RevokeDelegationParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     claimRewards(params?: ClaimRewardsParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     collect(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
 
     // Contract-targeted staking (VERSION forced to prevent accidental capability-staking)
     /** STAKE V3: stake to a specific deployed contract (forces VERSION=3) */
-    stakeToContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
+    stakeToContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>, signingKey?: Ed25519SigningKey): Promise<SubmitActionResult>;
     /** UNSTAKE V1: unstake from a specific deployed contract (forces VERSION=1) */
     unstakeFromContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
     /** DELEGATE V1: rotate signing key for a specific deployed contract (forces VERSION=1) */
-    delegateForContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>): Promise<SubmitActionResult>;
+    delegateForContract(params: ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts>, signingKey?: Ed25519SigningKey): Promise<SubmitActionResult>;
 
     /** Deploy a contract. `opts.preflight` runs the contract-identity check first (see DeployPreflightOptions) */
     deploy(params: DeployParams | ActionParams, enc?: Partial<EncoderOptions>, opts?: Partial<SubmitActionOpts> & DeployPreflightOptions): Promise<SubmitActionResult>;

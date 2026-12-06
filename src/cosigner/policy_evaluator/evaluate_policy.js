@@ -30,6 +30,19 @@ function deny(code, message, details, evaluation) {
     return { ok: false, violation: { code, message, details: details || {} }, evaluation };
 }
 
+function isPolicyScalar(value) {
+    return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function invalidParam(action, field, value, evaluation) {
+    const valid = field === 'destination' && Array.isArray(value)
+        ? value.every(isPolicyScalar)
+        : isPolicyScalar(value);
+    if (value === undefined || valid) return null;
+    return deny('POLICY_PARAM_INVALID', `${action} ${field} must use scalar values`,
+        { action, field, type: Array.isArray(value) ? 'array' : typeof value }, evaluation);
+}
+
 // Resolve action data once so every check uses the same normalized values.
 function prepareEvaluation(policy, actionData) {
     const data    = actionData || {};
@@ -38,11 +51,18 @@ function prepareEvaluation(policy, actionData) {
     // Optional: present on the daemon path (decoded from the PSBT), absent on
     // the AgentSession path. Gates the value-derivability check below.
     const version = Number.isInteger(data.version) ? data.version : undefined;
-    let { amount, tick } = resolveValue(action, params);
+    const resolved = resolveValue(action, params);
+    const amount = resolved.amount;
+    let tick = resolved.tick;
     const destRaw = pick(params, DESTINATION_KEYS);
+    const evaluation = { action, tick, amount, destinations: [], needsConfirmation: false };
+    for (const [field, value] of [['tick', tick], ['amount', amount], ['destination', destRaw]]) {
+        const verdict = invalidParam(action, field, value, evaluation);
+        if (verdict) return { verdict };
+    }
     const destinations = destRaw === undefined ? []
         : Array.isArray(destRaw) ? destRaw : String(destRaw).split(';');
-    const evaluation = { action, tick, amount, destinations, needsConfirmation: false };
+    evaluation.destinations = destinations;
     const legsVerdict = legsViolation(policy, action, params, evaluation);
     if (legsVerdict) return { verdict: legsVerdict };
 

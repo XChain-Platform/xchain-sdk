@@ -100,6 +100,23 @@ describe('x402', () => {
     });
 });
 
+describe('x402 top-level transaction errors', () => {
+    it('a post-broadcast send throw reads a top-level txid', async () => {
+        const failure = Object.assign(new Error('reveal rejected'), {
+            code: 'CHUNK_REVEAL_BROADCAST_FAILED', txid: 'txTOP', broadcast: true,
+            details: { commitTxid: 'txTOP', revealTxid: 'txREVEAL' },
+        });
+        const session = { address: 'p', send: sinon.stub().rejects(failure) };
+        const client = new X402Client({ session, fetch: mkFetch([402]), maxAmount: { TOK: '10' }, retryDelayMs: 1 });
+        try { await client.fetchUrl('http://x/r'); throw new Error('nope'); }
+        catch (e) {
+            expect(e.code).to.equal('X402_PAYMENT_AMBIGUOUS');
+            expect(e.details.txid).to.equal('txTOP');
+            expect(e.details.cause).to.equal('CHUNK_REVEAL_BROADCAST_FAILED');
+        }
+    });
+});
+
 describe('x402', () => {
     describe('X402Client', () => {
         it('a pre-broadcast policy refusal (no txid) propagates unchanged', async () => {

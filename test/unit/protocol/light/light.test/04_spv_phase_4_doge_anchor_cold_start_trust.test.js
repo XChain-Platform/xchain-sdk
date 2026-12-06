@@ -342,7 +342,7 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
                 ] }) };
             return { ok: false, status: 404, json: async () => ({}) };
         };
-        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: CHAIN, validators: a.validators, dogeTipHeight: 1200, minDepth: 60, fetchImpl });
         assert.strictEqual(r.verified, true, r.reason);
         assert.strictEqual(r.checkpoint.checkpoint_seq, 7);     // newest, not the seq-3 decoy
@@ -360,14 +360,14 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
             const fetchImpl = async (url) => url.includes('/api/anchors/')
                 ? { ok: true, status: 200, json: async () => ({ data: [a.record] }) }
                 : { ok: false, status: 404, json: async () => ({}) };
-            const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+            const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
                 targetChain: CHAIN, validators: a.validators, dogeTipHeight: 1200, minDepth: 60, fetchImpl });
             assert.strictEqual(r.verified, false, 'v' + version + ' must not verify');
             assert.strictEqual(r.reason, 'NO_ROOT_ANCHOR');
             // Control: the identical row at version 0 is accepted, so the refusal is the
             // version gate and not some other property of the fixture.
             a.record.version = 0;
-            const ok = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+            const ok = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
                 targetChain: CHAIN, validators: a.validators, dogeTipHeight: 1200, minDepth: 60, fetchImpl });
             assert.strictEqual(ok.verified, true, ok.reason);
         }
@@ -388,7 +388,7 @@ describe('SPV Phase 4: DOGE-anchor cold-start trust', function () {
         const fetchImpl = async (url) => url.includes('/api/anchors/')
             ? { ok: true, status: 200, json: async () => ({ data: [btc.record, ltc.record] }) }
             : { ok: false, status: 404, json: async () => ({}) };
-        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'DOGE',
+        const r = await light.fetchAnchoredCheckpoint({ explorerUrl: 'https://x', dogeCoin: 'RDOGE',
             targetChain: 'LTC', validators: ltc.validators, dogeTipHeight: 1200, minDepth: 60, fetchImpl });
         assert.strictEqual(r.verified, true, r.reason);
         assert.strictEqual(r.checkpoint.chain, 'LTC');

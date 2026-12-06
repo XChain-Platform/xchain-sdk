@@ -20,6 +20,7 @@ const {
     envelopeFor3, commitPsbt3, revealPsbt3, cancelPsbt3,
     outputKeyFromControlBlock,
 } = require('./helpers/support.js');
+const { decodeActionFromPsbt } = require('../../../../src/cosigner/psbt_action_decode.js');
 
     // An envelope carries its action in the LEAF, so the transaction needs no data
     // carrier at all. A zero-value OP_RETURN on a commit is therefore a second,
@@ -98,6 +99,21 @@ describe('co-signer: Taproot envelope composition', function () {
             expect(out.approved).to.equal(false);
             expect(out.reason).to.equal('ENVELOPE_MIXED_CARRIER');
         });
+
+        it('refuses a pushed-174 multisig shape while extracting an envelope', function () {
+            const acct = makeAccount();
+            const { commit } = commitFor(acct);
+            const psbt = buildRevealPsbt(acct, commit);
+            const slot = value => Buffer.concat([Buffer.from([0x02]), Buffer.alloc(32, value)]);
+            psbt.addOutput({ script: bitcoin.script.compile([
+                bitcoin.opcodes.OP_1, slot(3), slot(4), bitcoin.opcodes.OP_1,
+                bitcoin.opcodes.OP_1, Buffer.from('174'),
+            ]), value: 0 });
+
+            const decoded = decodeActionFromPsbt(psbt);
+            expect(decoded.ok).to.equal(false);
+            expect(decoded.reason).to.equal('ENVELOPE_MIXED_CARRIER');
+        });
     });
 });
 
@@ -132,6 +148,24 @@ describe('co-signer: Taproot envelope composition', function () {
             const out = ask(acct, makeCoSigner(acct), psbt, null);
             expect(out.approved).to.equal(false);
             expect(out.reason).to.equal('OP_RETURN_CARRIES_VALUE');
+        });
+    });
+});
+
+describe('co-signer: Taproot envelope composition', function () {
+
+    describe('mixed carriers on an envelope role', function () {
+        it('refuses a pushed-106 OP_RETURN shape while extracting an envelope', function () {
+            const acct = makeAccount();
+            const { commit } = commitFor(acct);
+            const psbt = buildRevealPsbt(acct, commit);
+            psbt.addOutput({ script: bitcoin.script.compile([
+                Buffer.from('106'), Buffer.alloc(24, 5),
+            ]), value: 0 });
+
+            const decoded = decodeActionFromPsbt(psbt);
+            expect(decoded.ok).to.equal(false);
+            expect(decoded.reason).to.equal('ENVELOPE_MIXED_CARRIER');
         });
     });
 });

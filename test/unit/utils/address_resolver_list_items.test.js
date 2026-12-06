@@ -42,7 +42,7 @@ function setup(overrides = {}) {
         }
     };
     const sdk = {
-        options: overrides.options || {},
+        options: overrides.options || { compactAddresses: true },
         config: { network: overrides.network || 'bitcoin-regtest' },
         util: new Utility(),
         explorer
@@ -72,13 +72,14 @@ describe('AddressResolver LIST items', function () {
         expect(calls.address).to.deep.equal([ADDR1, ADDR2, ADDR1, ADDR2]);
     });
 
-    it('leaves items untouched on an unarmed mainnet', async function () {
+    // Mainnet is armed from genesis (MR-61); the untouched side is the above-tip case below.
+    it('compacts TYPE 2 create items on mainnet, where the gate is active from genesis', async function () {
         const { resolver, calls } = setup({ network: 'bitcoin-mainnet', coin: 'BTC' });
 
         const out = await resolver.resolveActionParams('LIST', { TYPE: 2, ITEM: [ADDR1] });
 
-        expect(out.ITEM).to.deep.equal([ADDR1]);
-        expect(calls.address).to.deep.equal([]);
+        expect(out.ITEM).to.deep.equal(['^57']);
+        expect(calls.address).to.deep.equal([ADDR1]);
     });
 
     it('leaves items untouched when the threshold is above tip plus one', async function () {
@@ -129,6 +130,14 @@ describe('AddressResolver LIST item types', function () {
 });
 
 describe('AddressResolver LIST item safeguards', function () {
+    it('does no LIST reads or compaction with default options', async function () {
+        const { resolver, calls } = setup({ options: {}, parentType: 2 });
+        const params = { EDIT: 1, LIST_ACTION_INDEX: 41, ITEM: [ADDR1] };
+
+        expect(await resolver.resolveActionParams('LIST', params)).to.equal(params);
+        expect(calls).to.deep.equal({ status: 0, action: [], address: [] });
+    });
+
     it('fails closed when the activation plane, explorer, or indexed tip is missing', async function () {
         const cases = [
             setup({ network: 'nonsense', coin: 'UNKNOWN' }),

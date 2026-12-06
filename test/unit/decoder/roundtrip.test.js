@@ -201,8 +201,9 @@ describe('decoder round-trip guarantee', function () {
             for (const action of Object.keys(formats)) {
                 const versions = Object.keys(formats[action]);
                 const v = versions[0];
-                const fieldCount = formats[action][v].split('|').length - 1;
-                const wire = [action, v, ...Array(fieldCount).fill('1')].join('|');
+                const fields = formats[action][v].split('|').slice(1);
+                const values = fields.map(field => field === 'KEY_PROOF' ? 'a'.repeat(128) : '1');
+                const wire = [action, v, ...values].join('|');
                 const parsed = parse(wire, { validate: false });
                 expect(parsed.ok, wire).to.equal(true);
                 const d = describeAction(parsed);

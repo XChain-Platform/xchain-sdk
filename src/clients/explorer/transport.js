@@ -23,6 +23,7 @@ const { SDKExplorerError, SDKRateLimitedError } = require('../../utils/errors.js
 const { withRetry, isRetryable, getRetryAfterSeconds } = require('../../utils/retry.js');
 const { coinPrefix, hasHttpScheme, isHttpsUrl } = require('../../utils/endpoints.js');
 const { getSupportedNetworks } = require('../../protocol/networks.js');
+const { HTTP_MAX_CONTENT_BYTES, isResponseTooLarge } = require('../http_limits.js');
 
 // (Coin prefix mapping lives in endpoints.coinPrefix, single source of truth,
 //  shared with the public-default resolution.)
@@ -56,6 +57,8 @@ module.exports = {
         this.client = axios.create({
             baseURL: baseURL,
             proxy: false,
+            maxRedirects: 0,
+            maxContentLength: HTTP_MAX_CONTENT_BYTES,
             timeout: this.timeout,
             headers: { 'Content-Type': 'application/json' },
             httpAgent:  isHttps ? undefined : this._agent,
@@ -238,6 +241,9 @@ module.exports = {
         // with the 2xx response still attached, as ECONNABORTED or as ERR_BAD_RESPONSE
         // "stream has been aborted". A success status is never the failure, so it is a
         // timeout when the stream was aborted and a network failure otherwise.
+        if (isResponseTooLarge(err)) {
+            throw new SDKExplorerError('EXPLORER_RESPONSE_TOO_LARGE', 'Explorer response exceeded the size limit: ' + err.message, { url, error: err.message });
+        }
         const status = err.response ? err.response.status : 0;
         const stalledBody = status > 199 && status < 300;
         if (stalledBody && !/abort|timeout/i.test(String(err.message))) {

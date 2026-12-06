@@ -98,15 +98,34 @@ describe('EncoderClient', function () {
 
     describe('encoder API key', function () {
         it('keeps the header across a hub-discovery rebuild', async function () {
-            let keyed = new EncoderClient({ encoderUrl: 'encoder.test', encoderPort: 3000, encoderApiKey: 'fake-key' });
+            const keyed = new EncoderClient({
+                encoderUrl: 'encoder.test', encoderPort: 3000, encoderApiKey: 'fake-key',
+                encoderApiKeyOrigins: ['http://other.host:3001']
+            });
             keyed.setBase('other.host', 3001);
             nock('http://other.host:3001')
                 .matchHeader('x-api-key', 'fake-key')
                 .post('/')
                 .reply(200, { jsonrpc: '2.0', result: { psbt: 'ddeeff', encoding: 'OP_RETURN' }, id: 1 });
 
-            let result = await keyed.createTx({ data: 'SEND|0|TOKEN|100|addr1', pubkey: 'mypubkey' });
+            const result = await keyed.createTx({ data: 'SEND|0|TOKEN|100|addr1', pubkey: 'mypubkey' });
             expect(result.psbt).to.equal('ddeeff');
+        });
+
+        it('drops the header when hub discovery changes the origin without authorization', async function () {
+            let requestHeaders;
+            const keyed = new EncoderClient({ encoderUrl: 'encoder.test', encoderPort: 3000, encoderApiKey: 'fake-key' });
+            keyed.setBase('other.host', 3001);
+            nock('http://other.host:3001')
+                .post('/')
+                .reply(200, (request) => {
+                    requestHeaders = request.headers;
+                    return { jsonrpc: '2.0', result: { psbt: 'ddeeff', encoding: 'OP_RETURN' }, id: 1 };
+                });
+
+            const result = await keyed.createTx({ data: 'SEND|0|TOKEN|100|addr1', pubkey: 'mypubkey' });
+            expect(result.psbt).to.equal('ddeeff');
+            expect(requestHeaders.has('x-api-key')).to.equal(false);
         });
     });
 });
