@@ -43,6 +43,8 @@ jobs:
           path: xchain-sdk
 
       - name: Check out the canonical coin registry (xchain-hub)
+        id: drift_hub_checkout
+        continue-on-error: ${{ startsWith(github.head_ref, 'release/') }}
         uses: actions/checkout@v4
         with:
           repository: XChain-Platform/xchain-hub
@@ -53,6 +55,24 @@ jobs:
           ref: ${{ (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/')) && github.head_ref || github.base_ref || (github.ref == 'refs/heads/master' && 'master' || 'develop') }}
           ssh-key: ${{ secrets.XCHAIN_HUB_DEPLOY_KEY }}
           path: xchain-hub
+
+      - name: Fall back to xchain-hub base branch when its release branch is absent
+        if: startsWith(github.head_ref, 'release/') && steps.drift_hub_checkout.outcome == 'failure'
+        env:
+          RELEASE_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set +e
+          git -C xchain-hub ls-remote --exit-code --heads origin "refs/heads/$RELEASE_REF" >/dev/null
+          release_status=$?
+          set -e
+          if [ "$release_status" -eq 0 ]; then
+            echo "Release branch exists but checkout failed" >&2
+            exit 1
+          fi
+          if [ "$release_status" -ne 2 ]; then exit "$release_status"; fi
+          git -C xchain-hub fetch --no-tags --depth=1 origin +refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF
+          git -C xchain-hub checkout --force --detach refs/remotes/origin/$BASE_REF
 
       - name: Use Node.js 22
         uses: actions/setup-node@v4
@@ -84,6 +104,8 @@ jobs:
       # xchain-explorer, so server render and SDK/wallet clients parse a
       # declared abi identically. Same drift class, same fix.
       - name: Check out the canonical abi-core (xchain-explorer)
+        id: drift_explorer_checkout
+        continue-on-error: ${{ startsWith(github.head_ref, 'release/') }}
         uses: actions/checkout@v4
         with:
           repository: XChain-Platform/xchain-explorer
@@ -94,6 +116,24 @@ jobs:
           ref: ${{ (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/')) && github.head_ref || github.base_ref || (github.ref == 'refs/heads/master' && 'master' || 'develop') }}
           ssh-key: ${{ secrets.XCHAIN_EXPLORER_DEPLOY_KEY }}
           path: xchain-explorer
+
+      - name: Fall back to xchain-explorer base branch when its release branch is absent
+        if: startsWith(github.head_ref, 'release/') && steps.drift_explorer_checkout.outcome == 'failure'
+        env:
+          RELEASE_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set +e
+          git -C xchain-explorer ls-remote --exit-code --heads origin "refs/heads/$RELEASE_REF" >/dev/null
+          release_status=$?
+          set -e
+          if [ "$release_status" -eq 0 ]; then
+            echo "Release branch exists but checkout failed" >&2
+            exit 1
+          fi
+          if [ "$release_status" -ne 2 ]; then exit "$release_status"; fi
+          git -C xchain-explorer fetch --no-tags --depth=1 origin +refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF
+          git -C xchain-explorer checkout --force --detach refs/remotes/origin/$BASE_REF
 
       - name: Contract abi-core byte-identity vs canonical
         run: xchain-explorer/bin/sync-abi-core.sh --check
@@ -118,6 +158,8 @@ jobs:
       # handler to justify it (refreshing a hash to silence the gate is exactly
       # the move it exists to prevent, and it can only be seen from here).
       - name: Check out the authoritative handlers (xchain-indexer)
+        id: drift_indexer_checkout
+        continue-on-error: ${{ startsWith(github.head_ref, 'release/') }}
         uses: actions/checkout@v4
         with:
           repository: XChain-Platform/xchain-indexer
@@ -128,6 +170,24 @@ jobs:
           ref: ${{ (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/')) && github.head_ref || github.base_ref || (github.ref == 'refs/heads/master' && 'master' || 'develop') }}
           ssh-key: ${{ secrets.XCHAIN_INDEXER_DEPLOY_KEY }}
           path: xchain-indexer
+
+      - name: Fall back to xchain-indexer base branch when its release branch is absent
+        if: startsWith(github.head_ref, 'release/') && steps.drift_indexer_checkout.outcome == 'failure'
+        env:
+          RELEASE_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set +e
+          git -C xchain-indexer ls-remote --exit-code --heads origin "refs/heads/$RELEASE_REF" >/dev/null
+          release_status=$?
+          set -e
+          if [ "$release_status" -eq 0 ]; then
+            echo "Release branch exists but checkout failed" >&2
+            exit 1
+          fi
+          if [ "$release_status" -ne 2 ]; then exit "$release_status"; fi
+          git -C xchain-indexer fetch --no-tags --depth=1 origin +refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF
+          git -C xchain-indexer checkout --force --detach refs/remotes/origin/$BASE_REF
 
       # REQUIRE_SIBLINGS because the step above checks the sibling out: if that
       # checkout is ever dropped or renamed, the gate must fail rather than skip
