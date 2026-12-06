@@ -52,6 +52,21 @@ console.log(JSON.stringify({
 }));
 `;
 
+const LOAD_CHILD = `
+const Module = require('module');
+const resolve = Module._resolveFilename;
+const modules = process.env.V6_MODULES;
+let loadedAliasedConverter = false;
+Module._resolveFilename = function (request, parent, ...rest) {
+    const hit = /^(bitcoinjs-lib)(\\/.*|)$/.exec(request);
+    if (hit) request = modules + '/bitcoinjs-lib-v6' + hit[2];
+    if (request.startsWith('bip174-v2/src/lib/converter/')) loadedAliasedConverter = true;
+    return resolve.call(this, request, parent, ...rest);
+};
+require(process.env.V6_SHIM);
+console.log(JSON.stringify({ loadedAliasedConverter }));
+`;
+
 describe('bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule', function () {
     let result;
 
@@ -64,6 +79,14 @@ describe('bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule', func
             encoding: 'utf8', env: Object.assign({}, process.env, { V6_MODULES: modules, V6_SHIM }),
         });
         result = JSON.parse(out.trim().split('\n').pop());
+    });
+
+    it('loads the v2 converters through the package alias', function () {
+        const out = cp.execFileSync(process.execPath, ['-e', LOAD_CHILD], {
+            encoding: 'utf8', env: Object.assign({}, process.env, { V6_MODULES: MODULES, V6_SHIM }),
+        });
+        const loadResult = JSON.parse(out.trim().split('\n').pop());
+        expect(loadResult.loadedAliasedConverter).to.equal(true);
     });
 
     it('returns a Number for a fee that is exactly representable', function () {

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-06
+
+### Fixed
+- The bitcoinjs-lib 6 fallback loads its bip174 converters through the bip174-v2 alias.
+- cross-spawn is overridden to its patched 7.1.2 release.
+
 ## [1.0.0] - 2026-12-05
 
 ### Added
