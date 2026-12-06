@@ -127,16 +127,19 @@ function parseAnchorV3(wire, { blockIndex } = {}){
         if (wrapperSectionIndex < 0 || wrapperSectionIndex >= sections.length)
             throw new Error('LightClient: invalid: WRAPPER_SECTION_INDEX');
         if (next + 4 >= parts.length) throw new Error('LightClient: invalid: ARCHIVE_COUNT');
+        const hasBodyDigest = /^[0-9a-f]{64}$/.test(parts[next + 4]);
         archive = {
             wrapper_section_index: wrapperSectionIndex,
             match_batch_seq: Number(parts[next]), match_count: Number(parts[next + 1]),
             batch_crc32: lowerHex(parts[next + 2]), total_chunks: Number(parts[next + 3]),
-            archive_b64: String(parts[next + 4] || '')
+            archive_b64: String(parts[next + (hasBodyDigest ? 5 : 4)] || '')
         };
-        next += 5;
+        if (hasBodyDigest) archive.body_sha256 = parts[next + 4];
+        next += hasBodyDigest ? 6 : 5;
         // Only the wrapper section is signed over the archive; canonicalCheckpoint appends it.
         sections[wrapperSectionIndex].fold_archive = { match_batch_seq: archive.match_batch_seq,
             match_count: archive.match_count, batch_crc32: archive.batch_crc32, total_chunks: archive.total_chunks };
+        if (hasBodyDigest) sections[wrapperSectionIndex].fold_archive.body_sha256 = archive.body_sha256;
     }
     const tail = parseAnchorV3Tail(parts, next);
     return {

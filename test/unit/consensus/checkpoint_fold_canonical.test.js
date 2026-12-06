@@ -32,6 +32,18 @@ const FOLD = { match_batch_seq: 42, match_count: 17, batch_crc32: '9C4E1B22', to
 const SUFFIX = '|42|17|9c4e1b22|1';
 
 describe('checkpoint canonical: fold_archive suffix', function () {
+    for (const network of ['mainnet', 'regtest']) {
+        it('appends the body digest to the fifth fold segment on ' + network, function () {
+            const cp = Object.assign(baseCp(network, 100), { fold_archive: FOLD });
+            const legacy = checkpoint.canonicalCheckpoint(cp);
+            const digest = 'ab'.repeat(32);
+            cp.fold_archive = Object.assign({}, FOLD, { body_sha256: digest });
+            assert.strictEqual(checkpoint.canonicalCheckpoint(cp), legacy + '|' + digest);
+            cp.fold_archive.body_sha256 = null;
+            assert.strictEqual(checkpoint.canonicalCheckpoint(cp), legacy);
+        });
+    }
+
     it('appends the lower-cased batch suffix to the bare bytes below the EQUIV gate', function () {
         const cp = Object.assign(baseCp('mainnet', 100), { fold_archive: FOLD });
         assert.strictEqual(checkpoint.canonicalCheckpoint(cp), rawBase('mainnet', 100) + SUFFIX);

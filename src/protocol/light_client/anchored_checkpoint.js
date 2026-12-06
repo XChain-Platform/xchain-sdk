@@ -235,11 +235,13 @@ function anchorToCheckpoint(a){
         validator_signatures: sigs
     };
     const foldFields = ['match_batch_seq', 'match_count', 'batch_crc32', 'total_chunks'];
-    if (Number(a.version) === ANCHOR_FOLD_VERSION && foldFields.every((field) => a[field] != null))
+    if (Number(a.version) === ANCHOR_FOLD_VERSION && foldFields.every((field) => a[field] != null)){
         cp.fold_archive = {
             match_batch_seq: a.match_batch_seq, match_count: a.match_count,
             batch_crc32: lowerHex(a.batch_crc32), total_chunks: a.total_chunks
         };
+        if (a.body_sha256 != null) cp.fold_archive.body_sha256 = lowerHex(a.body_sha256);
+    }
     return cp;
 }
 
