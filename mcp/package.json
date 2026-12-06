@@ -38,7 +38,8 @@
   },
   "overrides": {
     "minimatch": "^11.0.9",
-    "glob": "^14.0.6"
+    "glob": "^14.0.6",
+    "cross-spawn": "^7.1.2"
   },
   "scripts": {
     "start": "node cli.js",
