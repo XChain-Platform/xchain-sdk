@@ -178,8 +178,8 @@ function sameTokenOfferReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const expected = {
-        'src/actions/order/': '276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5',
-        'src/actions/swap/': '964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000',
+        'src/actions/order/': '67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd',
+        'src/actions/swap/': '75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303',
     };
     for (const [handler, hash] of Object.entries(expected))
         expect(rows.find((row) => row.handler === handler).hash, handler).to.equal(hash);
@@ -219,9 +219,9 @@ function prefixedIntegerReview() {
     const rows = parseMap(REAL_MAP);
     const moves = [
         ['issue', '`37ac3260` to `48e96f75`', null],
-        ['dispenser', '`3c0163d6` to `8130c1a2`', '85e7214f922c1e705790ff3b16baf13951af03c9f7f54583a2aeb87697077d34'],
-        ['order', '`294bc04f` to `86b0a7c3`', '276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5'],
-        ['swap', '`1f77aa82` to `2ee469e1`', '964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000'],
+        ['dispenser', '`3c0163d6` to `8130c1a2`', 'db3d0205cfce7071d297e39900a01621a5ae1ba71123a5129b3f6213104e07cf'],
+        ['order', '`294bc04f` to `86b0a7c3`', '67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd'],
+        ['swap', '`1f77aa82` to `2ee469e1`', '75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303'],
         ['bet', '`1afee772` to `d1d5a599`', 'd0a21f8a6246efe1495345e007707377b943fa1cfe6729bab72e6392275da99f'],
     ];
     const heading = '### 2026-11-02 - ISSUE, DISPENSER, ORDER, SWAP and BET refuse hexadecimal, binary and octal '
@@ -285,7 +285,7 @@ function batchDispenseNoteReview() {
 function orderGetAddressCoinReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/order/').hash)
-        .to.equal('276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5');
+        .to.equal('67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd');
     const heading = '### 2026-11-16 - a cross-chain ORDER\'s GET_ADDRESS is judged against GET_COIN behind '
         + 'ORDER_GET_ADDRESS_COIN';
     expect(text).to.include(heading);
@@ -306,7 +306,7 @@ function airdropLegParseReview() {
     const pins = {
         'src/actions/send/': 'bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f',
         'src/actions/destroy/': '29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e',
-        'src/actions/dispenser/': '85e7214f922c1e705790ff3b16baf13951af03c9f7f54583a2aeb87697077d34',
+        'src/actions/dispenser/': 'db3d0205cfce7071d297e39900a01621a5ae1ba71123a5129b3f6213104e07cf',
         'src/actions/airdrop/': 'dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d',
     };
     for (const [handler, hash] of Object.entries(pins))
@@ -331,9 +331,9 @@ function guardGasBillingReview() {
         'src/actions/send/': 'bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f',
         'src/actions/destroy/': '29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e',
         'src/actions/mint/': '8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53',
-        'src/actions/dispenser/': '85e7214f922c1e705790ff3b16baf13951af03c9f7f54583a2aeb87697077d34',
-        'src/actions/order/': '276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5',
-        'src/actions/swap/': '964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000',
+        'src/actions/dispenser/': 'db3d0205cfce7071d297e39900a01621a5ae1ba71123a5129b3f6213104e07cf',
+        'src/actions/order/': '67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd',
+        'src/actions/swap/': '75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303',
         'src/actions/airdrop/': 'dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d',
         'src/actions/dividend/': '869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc',
         'src/actions/batch/': BATCH_PIN,

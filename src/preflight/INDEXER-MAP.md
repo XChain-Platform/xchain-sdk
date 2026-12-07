@@ -85,6 +85,11 @@ commit, not a re-pin back.
 
 **Pins taken at indexer commit:** `34b92689b`
 
+(Not re-anchored 2026-12-06. The `dispenser`, `order` and `swap` pins move to the hashes of
+indexer `da36f7cf6`, where format-2 edits of expired market items are refused behind the expiry
+cap; the review log below records why pre-flight cannot mirror the refusal. The anchor stays on
+`34b92689b`.)
+
 (Not re-anchored 2026-12-03. Nine pins move to the hashes of indexer `dd4ac6918`, where the
 security-pattern hardening lands; the review log below says what was read. The anchor stays on
 `34b92689b`.)
@@ -674,10 +679,10 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e` |
 | `checks/mint.js` | `src/actions/mint/` | `8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53` |
 | `checks/issue.js` | `src/actions/issue/` | `898eadd4f550a1e827070bf18a2b67ea6d1ce687cc77ba3942780473801b9c80` |
-| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `85e7214f922c1e705790ff3b16baf13951af03c9f7f54583a2aeb87697077d34` |
+| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `db3d0205cfce7071d297e39900a01621a5ae1ba71123a5129b3f6213104e07cf` |
 | `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `47bbf73350ecabb5883ff38e95014d1836bfaabbbf2f5471d39f49f603ae51a8` |
-| `checks/trading.js` (ORDER) | `src/actions/order/` | `276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5` |
-| `checks/trading.js` (SWAP) | `src/actions/swap/` | `964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000` |
+| `checks/trading.js` (ORDER) | `src/actions/order/` | `67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd` |
+| `checks/trading.js` (SWAP) | `src/actions/swap/` | `75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303` |
 | `checks/airdrop.js` | `src/actions/airdrop/` | `dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d` |
 | `checks/dividend.js` | `src/actions/dividend/` | `869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc` |
 | `checks/batch.js` | `src/actions/batch/` | `1d550586a19551d646c33fb69eafe1061065e80cc1680cc8a261d53b5ffab3bc` |
@@ -711,6 +716,30 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-06 - expired market items reject format-2 edits behind the expiry cap
+
+The `dispenser` pin moves from `85e7214f` to `db3d0205`, the `order` pin moves from
+`276ac28e` to `67e322d1`, and the `swap` pin moves from `964b08e4` to `75c3bf6b`. The hashes
+come from the committed indexer tree at `da36f7cf6`, printed by
+`node bin/check-preflight-drift.js`, and were read against anchor `34b92689b`. The mapped changes
+are the three `validate.js` files. For format 2, after the expiry-cap height gate is active, each
+handler reads the referenced item's effective stored expiration and rejects it when that value is
+less than the including block's `BLOCK_TIME`, with the action-specific `dispenser expired`,
+`order expired` or `swap expired` error.
+
+Pre-flight cannot make the same comparison. `resolvers.js:79-92` fetches a dispenser action and
+passes its record through, including `state.expiration`, but `index.js:280-292` derives only
+`targetHeight` from Tier 1 and exposes no block time or chain-tip time. ORDER and SWAP have neither
+half: `trading.js:217-223` declares cancel/edit reference resolution server-side, and the only
+market-item resolver exported by `resolvers.js:116` is the dispenser resolver. A wall-clock guess
+cannot certify the including block's timestamp and would create a false block at the boundary.
+The focused code-shape test in `test/unit/preflight/checks/market_expiration_visibility.test.js`
+pins these dependencies so gaining either required input forces this verdict to be reviewed.
+NO CLIENT CHECK MOVES.
+
+**Direction: WIDENS format-2 rejection after expiry once the height gate is active.** Three rows
+re-pin and the anchor stays.
 
 ### 2026-12-04 - STAKE and DELEGATE key claims carry a key proof behind STAKE_KEY_PROOF
 

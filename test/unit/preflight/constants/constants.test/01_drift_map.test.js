@@ -255,16 +255,15 @@ function registerTextAmountRefusalReviewTest() {
     });
 }
 
-// The pin-chain case in 06 guards the dispenser pin; the 2026-11-02 prefixed integer review
-// pins order and swap now, and the 2026-10-17 and 2026-10-15 entries stay their own records.
+// The expiry-cap review pins all three handlers now, and the earlier entries stay their own records.
 function registerSupplyPrefetchReviewTest() {
     it('pins and records the DISPENSER, ORDER and SWAP supply prefetch review', function () {
         const text = fs.readFileSync(REAL_MAP, 'utf8');
         const rows = parseMap(REAL_MAP);
         expect(rows.find((r) => r.handler === 'src/actions/dispenser/'), 'dispenser directory row').to.exist;
         const expected = {
-            'src/actions/order/': '276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5',
-            'src/actions/swap/': '964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000',
+            'src/actions/order/': '67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd',
+            'src/actions/swap/': '75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303',
         };
         for (const [handler, hash] of Object.entries(expected)) {
             const row = rows.find((r) => r.handler === handler);
@@ -315,8 +314,8 @@ function registerNotNullRowKeyReviewTest() {
         const rows = parseMap(REAL_MAP);
         expect(rows.find((r) => r.handler === 'src/actions/dispenser/'), 'dispenser directory row').to.exist;
         const expected = {
-            'src/actions/order/': '276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5',
-            'src/actions/swap/': '964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000',
+            'src/actions/order/': '67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd',
+            'src/actions/swap/': '75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303',
             'src/actions/deposit.js': '2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31',
             'src/actions/withdraw.js': 'cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af',
         };
