@@ -37,16 +37,40 @@ const DEFAULTS = {
 };
 
 
+// A proxy 502 has no explorer verdict and is safe to retry. A coded JSON body
+// is the explorer's final answer unless it explicitly marks the fault transient.
+function isRetryable502(response) {
+    try {
+        let body = response.data;
+        if (typeof body === 'string') {
+            try {
+                body = JSON.parse(body);
+            } catch (err) {
+                return true;
+            }
+        }
+        const isBuffer = typeof Buffer !== 'undefined' && Buffer.isBuffer(body);
+        if (!body || typeof body !== 'object' || Array.isArray(body) || isBuffer) return true;
+        if (body.retryable === true) return true;
+        return typeof body.code !== 'string';
+    } catch (err) {
+        return true;
+    }
+}
+
+
 // Determine if an axios error is retryable
 function isRetryable(err) {
     // Honour an explicit flag for a transient fault that arrived in a 2xx body
     if (err && err.retryable === true) return true;
     // Network errors (ECONNRESET, ECONNREFUSED, timeout)
-    if (!err.response) {
+    if (!err || !err.response) {
+        if (!err) return false;
         if (err.code === 'ECONNABORTED') return true;
         if (err.code === 'ECONNRESET' || err.code === 'ECONNREFUSED' || err.code === 'EPIPE') return true;
         return false;
     }
+    if (err.response.status === 502) return isRetryable502(err.response);
     return RETRYABLE_STATUS_CODES.includes(err.response.status);
 }
 
