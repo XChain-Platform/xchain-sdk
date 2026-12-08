@@ -681,22 +681,22 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc` |
-| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e` |
-| `checks/mint.js` | `src/actions/mint/` | `8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53` |
-| `checks/issue.js` | `src/actions/issue/` | `335d896a00a7e586d4e087307ea736142c1452c08e942813b255ba755d3326a4` |
-| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `db3d0205cfce7071d297e39900a01621a5ae1ba71123a5129b3f6213104e07cf` |
-| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `47bbf73350ecabb5883ff38e95014d1836bfaabbbf2f5471d39f49f603ae51a8` |
-| `checks/trading.js` (ORDER) | `src/actions/order/` | `67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd` |
-| `checks/trading.js` (SWAP) | `src/actions/swap/` | `75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303` |
-| `checks/airdrop.js` | `src/actions/airdrop/` | `dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d` |
-| `checks/dividend.js` | `src/actions/dividend/` | `869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc` |
-| `checks/batch.js` | `src/actions/batch/` | `dcbfcc88fd906d6fc276e765bff63758b3572ea46ba5fa5e0518a8ab87dd7af7` |
-| `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31` |
-| `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af` |
-| `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0b7385b14af8430c951e586eb2ec7955eee24d6189a15a25830cb133548aec62` |
-| `checks/misc.js` (STAKE) | `src/actions/stake/` | `e8c9c80dcd0f38925f9f9cdd4531da662b70b390f843d15d56f0ff71905e4941` |
-| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `d0a21f8a6246efe1495345e007707377b943fa1cfe6729bab72e6392275da99f` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `b22243a2bf3cfc0f0ffa78baba6ce594642bb397205f566b59cd56c10b7c27d2` |
+| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43` |
+| `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
+| `checks/issue.js` | `src/actions/issue/` | `0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e` |
+| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4` |
+| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `117f45b4be72f33f10f700cff307cccb52b2d338ccc108699b25b81bd774a61d` |
+| `checks/trading.js` (ORDER) | `src/actions/order/` | `c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734` |
+| `checks/trading.js` (SWAP) | `src/actions/swap/` | `8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7` |
+| `checks/airdrop.js` | `src/actions/airdrop/` | `caac54fc7a77af5a5b5e02c0df9b37ea563fab2cda67127bbcd2d4eeca94061b` |
+| `checks/dividend.js` | `src/actions/dividend/` | `8fb3916f35b40fe22df25d2e012efe764562c813950af8e6cb0b52f77304bbc4` |
+| `checks/batch.js` | `src/actions/batch/` | `a38e0bdea7e4fa9ece4488f75c8301a9a8d011a0ca72bfc33f915bdef9ba98ef` |
+| `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1` |
+| `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f` |
+| `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `a741b3b35a7217253d5eb476e70694e6ac64433dab87f84f3efd7e63e22db191` |
+| `checks/misc.js` (STAKE) | `src/actions/stake/` | `9d5ddf7b0a700cb72e2dd76b76fe5c82fbe56ea1d36696b6beed537607a9b0e1` |
+| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `5c84e8b94a813fbe20a61602fc5e4ea9bb1860f7e0e093093aeecc3455297c2b` |
 
 The mapped custody disclosures are checks/misc.js (DEPOSIT) and
 checks/misc.js (WITHDRAW). The STAKE row covers the capability-stake balance check in
@@ -722,6 +722,17 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-08 - action status log lines escape and cap their wire-derived fields
+
+Sixteen pins move: the `send` pin moves from `124c096d` to `b22243a2`, the `destroy` pin moves from `29c606df` to `4181ffbb`, the `mint` pin moves from `8321748e` to `d2814219`, the `issue` pin moves from `335d896a` to `0cb0661e`, the `dispenser` pin moves from `db3d0205` to `6d6f8474`, the `dispense` pin moves from `47bbf733` to `117f45b4`, the `order` pin moves from `67e322d1` to `c80b3760`, the `swap` pin moves from `75c3bf6b` to `8ec89e36`, the `airdrop` pin moves from `dd4f9fca` to `caac54fc`, the `dividend` pin moves from `869e7653` to `8fb3916f`, the `batch` pin moves from `dcbfcc88` to `a38e0bde`, the `deposit` pin moves from `2d858584` to `0337e430`, the `withdraw` pin moves from `cb8b7bf3` to `cdc2c3cf`, the `price` pin moves from `0b7385b1` to `a741b3b3`, the `stake` pin moves from `e8c9c80d` to `9d5ddf7b`, the `bet` pin moves from `d0a21f8a` to `5c84e8b9`. Each is hashed from the committed indexer tree at `35c032ed4` by
+`node bin/preflight_handler_dirs.js <indexer> <handler>` and read against the anchor `34b92689b`.
+The whole mapped diff in those directories is log statements: wire-derived values (tick, status,
+address, memo, id and similar fields) pass through `src/util/log_field.js` before they reach an
+action status line, and five unmapped handler files gain only a final newline. No condition, return value,
+error string, fee or settlement result changes, and `checks/` mirrors none of it. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity.** Sixteen rows re-pin and the anchor stays.
 
 ### 2026-12-08 - SEND resolves its touched SMT keys in bulk by canonical name
 

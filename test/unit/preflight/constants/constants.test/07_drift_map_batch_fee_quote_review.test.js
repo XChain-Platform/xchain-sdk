@@ -24,7 +24,7 @@ function entryOf(text, heading) {
 function batchFeeQuoteReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/batch/').hash)
-        .to.equal('dcbfcc88fd906d6fc276e765bff63758b3572ea46ba5fa5e0518a8ab87dd7af7');
+        .to.equal('a38e0bdea7e4fa9ece4488f75c8301a9a8d011a0ca72bfc33f915bdef9ba98ef');
     const heading = '### 2026-11-22 - a mandatory-native BATCH fee quote dispatches EXECUTE';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -43,8 +43,10 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('(Re-anchored 2026-11-30 to `34b92689b`');
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
+    const newest = '### 2026-12-08 - action status log lines escape and cap their wire-derived fields';
+    expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0]).to.equal(newest);
+    expect(entryOf(text, newest).replace(/\s+/g, ' ')).to.include('NO CLIENT CHECK MOVES');
     const latest = '### 2026-12-08 - SEND resolves its touched SMT keys in bulk by canonical name';
-    expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0]).to.equal(latest);
     const sendEntry = entryOf(text, latest).replace(/\s+/g, ' ');
     expect(sendEntry).to.include('The `send` pin moves from `e7b4f107` to `124c096d`');
     expect(sendEntry).to.include('NO CLIENT CHECK MOVES');
@@ -74,7 +76,7 @@ function stakeKeyProofArmingReview() {
 function mainnetArmingReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('335d896a00a7e586d4e087307ea736142c1452c08e942813b255ba755d3326a4');
+        .to.equal('0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e');
     const heading = '### 2026-12-01 - the MR-61 mainnet arming moves CHILD_TOKEN_INDEPENDENT_EDITS and the mirrored rows';
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
     expect(entry).to.include('The `issue` pin moves from `259d0055` to `3651b42a`');
@@ -113,7 +115,7 @@ function batchMatchFeeReview() {
 function sendBulkLegReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc');
+        .to.equal('b22243a2bf3cfc0f0ffa78baba6ce594642bb397205f566b59cd56c10b7c27d2');
     const heading = '### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');

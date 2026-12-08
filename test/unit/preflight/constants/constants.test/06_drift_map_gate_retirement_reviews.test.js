@@ -15,7 +15,7 @@ const { parseMap } = require('../../../../../bin/check-preflight-drift.js');
 
 const REAL_MAP = path.join(__dirname, '..', '..', '..', '..', '..', 'src', 'preflight', 'INDEXER-MAP.md');
 // The live batch pin; every review that re-pinned batch checks the map still carries it.
-const BATCH_PIN = 'dcbfcc88fd906d6fc276e765bff63758b3572ea46ba5fa5e0518a8ab87dd7af7';
+const BATCH_PIN = 'a38e0bdea7e4fa9ece4488f75c8301a9a8d011a0ca72bfc33f915bdef9ba98ef';
 
 function entryOf(text, heading) {
     const start = text.indexOf(heading);
@@ -27,7 +27,7 @@ function dispenserPositivityReview() {
     const rows = parseMap(REAL_MAP);
     expect(rows.find((r) => r.handler === 'src/actions/dispenser/'), 'dispenser directory row').to.exist;
     expect(rows.find((r) => r.handler === 'src/actions/dispense/').hash)
-        .to.equal('47bbf73350ecabb5883ff38e95014d1836bfaabbbf2f5471d39f49f603ae51a8');
+        .to.equal('117f45b4be72f33f10f700cff307cccb52b2d338ccc108699b25b81bd774a61d');
     const heading = '### 2026-10-18 - DISPENSER_AMOUNT_POSITIVITY gate is retired';
     expect(text).to.include(heading);
     expect(entryOf(text, heading)).to.include('**Direction: NEUTRAL.**');
@@ -46,7 +46,7 @@ function dispenserPinChainEnd() {
 function airdropFeeTallyReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/airdrop/').hash)
-        .to.equal('dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d');
+        .to.equal('caac54fc7a77af5a5b5e02c0df9b37ea563fab2cda67127bbcd2d4eeca94061b');
     const heading = '### 2026-10-18 - AIRDROP_NATIVE_FEE_TALLY gate is added';
     expect(text).to.include(heading);
     expect(entryOf(text, heading)).to.include('**Direction: TIGHTENING at the gate height only.**');
@@ -55,7 +55,7 @@ function airdropFeeTallyReview() {
 function sendHandoffRetirementReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc');
+        .to.equal('b22243a2bf3cfc0f0ffa78baba6ce594642bb397205f566b59cd56c10b7c27d2');
     const heading = '### 2026-10-18 - GATED_HANDOFF_REF gate is retired';
     expect(text).to.include(heading);
     expect(entryOf(text, heading)).to.include('**Direction: NEUTRAL.**');
@@ -84,9 +84,9 @@ function gasBalanceReadReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const moves = [
-        ['send', '`ee30f903` to `0cbeede9`', '124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc'],
-        ['destroy', '`597c2728` to `b172b6cc`', '29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e'],
-        ['mint', '`f69fdb91` to `998c2d88`', '8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53']
+        ['send', '`ee30f903` to `0cbeede9`', 'b22243a2bf3cfc0f0ffa78baba6ce594642bb397205f566b59cd56c10b7c27d2'],
+        ['destroy', '`597c2728` to `b172b6cc`', '4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43'],
+        ['mint', '`f69fdb91` to `998c2d88`', 'd281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82']
     ];
     const heading = '### 2026-10-20 - SEND, DESTROY and MINT read only the gas token\'s balance';
     expect(text).to.include(heading);
@@ -106,9 +106,9 @@ function october23GatesReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     expect(rows.find((r) => r.handler === 'src/actions/airdrop/').hash)
-        .to.equal('dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d');
+        .to.equal('caac54fc7a77af5a5b5e02c0df9b37ea563fab2cda67127bbcd2d4eeca94061b');
     expect(rows.find((r) => r.handler === 'src/actions/dividend/').hash)
-        .to.equal('869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc');
+        .to.equal('8fb3916f35b40fe22df25d2e012efe764562c813950af8e6cb0b52f77304bbc4');
     expect(rows.find((r) => r.handler.startsWith('src/actions/order_match')), 'no ORDER_MATCH row').to.equal(undefined);
     const expected = [
         ['### 2026-10-23 - AIRDROP_ZERO_LEGS_OMITTED gate is wired into the AIRDROP settlement',
@@ -134,9 +134,9 @@ function notNullAmountWidthReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const moves = [
-        ['send', '`6bd08ac4` to `82c77168`', '124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc'],
-        ['destroy', '`56a05750` to `f6423fc8`', '29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e'],
-        ['stake', '`eef1360e` to `b38ea784`', 'e8c9c80dcd0f38925f9f9cdd4531da662b70b390f843d15d56f0ff71905e4941'],
+        ['send', '`6bd08ac4` to `82c77168`', 'b22243a2bf3cfc0f0ffa78baba6ce594642bb397205f566b59cd56c10b7c27d2'],
+        ['destroy', '`56a05750` to `f6423fc8`', '4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43'],
+        ['stake', '`eef1360e` to `b38ea784`', '9d5ddf7b0a700cb72e2dd76b76fe5c82fbe56ea1d36696b6beed537607a9b0e1'],
     ];
     const heading = '### 2026-10-23 - SEND, DESTROY and STAKE refuse amounts their NOT NULL row columns cannot store';
     expect(text).to.include(heading);
@@ -159,7 +159,7 @@ function notNullAmountWidthReview() {
 function tickNormalizeReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('335d896a00a7e586d4e087307ea736142c1452c08e942813b255ba755d3326a4');
+        .to.equal('0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e');
     const heading = '### 2026-10-23 - ISSUE caret TICK ids must be canonical behind TICK_NORMALIZE';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -178,8 +178,8 @@ function sameTokenOfferReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const expected = {
-        'src/actions/order/': '67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd',
-        'src/actions/swap/': '75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303',
+        'src/actions/order/': 'c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734',
+        'src/actions/swap/': '8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7',
     };
     for (const [handler, hash] of Object.entries(expected))
         expect(rows.find((row) => row.handler === handler).hash, handler).to.equal(hash);
@@ -206,7 +206,7 @@ function columnWidthReview() {
     for (const [name, move] of moves)
         expect(entry).to.match(new RegExp('`' + name + '` pin (moves )?from ' + move));
     expect(rows.find((r) => r.handler === 'src/actions/price/').hash)
-        .to.equal('0b7385b14af8430c951e586eb2ec7955eee24d6189a15a25830cb133548aec62');
+        .to.equal('a741b3b35a7217253d5eb476e70694e6ac64433dab87f84f3efd7e63e22db191');
     expect(entry).to.include('issue/stored_widths.js');
     expect(entry).to.include('universal/column_widths.js');
     expect(entry).to.include('**Direction: TIGHTENING, ungated.**');
@@ -219,10 +219,10 @@ function prefixedIntegerReview() {
     const rows = parseMap(REAL_MAP);
     const moves = [
         ['issue', '`37ac3260` to `48e96f75`', null],
-        ['dispenser', '`3c0163d6` to `8130c1a2`', 'db3d0205cfce7071d297e39900a01621a5ae1ba71123a5129b3f6213104e07cf'],
-        ['order', '`294bc04f` to `86b0a7c3`', '67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd'],
-        ['swap', '`1f77aa82` to `2ee469e1`', '75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303'],
-        ['bet', '`1afee772` to `d1d5a599`', 'd0a21f8a6246efe1495345e007707377b943fa1cfe6729bab72e6392275da99f'],
+        ['dispenser', '`3c0163d6` to `8130c1a2`', '6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4'],
+        ['order', '`294bc04f` to `86b0a7c3`', 'c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734'],
+        ['swap', '`1f77aa82` to `2ee469e1`', '8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7'],
+        ['bet', '`1afee772` to `d1d5a599`', '5c84e8b94a813fbe20a61602fc5e4ea9bb1860f7e0e093093aeecc3455297c2b'],
     ];
     const heading = '### 2026-11-02 - ISSUE, DISPENSER, ORDER, SWAP and BET refuse hexadecimal, binary and octal '
         + 'integer fields';
@@ -242,7 +242,7 @@ function prefixedIntegerReview() {
 function mintWindowReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('335d896a00a7e586d4e087307ea736142c1452c08e942813b255ba755d3326a4');
+        .to.equal('0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e');
     const heading = '### 2026-11-02 - ISSUE refuses a hexadecimal, binary or octal mint window';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -257,7 +257,7 @@ function batchLegFoldReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     expect(rows.find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc');
+        .to.equal('b22243a2bf3cfc0f0ffa78baba6ce594642bb397205f566b59cd56c10b7c27d2');
     const heading = '### 2026-11-14 - a BATCH probe answers a multi-leg SEND sub-command with its first refused leg';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -285,7 +285,7 @@ function batchDispenseNoteReview() {
 function orderGetAddressCoinReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/order/').hash)
-        .to.equal('67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd');
+        .to.equal('c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734');
     const heading = '### 2026-11-16 - a cross-chain ORDER\'s GET_ADDRESS is judged against GET_COIN behind '
         + 'ORDER_GET_ADDRESS_COIN';
     expect(text).to.include(heading);
@@ -304,10 +304,10 @@ function airdropLegParseReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const pins = {
-        'src/actions/send/': '124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc',
-        'src/actions/destroy/': '29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e',
-        'src/actions/dispenser/': 'db3d0205cfce7071d297e39900a01621a5ae1ba71123a5129b3f6213104e07cf',
-        'src/actions/airdrop/': 'dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d',
+        'src/actions/send/': 'b22243a2bf3cfc0f0ffa78baba6ce594642bb397205f566b59cd56c10b7c27d2',
+        'src/actions/destroy/': '4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43',
+        'src/actions/dispenser/': '6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4',
+        'src/actions/airdrop/': 'caac54fc7a77af5a5b5e02c0df9b37ea563fab2cda67127bbcd2d4eeca94061b',
     };
     for (const [handler, hash] of Object.entries(pins))
         expect(rows.find((r) => r.handler === handler).hash, handler).to.equal(hash);
@@ -328,18 +328,18 @@ function guardGasBillingReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const pins = {
-        'src/actions/send/': '124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc',
-        'src/actions/destroy/': '29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e',
-        'src/actions/mint/': '8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53',
-        'src/actions/dispenser/': 'db3d0205cfce7071d297e39900a01621a5ae1ba71123a5129b3f6213104e07cf',
-        'src/actions/order/': '67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd',
-        'src/actions/swap/': '75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303',
-        'src/actions/airdrop/': 'dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d',
-        'src/actions/dividend/': '869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc',
+        'src/actions/send/': 'b22243a2bf3cfc0f0ffa78baba6ce594642bb397205f566b59cd56c10b7c27d2',
+        'src/actions/destroy/': '4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43',
+        'src/actions/mint/': 'd281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82',
+        'src/actions/dispenser/': '6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4',
+        'src/actions/order/': 'c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734',
+        'src/actions/swap/': '8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7',
+        'src/actions/airdrop/': 'caac54fc7a77af5a5b5e02c0df9b37ea563fab2cda67127bbcd2d4eeca94061b',
+        'src/actions/dividend/': '8fb3916f35b40fe22df25d2e012efe764562c813950af8e6cb0b52f77304bbc4',
         'src/actions/batch/': BATCH_PIN,
-        'src/actions/deposit.js': '2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31',
-        'src/actions/withdraw.js': 'cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af',
-        'src/actions/stake/': 'e8c9c80dcd0f38925f9f9cdd4531da662b70b390f843d15d56f0ff71905e4941',
+        'src/actions/deposit.js': '0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1',
+        'src/actions/withdraw.js': 'cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f',
+        'src/actions/stake/': '9d5ddf7b0a700cb72e2dd76b76fe5c82fbe56ea1d36696b6beed537607a9b0e1',
     };
     for (const [handler, hash] of Object.entries(pins))
         expect(rows.find((r) => r.handler === handler).hash, handler).to.equal(hash);
