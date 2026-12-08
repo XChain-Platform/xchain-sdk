@@ -203,7 +203,7 @@ function registerSupplyBoundReviewTest() {
         expect(mint, 'mint directory row').to.exist;
         expect(issue, 'issue directory row').to.exist;
         expect(mint.hash).to.equal('8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53');
-        expect(issue.hash).to.equal('898eadd4f550a1e827070bf18a2b67ea6d1ce687cc77ba3942780473801b9c80');
+        expect(issue.hash).to.equal('335d896a00a7e586d4e087307ea736142c1452c08e942813b255ba755d3326a4');
         const heading = '### 2026-10-14 - MINT and ISSUE total supply bound behind an activation';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -243,7 +243,7 @@ function registerTextAmountRefusalReviewTest() {
         expect(send, 'send directory row').to.exist;
         expect(destroy, 'destroy directory row').to.exist;
         expect(dividend, 'dividend directory row').to.exist;
-        expect(send.hash).to.equal('bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f');
+        expect(send.hash).to.equal('e7b4f1075c1fe79262b813244d032e423a8086f6b5af51d961f257ea0d59c35a');
         expect(destroy.hash).to.equal('29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e');
         expect(dividend.hash).to.equal('869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc');
         const heading = '### 2026-10-15 - SEND, DESTROY and DIVIDEND refuse text amounts and unknown-tick legs';
@@ -298,7 +298,7 @@ function registerConsolidationLegGateReviewTest() {
     it('pins and records the SEND and DESTROY consolidation leg gate retirement review', function () {
         const text = fs.readFileSync(REAL_MAP, 'utf8');
         const rows = parseMap(REAL_MAP);
-        expect(rows.find((r) => r.handler === 'src/actions/send/').hash).to.equal('bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f');
+        expect(rows.find((r) => r.handler === 'src/actions/send/').hash).to.equal('e7b4f1075c1fe79262b813244d032e423a8086f6b5af51d961f257ea0d59c35a');
         expect(rows.find((r) => r.handler === 'src/actions/destroy/').hash).to.equal('29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e');
         const heading = '### 2026-10-18 - CONSOLIDATION_LEG_AMOUNT gate is retired';
         expect(text).to.include(heading);

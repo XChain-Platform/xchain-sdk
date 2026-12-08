@@ -85,6 +85,12 @@ commit, not a re-pin back.
 
 **Pins taken at indexer commit:** `34b92689b`
 
+(Not re-anchored 2026-12-08. The `send`, `issue` and `batch` pins move to the hashes of indexer
+`f9acb1ce5`, where resolve-only index reads are scoped to their own async chain and a ledger row
+with an unresolved address halts the block; the review log below says what was read. That commit
+lands on indexer develop paired with this one, so until it does, a run against indexer develop
+reports these three rows as drifted. The anchor stays on `34b92689b`.)
+
 (Not re-anchored 2026-12-06. The `dispenser`, `order` and `swap` pins move to the hashes of
 indexer `da36f7cf6`, where format-2 edits of expired market items are refused behind the expiry
 cap; the review log below records why pre-flight cannot mirror the refusal. The anchor stays on
@@ -675,17 +681,17 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `e7b4f1075c1fe79262b813244d032e423a8086f6b5af51d961f257ea0d59c35a` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e` |
 | `checks/mint.js` | `src/actions/mint/` | `8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53` |
-| `checks/issue.js` | `src/actions/issue/` | `898eadd4f550a1e827070bf18a2b67ea6d1ce687cc77ba3942780473801b9c80` |
+| `checks/issue.js` | `src/actions/issue/` | `335d896a00a7e586d4e087307ea736142c1452c08e942813b255ba755d3326a4` |
 | `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `db3d0205cfce7071d297e39900a01621a5ae1ba71123a5129b3f6213104e07cf` |
 | `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `47bbf73350ecabb5883ff38e95014d1836bfaabbbf2f5471d39f49f603ae51a8` |
 | `checks/trading.js` (ORDER) | `src/actions/order/` | `67e322d14aaa8d8726c32bf90bd1b3ebeae2c3c13b9d8536d745bcab774ca6cd` |
 | `checks/trading.js` (SWAP) | `src/actions/swap/` | `75c3bf6b9f97c7500f55e1779e48b1fd0b91fc8c962b145e27163e8c21d22303` |
 | `checks/airdrop.js` | `src/actions/airdrop/` | `dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d` |
 | `checks/dividend.js` | `src/actions/dividend/` | `869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc` |
-| `checks/batch.js` | `src/actions/batch/` | `1d550586a19551d646c33fb69eafe1061065e80cc1680cc8a261d53b5ffab3bc` |
+| `checks/batch.js` | `src/actions/batch/` | `dcbfcc88fd906d6fc276e765bff63758b3572ea46ba5fa5e0518a8ab87dd7af7` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0b7385b14af8430c951e586eb2ec7955eee24d6189a15a25830cb133548aec62` |
@@ -716,6 +722,40 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-08 - resolve-only index reads are scoped and an unresolved ledger address halts the block
+
+The `send` pin moves from `bd576303` to `e7b4f107`, the `issue` pin moves from `898eadd4` to
+`335d896a`, and the `batch` pin moves from `1d550586` to `dcbfcc88`. Each is hashed from the
+committed indexer tree at `f9acb1ce5` by `node bin/preflight_handler_dirs.js <indexer> src/actions/<name>/`
+and read against the anchor `34b92689b`. Every other commit in that range that touches these three
+directories (`a4755c1d8`, `561bd85a0`, `33be265e9`, `574e8d9c9` and `5f771285c`) is already reviewed
+below, and indexer develop at `ae479a324` still hashes to the old pins, so `f9acb1ce5` is the whole
+unreviewed diff. It is the same resolve-only lever in a new place:
+
+- **issue.** `index.js` `resolveOnlyGetTokenInfo` runs its `getTokenInfo` inside `runResolveOnly`
+  (`src/db/index_tables/resolve_only.js`) instead of saving, setting and restoring the shared
+  `suppressIndexIdCreation` flag across the await. The read, the null tick for a never-interned
+  name and the gate behind BATCH_ISSUANCE_LIMITS are unchanged. NO CLIENT CHECK MOVES.
+- **batch.** `fees.js` `probeTokenInfo` and `mint_cap.js` `probeTickerId` make the same swap. The
+  token and ticker reads, and the fee and MINT cap they feed, are unchanged. NO CLIENT CHECK MOVES.
+- **send.** `prefetch.js` `loadAddressIds` asks `indexIdCreationSuppressed(db)`, which is the old
+  instance flag OR the new scope. No SEND prefetch runs inside a resolve-only scope (the scope wraps
+  only the token and ticker reads above), so in block processing and in the `/preflight` dry run the
+  predicate answers what the flag answered. NO CLIENT CHECK MOVES.
+
+Outside the mapped directories the same commit clears the instance flag as each block opens, and
+`createLedgerChangeRecord` now throws `LEDGER_ADDRESS_UNRESOLVED` for a non-caret address that fits
+utf8mb3 yet resolved to no id. `rethrowIfInfraFault` re-throws that code, so the block retries and
+no verdict is recorded. A healthy node never reaches it: the dry run behind `/preflight` and
+`/feequote` runs on the transaction-holding instance, where the flag is false and a new address is
+assigned an id. If it ever fires there, the handler throw is answered by `preflightNoVerdict` or
+`feeQuoteNoVerdict` (`valid: null`, `retryable: true`), never as `valid: false`, and
+`classifyNonVerdict` in `tier1.js` reads that as unavailable. There is no verdict for a client
+check to mirror.
+
+**Direction: NEUTRAL for validity; a node whose index state went wrong now halts instead of
+writing a credit with no address behind it.** Three rows re-pin and the anchor stays.
 
 ### 2026-12-06 - expired market items reject format-2 edits behind the expiry cap
 

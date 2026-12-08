@@ -24,7 +24,7 @@ function entryOf(text, heading) {
 function batchFeeQuoteReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/batch/').hash)
-        .to.equal('1d550586a19551d646c33fb69eafe1061065e80cc1680cc8a261d53b5ffab3bc');
+        .to.equal('dcbfcc88fd906d6fc276e765bff63758b3572ea46ba5fa5e0518a8ab87dd7af7');
     const heading = '### 2026-11-22 - a mandatory-native BATCH fee quote dispatches EXECUTE';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -43,8 +43,18 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('(Re-anchored 2026-11-30 to `34b92689b`');
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
-    expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0])
-        .to.equal('### 2026-12-06 - expired market items reject format-2 edits behind the expiry cap');
+    const heading = '### 2026-12-08 - resolve-only index reads are scoped and an unresolved ledger address halts the block';
+    expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0]).to.equal(heading);
+    // The scoped resolve-only re-pin moves three rows while the anchor stays on develop.
+    const entry = entryOf(text, heading).replace(/\s+/g, ' ');
+    expect(entry).to.include('The `send` pin moves from `bd576303` to `e7b4f107`');
+    expect(entry).to.include('the `issue` pin moves from `898eadd4` to `335d896a`');
+    expect(entry).to.include('the `batch` pin moves from `1d550586` to `dcbfcc88`');
+    expect(entry).to.include('`f9acb1ce5`');
+    expect(entry).to.include('LEDGER_ADDRESS_UNRESOLVED');
+    expect(entry).to.include('**Direction: NEUTRAL for validity;');
+    expect(entry).to.include('Three rows re-pin and the anchor stays.');
+    expect(text).to.include('(Not re-anchored 2026-12-08. The `send`, `issue` and `batch` pins move');
 }
 
 function stakeKeyProofArmingReview() {
@@ -60,7 +70,7 @@ function stakeKeyProofArmingReview() {
 function mainnetArmingReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('898eadd4f550a1e827070bf18a2b67ea6d1ce687cc77ba3942780473801b9c80');
+        .to.equal('335d896a00a7e586d4e087307ea736142c1452c08e942813b255ba755d3326a4');
     const heading = '### 2026-12-01 - the MR-61 mainnet arming moves CHILD_TOKEN_INDEPENDENT_EDITS and the mirrored rows';
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
     expect(entry).to.include('The `issue` pin moves from `259d0055` to `3651b42a`');
@@ -99,7 +109,7 @@ function batchMatchFeeReview() {
 function sendBulkLegReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f');
+        .to.equal('e7b4f1075c1fe79262b813244d032e423a8086f6b5af51d961f257ea0d59c35a');
     const heading = '### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
