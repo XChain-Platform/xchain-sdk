@@ -43,8 +43,12 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('(Re-anchored 2026-11-30 to `34b92689b`');
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
+    const latest = '### 2026-12-08 - SEND resolves its touched SMT keys in bulk by canonical name';
+    expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0]).to.equal(latest);
+    const sendEntry = entryOf(text, latest).replace(/\s+/g, ' ');
+    expect(sendEntry).to.include('The `send` pin moves from `e7b4f107` to `124c096d`');
+    expect(sendEntry).to.include('NO CLIENT CHECK MOVES');
     const heading = '### 2026-12-08 - resolve-only index reads are scoped and an unresolved ledger address halts the block';
-    expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0]).to.equal(heading);
     // The scoped resolve-only re-pin moves three rows while the anchor stays on develop.
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
     expect(entry).to.include('The `send` pin moves from `bd576303` to `e7b4f107`');
@@ -109,7 +113,7 @@ function batchMatchFeeReview() {
 function sendBulkLegReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('e7b4f1075c1fe79262b813244d032e423a8086f6b5af51d961f257ea0d59c35a');
+        .to.equal('124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc');
     const heading = '### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
