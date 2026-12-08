@@ -48,7 +48,7 @@ Developer-facing SDK for the [XChain Platform](https://xchain.io/): generate XCh
 - **Smart contracts**: deploy, execute, deposit, withdraw via xchain-vm integration
 - **Contract identity pre-flight**: a deployed contract must export `meta: { name, description, version }` (`CONTRACT_META_REQUIRED`). `sdk.deploy()`, `session.deploy()`, `session.deployChunk()`, `sdk.deployAndFund()` and `sdk.deployStakeableContract()` read it statically before the action is composed and refuse with the chain's own verdict string, so a contract the indexer will reject never costs a fee. `sdk.contracts.getExportedMeta(source)` exposes the same read
 - **Hub discovery**: auto-resolves service endpoints from xchain-hub
-- **Retry with backoff**: handles HTTP 429/502/503/504, respects `Retry-After` headers
+- **Retry with backoff**: handles HTTP 429/503/504 and retries a 502 when the gateway sends no JSON verdict or the verdict says `retryable: true`; a bare explorer `UPSTREAM_ERROR` verdict is final. Respects `Retry-After` headers
 - **Request hooks**: `onRequest`, `onResponse`, `onError`, `onRetry` callbacks
 - **TypeScript definitions**: full `.d.ts` for IDE autocomplete
 - **Browser bundle**: Browserify build for client-side use
