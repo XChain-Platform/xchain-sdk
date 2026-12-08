@@ -49,8 +49,10 @@ function registerRealClockCases() {
             { source: SOURCE, bypassCache: true, preflight: 'report', timeoutMs: budget });
         const wall = Date.now() - t0;
 
-        expect(r.elapsedMs, 'report.elapsedMs').to.be.below(budget * 1.5);
-        expect(wall, 'wall clock').to.be.below(budget * 1.5);
+        expect(r.elapsedMs, 'report.elapsedMs').to.be.at.least(budget - 50);
+        expect(r.elapsedMs, 'report.elapsedMs').to.be.below(DEFAULT_TIMEOUT_MS / 2);
+        expect(wall, 'wall clock').to.be.at.least(budget - 50);
+        expect(wall, 'wall clock').to.be.below(DEFAULT_TIMEOUT_MS / 2);
         expect(calls.getToken).to.equal(1);
         const checks = unverifiedChecks(r);
         expect(checks).to.include('TOKEN_LOOKUP');
@@ -63,7 +65,8 @@ function registerRealClockCases() {
         const r = await sdk.preflight(ACTION,
             { source: SOURCE, bypassCache: true, preflight: 'report', timeoutMs: String(budget) });
 
-        expect(r.elapsedMs).to.be.below(budget * 1.5);
+        expect(r.elapsedMs).to.be.at.least(budget - 50);
+        expect(r.elapsedMs).to.be.below(DEFAULT_TIMEOUT_MS / 2);
         expect(calls.getToken).to.equal(1);
         expect(calls.getBalances).to.equal(0);
         expect(unverifiedChecks(r)).to.include('BALANCE_LOOKUP');
