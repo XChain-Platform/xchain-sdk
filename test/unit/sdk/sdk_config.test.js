@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 const { expect } = require('chai');
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 
 // Endpoint env vars the SDK consults: cleared so tests are deterministic.
 const ENV_KEYS = ['NETWORK', 'EXPLORER_URL', 'EXPLORER_PORT', 'ENCODER_URL',

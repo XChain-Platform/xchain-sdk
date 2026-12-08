@@ -11,7 +11,7 @@
 'use strict';
 
 const assert = require('assert');
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const TickResolver = require('../../../src/utils/tick_resolver.js');
 const Utility = require('../../../src/utils/utility.js');
 const { isListTickCoinActive } = require('../../../src/protocol/list_tick_coin.js');

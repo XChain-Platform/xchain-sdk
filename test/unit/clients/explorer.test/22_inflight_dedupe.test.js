@@ -5,8 +5,8 @@
 
 const assert = require('node:assert');
 const nock = require('nock');
-const XChainSDK = require('../../../src/XChainSDK.js');
-const ExplorerClient = require('../../../src/clients/explorer.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
+const ExplorerClient = require('../../../../src/clients/explorer.js');
 
 const BASE = 'http://explorer.test:8080';
 
@@ -19,11 +19,7 @@ function makeClient(options = {}) {
     }, options));
 }
 
-describe('ExplorerClient in-flight GET deduplication', function () {
-    afterEach(function () {
-        nock.cleanAll();
-    });
-
+function registerRequestSeparationTests() {
     it('issues one HTTP call for two identical concurrent GETs', async function () {
         const scope = nock(BASE).get('/BTC/api/network').delay(25).reply(200, { data: { height: 12 } });
         const client = makeClient();
@@ -65,7 +61,9 @@ describe('ExplorerClient in-flight GET deduplication', function () {
         assert.ok(first.isDone());
         assert.ok(second.isDone());
     });
+}
 
+function registerRequestLifecycleTests() {
     it('does not cache a completed GET', async function () {
         const first = nock(BASE).get('/BTC/api/network').reply(200, { call: 1 });
         const second = nock(BASE).get('/BTC/api/network').reply(200, { call: 2 });
@@ -104,7 +102,9 @@ describe('ExplorerClient in-flight GET deduplication', function () {
         assert.deepStrictEqual(results.map(result => result.reason.code), ['EXPLORER_HTTP_503', 'EXPLORER_HTTP_503']);
         assert.ok(scope.isDone());
     });
+}
 
+function registerResponseIsolationTests() {
     it('isolates each concurrent caller from mutations by another caller', async function () {
         nock(BASE).get('/BTC/api/network').delay(25).reply(200, { data: { nested: { height: 12 } } });
         const client = makeClient();
@@ -129,7 +129,9 @@ describe('ExplorerClient in-flight GET deduplication', function () {
         assert.strictEqual(client.freshness(first).tipBlock, 12);
         assert.deepStrictEqual(client.freshness(first), client.freshness(second));
     });
+}
 
+function registerOptOutTests() {
     it('allows SDK callers to opt out', async function () {
         const first = nock(BASE).get('/RBTC/api/network').reply(200, { call: 1 });
         const second = nock(BASE).get('/RBTC/api/network').reply(200, { call: 2 });
@@ -147,4 +149,15 @@ describe('ExplorerClient in-flight GET deduplication', function () {
         assert.ok(first.isDone());
         assert.ok(second.isDone());
     });
+}
+
+describe('ExplorerClient in-flight GET deduplication', function () {
+    afterEach(function () {
+        nock.cleanAll();
+    });
+
+    registerRequestSeparationTests();
+    registerRequestLifecycleTests();
+    registerResponseIsolationTests();
+    registerOptOutTests();
 });

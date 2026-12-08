@@ -23,7 +23,7 @@
  ********************************************************************/
 
 const { expect } = require('chai');
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 const Validator = require('../../../../src/protocol/validator.js');
 const Utility = require('../../../../src/utils/utility.js');
 

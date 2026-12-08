@@ -8,33 +8,33 @@
 const assert = require('assert');
 const https = require('https');
 const nock = require('nock');
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const HubConnector = require('../../../src/clients/hub.js');
 
-describe('SDK hub speed lifecycle', function () {
-    let savedHubApiKey;
-    let savedExplorerUrl;
-    let savedExplorerPort;
+let savedHubApiKey;
+let savedExplorerUrl;
+let savedExplorerPort;
 
-    beforeEach(function () {
-        savedHubApiKey = process.env.HUB_API_KEY;
-        savedExplorerUrl = process.env.EXPLORER_URL;
-        savedExplorerPort = process.env.EXPLORER_PORT;
-        delete process.env.HUB_API_KEY;
-        delete process.env.EXPLORER_URL;
-        delete process.env.EXPLORER_PORT;
-    });
+function saveEnvironment() {
+    savedHubApiKey = process.env.HUB_API_KEY;
+    savedExplorerUrl = process.env.EXPLORER_URL;
+    savedExplorerPort = process.env.EXPLORER_PORT;
+    delete process.env.HUB_API_KEY;
+    delete process.env.EXPLORER_URL;
+    delete process.env.EXPLORER_PORT;
+}
 
-    afterEach(function () {
-        if (savedHubApiKey === undefined) delete process.env.HUB_API_KEY;
-        else process.env.HUB_API_KEY = savedHubApiKey;
-        if (savedExplorerUrl === undefined) delete process.env.EXPLORER_URL;
-        else process.env.EXPLORER_URL = savedExplorerUrl;
-        if (savedExplorerPort === undefined) delete process.env.EXPLORER_PORT;
-        else process.env.EXPLORER_PORT = savedExplorerPort;
-        nock.cleanAll();
-    });
+function restoreEnvironment() {
+    if (savedHubApiKey === undefined) delete process.env.HUB_API_KEY;
+    else process.env.HUB_API_KEY = savedHubApiKey;
+    if (savedExplorerUrl === undefined) delete process.env.EXPLORER_URL;
+    else process.env.EXPLORER_URL = savedExplorerUrl;
+    if (savedExplorerPort === undefined) delete process.env.EXPLORER_PORT;
+    else process.env.EXPLORER_PORT = savedExplorerPort;
+    nock.cleanAll();
+}
 
+function registerSharedDiscoveryTest() {
     it('collapses discovery for many SDK instances to one hub request', async function () {
         let calls = 0;
         nock('http://127.0.0.1:39101')
@@ -72,7 +72,9 @@ describe('SDK hub speed lifecycle', function () {
             nock.cleanAll();
         }
     });
+}
 
+function registerConfiguredExplorerTest() {
     it('does not block a configured explorer request on hub discovery', async function () {
         let releaseDiscovery;
         let discoveryCalls = 0;
@@ -111,7 +113,9 @@ describe('SDK hub speed lifecycle', function () {
             sdk.stop();
         }
     });
+}
 
+function registerDiscoveryWaitTests() {
     for (const source of ['environment', 'public default']) {
         it('waits for discovery before the first explorer request using the ' + source, async function () {
             if (source === 'environment') process.env.EXPLORER_URL = 'http://127.0.0.1:39108';
@@ -160,7 +164,9 @@ describe('SDK hub speed lifecycle', function () {
             }
         });
     }
+}
 
+function registerCustomAgentTest() {
     it('does not share discovery across a custom HTTPS agent', async function () {
         let calls = 0;
         let agent = new https.Agent({ ca: 'test-only-ca' });
@@ -203,7 +209,9 @@ describe('SDK hub speed lifecycle', function () {
             agent.destroy();
         }
     });
+}
 
+function registerTimeoutPolicyTest() {
     it('does not share discovery across different timeouts', async function () {
         let calls = 0;
         let scope = nock('http://127.0.0.1:39113')
@@ -245,7 +253,9 @@ describe('SDK hub speed lifecycle', function () {
             slow.stop();
         }
     });
+}
 
+function registerPollingTests() {
     it('shares one poll timer and releases it after the last connector stops', function () {
         let first = new HubConnector({ hubUrl: 'http://127.0.0.1:39105', hubPollInterval: 60000 });
         let second = new HubConnector({ hubUrl: 'http://127.0.0.1:39105', hubPollInterval: 60000 });
@@ -290,4 +300,16 @@ describe('SDK hub speed lifecycle', function () {
         }
         assert.strictEqual(visibilityHandler, null);
     });
+}
+
+describe('SDK hub speed lifecycle', function () {
+    beforeEach(saveEnvironment);
+    afterEach(restoreEnvironment);
+
+    registerSharedDiscoveryTest();
+    registerConfiguredExplorerTest();
+    registerDiscoveryWaitTests();
+    registerCustomAgentTest();
+    registerTimeoutPolicyTest();
+    registerPollingTests();
 });

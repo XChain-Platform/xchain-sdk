@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 const { expect } = require('chai');
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const LightClient = require('../../../src/protocol/light_client.js');
 
 // Endpoint env vars the SDK consults: cleared so tests are deterministic.

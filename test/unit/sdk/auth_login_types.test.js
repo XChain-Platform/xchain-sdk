@@ -14,7 +14,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const AuthUtils = require('../../../src/utils/auth.js');
 
 const DTS = path.join(__dirname, '..', '..', '..', 'index.d.ts');

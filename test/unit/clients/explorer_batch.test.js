@@ -19,7 +19,7 @@ const { expect } = require('chai');
 const nock = require('nock');
 const sinon = require('sinon');
 const ExplorerClient = require('../../../src/clients/explorer.js');
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const { SDKExplorerError, SDKRateLimitedError } = require('../../../src/utils/errors.js');
 
 const HOST = 'explorer.test';

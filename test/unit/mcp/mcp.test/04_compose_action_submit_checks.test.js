@@ -24,7 +24,7 @@ const sinon = require('sinon');
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { InMemoryTransport } = require('@modelcontextprotocol/sdk/inMemory.js');
 const { buildServer } = require('../../../../mcp/server.js');
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 const coins = require('../../../../src/coins');
 const { MAINNET_LAUNCH_TIME } = require('../../../../src/protocol/mainnet_launch.js');
 

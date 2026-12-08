@@ -40,7 +40,7 @@
 const { expect } = require('chai');
 const { loadBatchArbiter } = require('../../../helpers/indexer_action_handler.js');
 
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 const {
     BATCH_COMMAND_LIMIT,
     BATCH_WEIGHT_BUDGET,

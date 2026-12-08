@@ -35,7 +35,7 @@ const ExplorerClient = require('../../../src/clients/explorer.js');
 const EncoderClient  = require('../../../src/clients/encoder.js');
 const HubConnector   = require('../../../src/clients/hub.js');
 const WebSocketClient = require('../../../src/clients/websocket.js');
-const XChainSDK      = require('../../../src/XChainSDK.js');
+const XChainSDK      = require('../../../src/XChainSDK/index.js');
 
 // Recognisable stand-ins for a SOCKS agent. Real ones are http/https
 // Agent subclasses that dial through a proxy; all that matters here is

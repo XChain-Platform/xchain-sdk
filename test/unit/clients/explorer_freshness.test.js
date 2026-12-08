@@ -23,7 +23,7 @@
 const { expect } = require('chai');
 const nock = require('nock');
 const ExplorerClient   = require('../../../src/clients/explorer.js');
-const XChainSDK        = require('../../../src/XChainSDK.js');
+const XChainSDK        = require('../../../src/XChainSDK/index.js');
 const LifecycleManager = require('../../../src/carrier/lifecycle_manager.js');
 const { SDKExplorerError } = require('../../../src/utils/errors.js');
 

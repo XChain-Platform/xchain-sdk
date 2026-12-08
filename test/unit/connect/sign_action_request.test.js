@@ -130,7 +130,7 @@ function connectSignActionTests() {
 
 function packageSurfaceTests() {
     it('wires sdk.connect immediately after sdk.auth', function wiresSdkConnect() {
-        const sdkPath = path.join(ROOT, 'src', 'XChainSDK.js');
+        const sdkPath = path.join(ROOT, 'src', 'XChainSDK', 'index.js');
         delete require.cache[require.resolve(sdkPath)];
         delete require.cache[require.resolve(CONNECT_PATH)];
         const XChainSDK = require(sdkPath);

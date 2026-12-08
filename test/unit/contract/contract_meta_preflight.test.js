@@ -22,7 +22,7 @@ const assert = require('assert');
 const sinon  = require('sinon');
 
 const ContractUtils    = require('../../../src/contract/utils.js');
-const XChainSDK        = require('../../../src/XChainSDK.js');
+const XChainSDK        = require('../../../src/XChainSDK/index.js');
 const Workflows        = require('../../../src/actions/workflows.js');
 const LifecycleManager = require('../../../src/carrier/lifecycle_manager.js');
 const WalletSession    = require('../../../src/utils/wallet_session.js');

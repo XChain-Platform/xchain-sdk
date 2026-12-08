@@ -18,44 +18,44 @@
  *
  ********************************************************************/
 
-const config         = require('./config.js');
-const Actions        = require('./actions/index.js');
-const Utility        = require('./utils/utility.js');
-const HubConnector   = require('./clients/hub.js');
-const ContractUtils  = require('./contract/utils.js');
-const WalletUtils    = require('./utils/wallet.js');
-const AuthUtils      = require('./utils/auth.js');
-const { signAction } = require('./connect/sign_action.js');
-const MessagingUtils = require('./actions/messaging.js');
-const GatedFileUtils = require('./actions/gated_file.js');
-const CompressionUtils = require('./protocol/compression.js');
-const NftHelpers     = require('./actions/nft.js');
-const ProjectHelpers = require('./actions/project.js');
-const ControllerHelpers = require('./actions/controller.js');
-const VoteHelpers    = require('./actions/vote.js');
-const BettingHelpers = require('./actions/betting.js');
-const AttestationHelpers = require('./actions/attestation.js');
-const CheckpointVerifier = require('./checkpoint.js');
-const LightClient        = require('./protocol/light_client.js');
-const Decoder            = require('./decoder/index.js');
-const Preflight          = require('./preflight/index.js');
-const MuSig2            = require('./cosigner/musig2.js');
-const Workflows         = require('./actions/workflows.js');
-const TickResolver      = require('./utils/tick_resolver.js');
-const AddressResolver   = require('./utils/address_resolver.js');
-const { TIER_PREFIX, coinPrefix, publicDefaults } = require('./utils/endpoints.js');
-const { installMethods } = require('./utils/install_methods.js');
-const { ADDRESS_EVENT_TYPES, MEMPOOL_EVENT_TYPES } = require('./XChainSDK/event_frames.js');
-const clientLifecycleMethods = require('./XChainSDK/client_lifecycle.js');
-const actionShorthandMethods = require('./XChainSDK/action_shorthands.js');
-const contractSessionMethods = require('./XChainSDK/contracts_and_sessions.js');
-const workflowShorthandMethods = require('./XChainSDK/workflow_shorthands.js');
-const feeServiceMethods = require('./XChainSDK/fees_and_services.js');
-const walletMessageMethods = require('./XChainSDK/wallet_and_messages.js');
-const ledgerQueryMethods = require('./XChainSDK/explorer_ledger_queries.js');
-const networkQueryMethods = require('./XChainSDK/explorer_network_queries.js');
-const entitySubscriptionMethods = require('./XChainSDK/entity_subscriptions.js');
-const eventSubscriptionMethods = require('./XChainSDK/event_subscriptions.js');
+const config         = require('../config.js');
+const Actions        = require('../actions/index.js');
+const Utility        = require('../utils/utility.js');
+const HubConnector   = require('../clients/hub.js');
+const ContractUtils  = require('../contract/utils.js');
+const WalletUtils    = require('../utils/wallet.js');
+const AuthUtils      = require('../utils/auth.js');
+const { signAction } = require('../connect/sign_action.js');
+const MessagingUtils = require('../actions/messaging.js');
+const GatedFileUtils = require('../actions/gated_file.js');
+const CompressionUtils = require('../protocol/compression.js');
+const NftHelpers     = require('../actions/nft.js');
+const ProjectHelpers = require('../actions/project.js');
+const ControllerHelpers = require('../actions/controller.js');
+const VoteHelpers    = require('../actions/vote.js');
+const BettingHelpers = require('../actions/betting.js');
+const AttestationHelpers = require('../actions/attestation.js');
+const CheckpointVerifier = require('../checkpoint.js');
+const LightClient        = require('../protocol/light_client.js');
+const Decoder            = require('../decoder/index.js');
+const Preflight          = require('../preflight/index.js');
+const MuSig2            = require('../cosigner/musig2.js');
+const Workflows         = require('../actions/workflows.js');
+const TickResolver      = require('../utils/tick_resolver.js');
+const AddressResolver   = require('../utils/address_resolver.js');
+const { TIER_PREFIX, coinPrefix, publicDefaults } = require('../utils/endpoints.js');
+const { installMethods } = require('../utils/install_methods.js');
+const { ADDRESS_EVENT_TYPES, MEMPOOL_EVENT_TYPES } = require('./event_frames.js');
+const clientLifecycleMethods = require('./client_lifecycle.js');
+const actionShorthandMethods = require('./action_shorthands.js');
+const contractSessionMethods = require('./contracts_and_sessions.js');
+const workflowShorthandMethods = require('./workflow_shorthands.js');
+const feeServiceMethods = require('./fees_and_services.js');
+const walletMessageMethods = require('./wallet_and_messages.js');
+const ledgerQueryMethods = require('./explorer_ledger_queries.js');
+const networkQueryMethods = require('./explorer_network_queries.js');
+const entitySubscriptionMethods = require('./entity_subscriptions.js');
+const eventSubscriptionMethods = require('./event_subscriptions.js');
 
 // Initialize invariant SDK modules synchronously to keep constructor setup concise.
 function initializeCoreModules(sdk) {
@@ -72,7 +72,7 @@ function initializeCoreModules(sdk) {
     // Browser-safe MuSig2 co-signer toolkit (CoSigner, CoSignerClient, account
     // derivations, recovery spend). Lets the wallet's passive co-signer build on
     // the public API. The Node-only window store + express sidecar are not here.
-    sdk.coSigner  = require('./cosigner/index.js');
+    sdk.coSigner  = require('../cosigner/index.js');
 
     sdk.workflows = new Workflows(sdk);
 }

@@ -12,7 +12,7 @@
 
 const { expect } = require('chai');
 const sinon   = require('sinon');
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 
 // Helpers
 

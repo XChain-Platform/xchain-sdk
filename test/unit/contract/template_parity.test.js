@@ -23,7 +23,7 @@ const fs     = require('fs');
 const path   = require('path');
 const vm     = require('vm');
 
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const EMBEDDED  = require('../../../src/contract/templates.js');
 
 const SIBLING_ROOT  = process.env.XCHAIN_SIBLING_ROOT || path.join(__dirname, '../..', '..', '..');

@@ -20,7 +20,7 @@
  *
  ********************************************************************/
 
-const XChainSDK        = require('./src/XChainSDK.js');
+const XChainSDK        = require('./src/XChainSDK/index.js');
 const BatchBuilder     = require('./src/carrier/batch_builder.js');
 const ContractClient   = require('./src/contract/client.js');
 const ContractUtils    = require('./src/contract/utils.js');

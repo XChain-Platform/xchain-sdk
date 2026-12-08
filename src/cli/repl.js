@@ -24,7 +24,7 @@
  ********************************************************************/
 
 const repl = require('repl');
-const XChainSDK = require('../XChainSDK.js');
+const XChainSDK = require('../XChainSDK/index.js');
 const CrossChainHelper = require('../actions/cross_chain.js');
 const Config = require('../config.js');
 

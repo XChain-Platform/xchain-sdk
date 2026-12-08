@@ -24,7 +24,7 @@
 const { expect } = require('chai');
 const RealWs     = require('ws');
 const WebSocketClient = require('../../../../src/clients/websocket.js');
-const XChainSDK  = require('../../../../src/XChainSDK.js');
+const XChainSDK  = require('../../../../src/XChainSDK/index.js');
 const { hasWsScheme, isSecureUrl } = require('../../../../src/utils/endpoints.js');
 
 // Load a fresh copy of src/clients/websocket.js whose `ws` is a class that only

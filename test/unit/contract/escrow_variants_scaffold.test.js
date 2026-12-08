@@ -7,7 +7,7 @@
 
 const assert = require('assert');
 
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 
 describe('escrow scaffold variants', function () {
     const sdk = new XChainSDK({ network: 'bitcoin-regtest', noHub: true });
