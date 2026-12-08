@@ -681,7 +681,7 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `e7b4f1075c1fe79262b813244d032e423a8086f6b5af51d961f257ea0d59c35a` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `124c096d287133e3fbb1e55d117938e9bec94516d1ce97c79f4acbdc88c1f9cc` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e` |
 | `checks/mint.js` | `src/actions/mint/` | `8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53` |
 | `checks/issue.js` | `src/actions/issue/` | `335d896a00a7e586d4e087307ea736142c1452c08e942813b255ba755d3326a4` |
@@ -722,6 +722,19 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-08 - SEND resolves its touched SMT keys in bulk by canonical name
+
+The `send` pin moves from `e7b4f107` to `124c096d`. It is hashed from the committed indexer
+tree at `a41771631` by `node bin/preflight_handler_dirs.js <indexer> src/actions/send/` and read
+against the anchor `34b92689b`. The whole mapped diff is in `settle.js` `writeLedgerRows`: the
+state-commitment touched set is now filled from one bulk read of canonical address and tick names
+(`db.smtTouchNames`) instead of the raw row address and token info. No validation gate and no
+error string moves, and admission, fees and settlement results are unchanged. `checks/send.js`
+mirrors none of it. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity; the touched key is the stored spelling on both axes.** One row
+re-pins and the anchor stays.
 
 ### 2026-12-08 - resolve-only index reads are scoped and an unresolved ledger address halts the block
 
