@@ -12,6 +12,7 @@ const { expect } = require('chai');
 const nock = require('nock');
 const sinon = require('sinon');
 const ExplorerClient = require('../../../../src/clients/explorer.js');
+const { SDKValidationError } = require('../../../../src/utils/errors.js');
 
 const BASE = 'http://explorer.test:8080';
 let client;
@@ -74,5 +75,26 @@ describe('ExplorerClient', function () {
                 .filter(m => !m.startsWith('_') && m !== 'constructor');
             expect(publicMethods).to.have.length(136);
         });
+
     });
+});
+
+describe('ExplorerClient required ledger read arguments', function () {
+    beforeEach(resetClient);
+    afterEach(cleanNock);
+
+    for (const method of ['getCredits', 'getDebits', 'getEscrows']) {
+        it(method + ' rejects a missing type before sending a request', async function () {
+            const request = sinon.spy(client.client, 'get');
+            let error;
+            try {
+                await client[method]('addr');
+            } catch (err) {
+                error = err;
+            }
+            expect(error).to.be.instanceOf(SDKValidationError);
+            expect(error.message).to.match(/type path segment is required/);
+            expect(request.called).to.equal(false);
+        });
+    }
 });

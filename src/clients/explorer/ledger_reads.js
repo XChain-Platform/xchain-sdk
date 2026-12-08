@@ -99,15 +99,15 @@ module.exports = {
     },
 
     async getCredits(query, type, opts = {}) {
-        return this.get('/credits/' + seg(query) + '/' + seg(type), opts);
+        return this.get('/credits/' + seg(query) + '/' + seg(type, 'type'), opts);
     },
 
     async getDebits(query, type, opts = {}) {
-        return this.get('/debits/' + seg(query) + '/' + seg(type), opts);
+        return this.get('/debits/' + seg(query) + '/' + seg(type, 'type'), opts);
     },
 
     async getEscrows(query, type, opts = {}) {
-        return this.get('/escrows/' + seg(query) + '/' + seg(type), opts);
+        return this.get('/escrows/' + seg(query) + '/' + seg(type, 'type'), opts);
     },
 
     /*
