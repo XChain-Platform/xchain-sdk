@@ -79,6 +79,8 @@ Full SDK developer guide is published at [docs.xchain.io/components/sdk](https:/
 | [Errors](https://docs.xchain.io/components/sdk/errors) | All error classes, codes, and troubleshooting |
 | [Examples](https://docs.xchain.io/components/sdk/examples) | End-to-end code examples |
 
+SDK-managed, keyless hub discovery is shared between instances for 60 seconds. As a result, `sdk.hub.getDiscoveryConfig()` may return configuration fetched up to 60 seconds earlier; instances with an API key, custom connection agent or CA do not use the shared cache.
+
 ## Install
 
 ```bash
@@ -196,6 +198,8 @@ await sdk.findToken('MYTOKEN');     // the unwrapped info record, or null
 ```
 
 ## Configuration
+
+Explorer GET requests are deduplicated while an identical request is in flight. Identity includes the full URL, query parameters, and request headers; each caller receives an isolated response body, and completed responses are not cached. Set the `dedupeInFlight: false` constructor option to opt out. POST requests and requests with bodies are never deduplicated.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|

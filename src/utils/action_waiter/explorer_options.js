@@ -32,7 +32,8 @@ function buildExplorer(sdk, opts) {
         explorerUrl:  opts.explorerUrl  || 'localhost',
         explorerPort: opts.explorerPort !== undefined ? parseInt(opts.explorerPort) : undefined,
         timeout:      opts.explorerTimeout || sdkOpts.timeout,
-        pool:         sdkOpts.pool
+        pool:         sdkOpts.pool,
+        dedupeInFlight: sdkOpts.dedupeInFlight
     });
 }
 

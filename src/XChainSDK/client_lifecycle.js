@@ -79,6 +79,9 @@ module.exports = {
         // Skip the public host when only a port option is given, as the encoder does.
         let explorerUrl  = resolved.explorerUrl  || config.env.explorerUrl() || (resolved.explorerPort ? undefined : pub.explorerUrl);
         let explorerPort = resolved.explorerPort || config.env.explorerPort();
+        let explorerReadyHook = (this.options.explorerUrl || this.options.explorerPort) ? () => {
+            this.ensureReady();
+        } : readyHook;
         if (network && (explorerUrl || explorerPort)) {
             this.explorer = new ExplorerClient({
                 network:      network,
@@ -88,7 +91,7 @@ module.exports = {
                 hooks:        hooks,
                 retry:        retry,
                 pool:         pool,
-                readyHook:    readyHook
+                readyHook:    explorerReadyHook
             });
         } else if (network) {
             this.explorer = new ExplorerClient({ network, timeout: resolved.timeout, hooks, retry, pool, readyHook });
@@ -158,6 +161,7 @@ module.exports = {
     discover() {
         if (this._discovering) return this._discovering;
         const attempt = (async () => {
+            this.hub._shareDiscovery = true;
             await this.hub.getDiscoveryConfig();
             this.applyEndpoints();
             this.startPollingOnce();
@@ -265,6 +269,7 @@ module.exports = {
     stop() {
         this.stopFlag = true;
         if (this.hub) this.hub.stopPolling();
+        this._polling = false;
         if (this.ws) this.ws.disconnect();
     },
 

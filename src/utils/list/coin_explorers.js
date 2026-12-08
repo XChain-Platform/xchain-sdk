@@ -31,7 +31,8 @@ function buildCoinExplorers(explorer, tier, ExplorerClient, pool) {
             timeout:      explorer.timeout,
             retry:        explorer.retry,
             hooks:        explorer.hooks,
-            pool:         pool
+            pool:         pool,
+            dedupeInFlight: explorer.dedupeInFlight
         }),
         chain
     }));

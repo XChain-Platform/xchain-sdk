@@ -15,6 +15,8 @@
  * XChain Platform SDK - Hub Connector
  *
  * Connects to xchain-hub for service discovery and config resolution
+ * SDK-managed, keyless discovery is shared for 60 seconds, so
+ * getDiscoveryConfig() may return config fetched up to 60 seconds earlier.
  *
  ********************************************************************/
 
@@ -24,7 +26,118 @@ const { hasHttpScheme } = require('../utils/endpoints.js');
 const { agentOptsFor, NETWORK_MAP } = require('./hub/config_envelope.js');
 const { getLogger } = require('../observability/logger.js');
 const { installMethods } = require('../utils/install_methods.js');
+const { cloneConfig, documentIsHidden, initSharedPolling } = require('./hub/shared_state.js');
 const log = getLogger('xchain-sdk:hub');
+
+const DISCOVERY_CACHE_TTL = 60000;
+const discoveryCache = new Map();
+const discoveryMethods = new WeakMap();
+const pollGroups = new Map();
+let privatePollId = 0;
+let discoveryMethodId = 0;
+let uncachedDiscovery = null;
+let sharedDiscoveryMethod = null;
+
+function discoveryKey(hub) {
+    if (!hub || hub.apiKey || !Array.isArray(hub.urls) || hub.urls.length === 0 ||
+        typeof hub.getDiscoveryConfig !== 'function') return null;
+    let pool = hub._pool || {};
+    if (pool.httpAgent || pool.httpsAgent || pool.ca) return null;
+    let methodId = discoveryMethods.get(hub.getDiscoveryConfig);
+    if (!methodId) {
+        methodId = ++discoveryMethodId;
+        discoveryMethods.set(hub.getDiscoveryConfig, methodId);
+    }
+    return methodId + '\n' + hub.timeout + '\n' + hub.urls.join('\n');
+}
+
+function snapshotDiscovery(hub, configs) {
+    return {
+        configs: cloneConfig(configs),
+        lastFetch: hub.lastFetch,
+        lastSeq: hub.lastSeq,
+        lastWatermark: hub.lastWatermark,
+        lastGoodIdx: hub._lastGoodIdx,
+        watermarkEndpointIdx: hub._watermarkEndpointIdx
+    };
+}
+
+function applyDiscoverySnapshot(hub, snapshot) {
+    hub.configs = cloneConfig(snapshot.configs);
+    hub.lastFetch = snapshot.lastFetch;
+    hub.lastSeq = snapshot.lastSeq;
+    hub.lastWatermark = snapshot.lastWatermark;
+    hub._lastGoodIdx = snapshot.lastGoodIdx;
+    hub._watermarkEndpointIdx = snapshot.watermarkEndpointIdx;
+    return hub.configs;
+}
+
+function liveHubs(group) {
+    let hubs = [];
+    for (const ref of Array.from(group.refs)) {
+        let hub = ref.deref();
+        if (hub) hubs.push(hub);
+        else group.refs.delete(ref);
+    }
+    return hubs;
+}
+
+function updateGroupTimers(group, timer) {
+    group.timer = timer;
+    for (const hub of liveHubs(group)) hub._pollTimer = timer;
+}
+
+function destroyPollGroup(group) {
+    if (group.timer) clearInterval(group.timer);
+    updateGroupTimers(group, null);
+    if (group.visibilityHandler && typeof document !== 'undefined' && document.removeEventListener)
+        document.removeEventListener('visibilitychange', group.visibilityHandler);
+    pollGroups.delete(group.key);
+}
+
+async function pollGroup(group) {
+    if (group.inFlight || documentIsHidden()) return;
+    let hubs = liveHubs(group);
+    if (hubs.length === 0) {
+        destroyPollGroup(group);
+        return;
+    }
+
+    group.inFlight = true;
+    try {
+        let leader = hubs[0];
+        await sharedDiscovery(leader, true);
+        for (let i = 1; i < hubs.length; i++)
+            await sharedDiscovery(hubs[i]);
+        for (const hub of hubs) {
+            try {
+                if (hub._pollCallback) hub._pollCallback(hub.configs);
+            } catch (err) {
+                log.warn('Hub poll callback failed:', err);
+            }
+        }
+    } catch (err) {
+        log.warn('Hub poll failed:', err);
+    } finally {
+        group.inFlight = false;
+    }
+}
+
+function startGroupTimer(group) {
+    if (group.timer || documentIsHidden() || liveHubs(group).length === 0) return;
+    let timer = setInterval(() => pollGroup(group), group.interval);
+    if (timer.unref) timer.unref();
+    updateGroupTimers(group, timer);
+}
+
+const pollFinalizer = typeof FinalizationRegistry === 'function'
+    ? new FinalizationRegistry(({ groupKey, ref }) => {
+        let group = pollGroups.get(groupKey);
+        if (!group) return;
+        group.refs.delete(ref);
+        if (liveHubs(group).length === 0) destroyPollGroup(group);
+    })
+    : null;
 
 
 class HubConnector {
@@ -86,6 +199,7 @@ class HubConnector {
         // Polling
         this.pollInterval = options.hubPollInterval || 60000; // 60 seconds
         this._pollTimer   = null;
+        initSharedPolling(this);
     }
 
     // Ping the hub (tries each endpoint in order)
@@ -190,30 +304,93 @@ class HubConnector {
 
     // Start polling for config updates
     startPolling(callback) {
-        if (this._pollTimer) return;
-        this._pollTimer = setInterval(async () => {
-            try {
-                await this.getDiscoveryConfig();
-                if (callback) callback(this.configs);
-            } catch (err) {
-                // Silently continue: hub unavailability during polling is non-fatal
-                log.warn('Hub poll failed:', err);
+        if (this._pollGroupKey) return;
+        this._pollCallback = callback || null;
+
+        let sharedKey = discoveryKey(this);
+        let groupKey = (sharedKey || ('private:' + (++privatePollId))) + '\n' + this.pollInterval;
+        let group = pollGroups.get(groupKey);
+        if (!group) {
+            group = {
+                key: groupKey,
+                interval: this.pollInterval,
+                refs: new Set(),
+                timer: null,
+                inFlight: false,
+                visibilityHandler: null
+            };
+            if (typeof document !== 'undefined' && document.addEventListener) {
+                group.visibilityHandler = () => {
+                    if (documentIsHidden()) {
+                        if (group.timer) clearInterval(group.timer);
+                        updateGroupTimers(group, null);
+                    } else {
+                        startGroupTimer(group);
+                    }
+                };
+                document.addEventListener('visibilitychange', group.visibilityHandler);
             }
-        }, this.pollInterval);
-        // Don't prevent process exit
-        if (this._pollTimer.unref) this._pollTimer.unref();
+            pollGroups.set(groupKey, group);
+        }
+
+        let ref = typeof WeakRef === 'function' ? new WeakRef(this) : { deref: () => this };
+        this._pollGroupKey = groupKey;
+        this._pollRef = ref;
+        group.refs.add(ref);
+        if (pollFinalizer) pollFinalizer.register(this, { groupKey, ref }, ref);
+        startGroupTimer(group);
+        this._pollTimer = group.timer;
     }
 
     // Stop polling
     stopPolling() {
-        if (this._pollTimer) {
-            clearInterval(this._pollTimer);
-            this._pollTimer = null;
-        }
+        let group = this._pollGroupKey && pollGroups.get(this._pollGroupKey);
+        if (pollFinalizer && this._pollRef) pollFinalizer.unregister(this._pollRef);
+        if (group && this._pollRef) group.refs.delete(this._pollRef);
+        this._pollTimer = null;
+        this._pollCallback = null;
+        this._pollGroupKey = null;
+        this._pollRef = null;
+        if (group && liveHubs(group).length === 0) destroyPollGroup(group);
     }
 
 }
 
+async function sharedDiscovery(hub, force = false) {
+    let key = discoveryKey(hub);
+    let fetchDiscovery = () => hub.getDiscoveryConfig === sharedDiscoveryMethod
+        ? uncachedDiscovery.call(hub)
+        : hub.getDiscoveryConfig();
+    if (!key) return fetchDiscovery();
+
+    let now = Date.now();
+    let entry = discoveryCache.get(key);
+    if (entry && (entry.pending || (!force && entry.expiresAt > now))) {
+        let snapshot = await entry.promise;
+        return applyDiscoverySnapshot(hub, snapshot);
+    }
+
+    entry = { pending: true, expiresAt: 0, promise: null };
+    entry.promise = fetchDiscovery().then((configs) => {
+        let snapshot = snapshotDiscovery(hub, configs);
+        entry.pending = false;
+        entry.expiresAt = Date.now() + DISCOVERY_CACHE_TTL;
+        return snapshot;
+    }).catch((err) => {
+        if (discoveryCache.get(key) === entry) discoveryCache.delete(key);
+        throw err;
+    });
+    discoveryCache.set(key, entry);
+    let snapshot = await entry.promise;
+    return applyDiscoverySnapshot(hub, snapshot);
+}
+
 installMethods(HubConnector.prototype, require('./hub/config_sync.js'));
+uncachedDiscovery = HubConnector.prototype.getDiscoveryConfig;
+sharedDiscoveryMethod = function () {
+    if (!this._shareDiscovery) return uncachedDiscovery.call(this);
+    return sharedDiscovery(this);
+};
+HubConnector.prototype.getDiscoveryConfig = sharedDiscoveryMethod;
 
 module.exports = HubConnector;

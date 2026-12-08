@@ -195,7 +195,7 @@ module.exports = {
     },
 
     async findConfirmedSend(invoice, payer) {
-        const res = await this.explorer.getSends(invoice.payTo, 'destination', { limit: 100 });
+        const res = await this.explorer.getSends(invoice.payTo, 'destination', { limit: 100, legs: 'all' });
         const rows = (res && res.data) || [];
         for (const row of rows) {
             if (row.source !== payer) continue;
@@ -284,7 +284,7 @@ module.exports = {
         const tail = this._depositLocks.get(payer) || Promise.resolve();
         const run = tail.then(async () => {
             const rows = await fetchAllRows(
-                (o) => this.explorer.getSends(this.deposit.depositAddress, 'destination', o),
+                (o) => this.explorer.getSends(this.deposit.depositAddress, 'destination', Object.assign({}, o, { legs: 'all' })),
                 100,
                 (row) => row.action_index,
             );

@@ -33,6 +33,79 @@ const { HTTP_MAX_CONTENT_BYTES, isResponseTooLarge } = require('../http_limits.j
 // later response has replaced the client-wide record.
 const bodyFreshness = new WeakMap();
 
+const HEADER_GROUPS = new Set(['common', 'delete', 'get', 'head', 'post', 'put', 'patch', 'options']);
+
+function cloneParsedBody(value, seen = new Map()) {
+    if (value === null || typeof value !== 'object') return value;
+    if (seen.has(value)) return seen.get(value);
+    if (typeof Buffer !== 'undefined' && Buffer.isBuffer(value)) return Buffer.from(value);
+    if (value instanceof Date) return new Date(value.getTime());
+    if (value instanceof ArrayBuffer) return value.slice(0);
+    if (ArrayBuffer.isView(value)) return new value.constructor(value);
+
+    const copy = Array.isArray(value) ? [] : {};
+    seen.set(value, copy);
+    for (const key of Object.keys(value)) copy[key] = cloneParsedBody(value[key], seen);
+    return copy;
+}
+
+function cloneBodyWithFreshness(body) {
+    const copy = cloneParsedBody(body);
+    const freshness = body && typeof body === 'object' ? bodyFreshness.get(body) : null;
+    if (freshness && copy && typeof copy === 'object') bodyFreshness.set(copy, freshness);
+    return copy;
+}
+
+function applyHeaders(target, headers) {
+    if (!headers || typeof headers !== 'object') return;
+    const values = typeof headers.toJSON === 'function' ? headers.toJSON() : headers;
+    for (const [name, value] of Object.entries(values)) {
+        if (value === undefined || value === null) continue;
+        target[String(name).toLowerCase()] = Array.isArray(value) ? value.map(String).join(', ') : String(value);
+    }
+}
+
+function getHeaderKey(client) {
+    const defaults = client.defaults && client.defaults.headers || {};
+    const headers = {};
+    applyHeaders(headers, defaults.common);
+    applyHeaders(headers, defaults.get);
+    for (const [name, value] of Object.entries(defaults)) {
+        if (!HEADER_GROUPS.has(String(name).toLowerCase())) applyHeaders(headers, { [name]: value });
+    }
+    return Object.keys(headers).sort().map(name => [name, headers[name]]);
+}
+
+async function performGet(self, url, opts, params) {
+    let onRetry = self.hooks.onRetry ? (attempt, delay, err) => {
+        self.hooks.onRetry({ service: 'explorer', method: 'GET', url, attempt, delay, error: err.message, status: err.response ? err.response.status : null });
+    } : null;
+
+    const retryConfig = (self.retry === false || (opts && opts.noRetry)) ? { maxRetries: 0 } : self.retry;
+
+    try {
+        return await withRetry(async () => {
+            if (self.hooks.onRequest)
+                self.hooks.onRequest({ service: 'explorer', method: 'GET', url });
+            try {
+                const response = await self.client.get(url, { params });
+                if (self.hooks.onResponse)
+                    self.hooks.onResponse({ service: 'explorer', method: 'GET', url, status: response.status });
+                self.recordFreshness(response);
+                return response.data;
+            } catch (err) {
+                if (self.hooks.onError)
+                    self.hooks.onError({ service: 'explorer', method: 'GET', url, error: err.message });
+                if (isRetryable(err)) throw err;
+                self.handleError(err, url);
+            }
+        }, retryConfig, onRetry);
+    } catch (err) {
+        if (err instanceof SDKExplorerError) throw err;
+        self.handleError(err, url);
+    }
+}
+
 module.exports = {
     // (Re)build the axios client + keep-alive agent for the current target.
     // Picks an https agent for https bases (axios ignores httpAgent on https),
@@ -90,6 +163,7 @@ module.exports = {
         let params = {};
         if (opts.page !== undefined)        params.page = opts.page;
         if (opts.limit !== undefined)       params.limit = opts.limit;
+        if (opts.legs !== undefined)        params.legs = opts.legs;
         if (opts.sortorder !== undefined)   params.sortorder = opts.sortorder;
         if (opts.start !== undefined)       params.start = opts.start;
         if (opts.length !== undefined)      params.length = opts.length;
@@ -110,44 +184,24 @@ module.exports = {
 
     async get(path, opts = {}) {
         if (this._readyHook) await this._readyHook();
-        let url = '/' + this.coin + '/api' + path;
-        let self = this;
+        const url = '/' + this.coin + '/api' + path;
+        const params = this.buildParams(opts);
+        if (!this.dedupeInFlight) return performGet(this, url, opts, params);
 
-        let onRetry = this.hooks.onRetry ? (attempt, delay, err) => {
-            // `status` lets a hook tell a rate limit from a 5xx without parsing
-            // the message; null for a transport error that never got a response.
-            this.hooks.onRetry({ service: 'explorer', method: 'GET', url, attempt, delay, error: err.message, status: err.response ? err.response.status : null });
-        } : null;
-
-        // Disable retry if retry === false, or per-call via opts.noRetry (used by
-        // best-effort callers like ticker compaction that must fail fast and fall
-        // back rather than block on backoff). noRetry is not a query param, so
-        // buildParams (whitelist) ignores it.
-        let retryConfig = (this.retry === false || (opts && opts.noRetry)) ? { maxRetries: 0 } : this.retry;
-
-        try {
-            return await withRetry(async () => {
-                if (self.hooks.onRequest)
-                    self.hooks.onRequest({ service: 'explorer', method: 'GET', url });
-                try {
-                    let response = await self.client.get(url, { params: self.buildParams(opts) });
-                    if (self.hooks.onResponse)
-                        self.hooks.onResponse({ service: 'explorer', method: 'GET', url, status: response.status });
-                    self.recordFreshness(response);
-                    return response.data;
-                } catch (err) {
-                    if (self.hooks.onError)
-                        self.hooks.onError({ service: 'explorer', method: 'GET', url, error: err.message });
-                    // Re-throw raw error so withRetry can inspect retryability; wrap only when not retryable
-                    if (isRetryable(err)) throw err;
-                    self.handleError(err, url);
-                }
-            }, retryConfig, onRetry);
-        } catch (err) {
-            // After all retries, wrap any raw (non-SDK) error into a typed SDKExplorerError
-            if (err instanceof SDKExplorerError) throw err;
-            self.handleError(err, url);
+        const fullUrl = this.client.getUri({ method: 'get', url, params });
+        const key = JSON.stringify(['GET', fullUrl, getHeaderKey(this.client)]);
+        let entry = this._inFlightGets.get(key);
+        if (!entry) {
+            entry = { callers: 0, promise: performGet(this, url, opts, params) };
+            this._inFlightGets.set(key, entry);
+            const clear = () => {
+                if (this._inFlightGets.get(key) === entry) this._inFlightGets.delete(key);
+            };
+            entry.promise.then(clear, clear);
         }
+        entry.callers += 1;
+        const body = await entry.promise;
+        return entry.callers > 1 ? cloneBodyWithFreshness(body) : body;
     },
 
     // POST twin of get, for the batch reads: the same ready hook, retry

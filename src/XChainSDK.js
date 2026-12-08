@@ -107,6 +107,7 @@ function linkAuthExplorer(sdk) {
                 hooks: options.hooks || {},
                 retry: options.retry !== undefined ? options.retry : {},
                 pool: options.pool || {},
+                dedupeInFlight: options.dedupeInFlight !== false,
             },
             enumerable: false,
             configurable: true,
@@ -256,6 +257,9 @@ class XChainSDK {
         }
 
         this.initClients(options);
+        for (const explorer of [this.explorer, this.exactQuoteExplorer]) {
+            if (explorer) explorer.dedupeInFlight = options.dedupeInFlight !== false;
+        }
         linkAuthExplorer(this);
     }
 

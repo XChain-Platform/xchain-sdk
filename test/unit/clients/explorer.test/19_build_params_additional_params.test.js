@@ -44,6 +44,10 @@ describe('ExplorerClient', function () {
             });
             expect(r).to.have.property('data');
         });
+
+        it('forwards legs and drops unknown keys', function () {
+            expect(client.buildParams({ legs: 'all', unknown: 'drop-me' })).to.deep.equal({ legs: 'all' });
+        });
     });
 });
 
