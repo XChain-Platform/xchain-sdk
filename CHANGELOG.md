@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The airdrop recipient cap is exported on the activation constant surface and pinned by value to the indexer gate.
+- Contract templates are re-embedded after validation and escrow documentation fixes.
 - Re-embedded the escrow contract template from xchain-contracts.
 
 ### Fixed
