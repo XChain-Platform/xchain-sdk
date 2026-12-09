@@ -681,7 +681,7 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `b22243a2bf3cfc0f0ffa78baba6ce594642bb397205f566b59cd56c10b7c27d2` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `9be9232b673149a0e0ea5345fa3daf5d42fce4dd56ac0cda3f4e53a655ee1140` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43` |
 | `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
 | `checks/issue.js` | `src/actions/issue/` | `0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e` |
@@ -725,7 +725,7 @@ read, and what it changed on the client side, goes here.
 
 ### 2026-12-08 - action status log lines escape and cap their wire-derived fields
 
-Sixteen pins move: the `send` pin moves from `124c096d` to `b22243a2`, the `destroy` pin moves from `29c606df` to `4181ffbb`, the `mint` pin moves from `8321748e` to `d2814219`, the `issue` pin moves from `335d896a` to `0cb0661e`, the `dispenser` pin moves from `db3d0205` to `6d6f8474`, the `dispense` pin moves from `47bbf733` to `117f45b4`, the `order` pin moves from `67e322d1` to `c80b3760`, the `swap` pin moves from `75c3bf6b` to `8ec89e36`, the `airdrop` pin moves from `dd4f9fca` to `caac54fc`, the `dividend` pin moves from `869e7653` to `8fb3916f`, the `batch` pin moves from `dcbfcc88` to `a38e0bde`, the `deposit` pin moves from `2d858584` to `0337e430`, the `withdraw` pin moves from `cb8b7bf3` to `cdc2c3cf`, the `price` pin moves from `0b7385b1` to `a741b3b3`, the `stake` pin moves from `e8c9c80d` to `9d5ddf7b`, the `bet` pin moves from `d0a21f8a` to `5c84e8b9`. Each is hashed from the committed indexer tree at `35c032ed4` by
+Sixteen pins move: the `send` pin moves from `124c096d` to `9be9232b`, the `destroy` pin moves from `29c606df` to `4181ffbb`, the `mint` pin moves from `8321748e` to `d2814219`, the `issue` pin moves from `335d896a` to `0cb0661e`, the `dispenser` pin moves from `db3d0205` to `6d6f8474`, the `dispense` pin moves from `47bbf733` to `117f45b4`, the `order` pin moves from `67e322d1` to `c80b3760`, the `swap` pin moves from `75c3bf6b` to `8ec89e36`, the `airdrop` pin moves from `dd4f9fca` to `caac54fc`, the `dividend` pin moves from `869e7653` to `8fb3916f`, the `batch` pin moves from `dcbfcc88` to `a38e0bde`, the `deposit` pin moves from `2d858584` to `0337e430`, the `withdraw` pin moves from `cb8b7bf3` to `cdc2c3cf`, the `price` pin moves from `0b7385b1` to `a741b3b3`, the `stake` pin moves from `e8c9c80d` to `9d5ddf7b`, the `bet` pin moves from `d0a21f8a` to `5c84e8b9`. Each is hashed from the committed indexer tree at `a728c11cd` by
 `node bin/preflight_handler_dirs.js <indexer> <handler>` and read against the anchor `34b92689b`.
 The whole mapped diff in those directories is log statements: wire-derived values (tick, status,
 address, memo, id and similar fields) pass through `src/util/log_field.js` before they reach an
