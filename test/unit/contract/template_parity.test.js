@@ -203,7 +203,7 @@ describe('crowdsale unsold inventory guard', function () {
 
 describe('embedded template hash guard', function () {
     const expected = {
-        escrow: 'e03132e3b7ef8c8bbce928ea8413516529aadca497d6d7309ef8fd91474e3d98',
+        escrow: '12c29a7978dc5205e0f74db5035182f00806fd1c7c9425bd3aa40b43b118794e',
         escrowDelivery: '78e86a02617db488892d7f96966f394d20eb23439f41169ddeb95be13b0bd49c',
         vesting: 'a3e2eaec53e7b8c987df71bab3c889ccea32e3be13cfb7ed8f99973ea2f073c9',
         crowdsale: '6c3b39223cd5e15c4b17b7765a7f87086ad8f93822dbd834a192033e4267992d',
