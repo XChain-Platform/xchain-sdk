@@ -17,6 +17,8 @@
  * drifted: the root reached 0.12.0 while mcp/package.json sat at 0.11.0 with
  * its dependency on the SDK pinned '^0.11.0' and the lockfile at 0.11.0 on
  * both of its version fields.
+ * Cover the MCP lock's manifest and resolved SDK entry because it drifted
+ * again at 1.0.0 while only the root lock was checked.
  *
  * The dependency range is the half that makes this more than a cosmetic label.
  * A caret range on a 0.x version does NOT cross the minor, so '^0.11.0'
@@ -65,6 +67,7 @@ describe('published packages carry ONE version', function(){
     const root = read('package.json');
     const mcp  = read('mcp/package.json');
     const lock = read('package-lock.json');
+    const mcpLock = read('mcp/package-lock.json');
 
     it('the caret rule this test relies on is the real one', function(){
         // Guards the guard: the exact case that was missed in the wild.
@@ -81,7 +84,9 @@ describe('published packages carry ONE version', function(){
             'package.json':                 root.version,
             'mcp/package.json':             mcp.version,
             'package-lock.json .version':   lock.version,
-            'package-lock.json packages[""]': lock.packages[''].version
+            'package-lock.json packages[""]': lock.packages[''].version,
+            'mcp/package-lock.json .version': mcpLock.version,
+            'mcp/package-lock.json packages[""]': mcpLock.packages[''].version
         };
         const distinct = [...new Set(Object.values(seen))];
         expect(distinct, 'one version across every manifest, got ' + JSON.stringify(seen))
@@ -96,6 +101,16 @@ describe('published packages carry ONE version', function(){
         expect(caretAdmits(range, root.version),
             'mcp depends on ' + SDK_NAME + '@' + range + ' which does NOT admit the published ' +
             root.version + '; bump the range with the version')
+            .to.equal(true);
+    });
+
+    it('the MCP lock installs the dependency range its manifest declares', function(){
+        const range = mcp.dependencies[SDK_NAME];
+        const lockedRange = mcpLock.packages[''].dependencies[SDK_NAME];
+        const installed = mcpLock.packages['node_modules/' + SDK_NAME].version;
+        expect(lockedRange, 'dependency range drifted; regenerate mcp/package-lock.json').to.equal(range);
+        expect(caretAdmits(range, installed),
+            'locked SDK ' + installed + ' is outside ' + range + '; regenerate mcp/package-lock.json')
             .to.equal(true);
     });
 });

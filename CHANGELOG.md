@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Re-embedded the escrow contract template from xchain-contracts.
 
+### Fixed
+- The MCP lock resolves the published SDK version and the parity guard checks both declared and resolved lock versions.
+
 ## [1.0.1] - 2026-12-06
 
 ### Fixed
