@@ -252,9 +252,9 @@ jobs:
       - name: Check out the re-taken SDK suite-title pin
         uses: actions/checkout@v4
         with:
-          # Re-taken 2026-12-08 at the develop head after required explorer path
-          # segments and deterministic timeout-budget coverage renamed suites.
-          ref: e2930f3ff3bfbaff591dc42fbf41cef9406aec56
+          # Re-taken 2026-12-09 at the develop head after the lifecycle suite was
+          # split into a caller-options file, which the pin compare reads as a drop.
+          ref: 22f37219df3ebdc6369e37c75610290c409b261e
           path: suite-title-pins/sdk/xchain-sdk
 
       - name: Use Node.js 22
