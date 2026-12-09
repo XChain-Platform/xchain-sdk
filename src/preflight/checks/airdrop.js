@@ -24,12 +24,10 @@
 
 'use strict';
 
-const { FINDING_CODES, activationThreshold, activeAtHeight, describeActivation } = require('../constants.js');
+const { FINDING_CODES, AIRDROP_MAX_LEGS, activationThreshold, activeAtHeight, describeActivation } = require('../constants.js');
 const numeric = require('../numeric.js');
 const { actionRecord } = require('../resolvers.js');
 const { declareRepresentability, tokenDecimals, checkAmountField, checkAmountParses } = require('./amount_format.js');
-
-const AIRDROP_MAX_LEGS = 10;
 
 function airdropLegCount(ctx) {
     return Array.isArray(ctx.parsed && ctx.parsed.legs) ? ctx.parsed.legs.length : 1;

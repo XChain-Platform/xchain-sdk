@@ -28,6 +28,8 @@ const XChainSDK = require('../../../../src/XChainSDK/index.js');
 const coins = require('../../../../src/coins');
 const { MAINNET_LAUNCH_TIME } = require('../../../../src/protocol/mainnet_launch.js');
 
+const COMPRESSED_PUBKEY = '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
+
 function composeStub(network, overrides) {
     const calls = [];
     return Object.assign({
@@ -99,6 +101,34 @@ function registerNativeFeeTests() {
         const res = await compose(client);
         expect(res.isError).to.equal(true);
         expect(made[0].calls.some((c) => c[0] === 'encodeTx')).to.equal(false);
+    });
+}
+
+function registerRawCompressedKeyTests() {
+    it('sends a raw compressed key through the real SDK encoder path', async () => {
+        let sdk;
+        let dispatched;
+        const destination = coins.getCoinConfig('LTC', 'regtest').addresses.FEE_DESTINATION;
+        const client = await connectWith((network) => {
+            sdk = new XChainSDK({ network, explorerUrl: 'explorer.test', explorerPort: 8080,
+                encoderUrl: 'http://encoder.test:3000', retry: false });
+            sinon.stub(sdk, 'nativeFeeOutputs').resolves([]);
+            sinon.stub(sdk.encoder, 'rpc').callsFake(async (method, params) => {
+                dispatched = { method, params };
+                return { psbt: 'beef', encoding: 'OP_RETURN' };
+            });
+            sinon.spy(sdk, 'encodeTx');
+            return sdk;
+        });
+        const res = await compose(client, { pubkey: COMPRESSED_PUBKEY,
+            params: { tick: 'TOK', amount: '5', destination } });
+        expect(res.isError, JSON.stringify(res.content)).to.not.equal(true);
+        expect(sdk.encodeTx.firstCall.args[0]).to.deep.equal({
+            pubkey: COMPRESSED_PUBKEY, data: 'SEND|0|TOK|5|' + destination
+        });
+        expect(dispatched.method).to.equal('create_tx');
+        expect(dispatched.params.pubkey).to.equal(COMPRESSED_PUBKEY);
+        expect(dispatched.params).to.not.have.property('utxos');
     });
 }
 
@@ -229,6 +259,7 @@ function registerUnsupportedCarrierTests() {
 
 describe('MCP compose_action runs the submit-path checks before the encoder', () => {
     registerNativeFeeTests();
+    registerRawCompressedKeyTests();
     registerHaltGateTests();
     registerLaunchGateTests();
     registerUnsupportedCarrierTests();
