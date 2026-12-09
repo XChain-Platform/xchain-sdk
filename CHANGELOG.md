@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Re-embedded the escrow contract template from xchain-contracts.
 
 ### Fixed
+- Preflight coalescing uses sorted type-tagged reservation identities instead of ambiguous delimiter joins.
 - MCP compose preserves raw-key funding through SDK address resolution, and balance filters require query and type together.
 - The MCP lock resolves the published SDK version and the parity guard checks both declared and resolved lock versions.
 

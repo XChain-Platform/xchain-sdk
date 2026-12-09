@@ -152,6 +152,10 @@
       "test/unit/protocol/multi_leg_formats.test/05_multi_leg_round_trip.test.js",
       "test/unit/protocol/multi_leg_formats.test/06_indexer_leg_extraction_conformance.test.js"
     ],
+    "test/unit/preflight/lifecycle.test.js": [
+      "test/unit/preflight/lifecycle.test.js",
+      "test/unit/preflight/lifecycle_caller_options.test.js"
+    ],
     "test/unit/preflight/tier1/batch_tier1.test.js": [
       "test/unit/preflight/tier1/batch_tier1.test.js",
       "test/unit/preflight/tier1/batch_tier1.test/01_a_refused_sub_action_is_a_clear_answer.test.js",
