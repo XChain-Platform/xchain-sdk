@@ -38,6 +38,7 @@ const NftHelpers         = require('./src/actions/nft.js');
 const ProjectHelpers     = require('./src/actions/project.js');
 const ControllerHelpers  = require('./src/actions/controller.js');
 const VoteHelpers        = require('./src/actions/vote.js');
+const SlashHelpers       = require('./src/actions/slash.js');
 const { buildKeyProof }  = require('./src/XChainSDK/action_shorthands.js');
 const UTXOCache        = require('./src/carrier/utxo_cache.js');
 const MuSig2           = require('./src/cosigner/musig2.js');
@@ -101,6 +102,7 @@ module.exports = {
     ProjectHelpers,
     ControllerHelpers,
     VoteHelpers,
+    SlashHelpers,
     buildKeyProof,
     UTXOCache,
     MuSig2,

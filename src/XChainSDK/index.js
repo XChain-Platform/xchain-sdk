@@ -33,6 +33,7 @@ const NftHelpers     = require('../actions/nft.js');
 const ProjectHelpers = require('../actions/project.js');
 const ControllerHelpers = require('../actions/controller.js');
 const VoteHelpers    = require('../actions/vote.js');
+const SlashHelpers   = require('../actions/slash.js');
 const BettingHelpers = require('../actions/betting.js');
 const AttestationHelpers = require('../actions/attestation.js');
 const CheckpointVerifier = require('../checkpoint.js');
@@ -140,6 +141,9 @@ function initializeActionHelpers(sdk) {
     // Submit-flow recipes live on sdk.workflows (createPoll, castBallot,
     // delegateVote). Spec: protocol/actions/VOTE.md.
     sdk.voting     = new VoteHelpers();
+    // Equivocation-proof builder for SLASH v0: derives CAPABILITY from the EQUIV
+    // header and verifies both signatures. Spec: protocol/actions/slash.md.
+    sdk.slashing   = new SlashHelpers();
     // Betting (parimutuel markets) helpers: pure builders for BET v0
     // (create market), v1 (cancel), v2 (place bet), v3 (resolve), v4 (edit
     // membership lists), plus the DETAILS market-definition schema, its base64
