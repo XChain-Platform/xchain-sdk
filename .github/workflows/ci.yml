@@ -252,9 +252,9 @@ jobs:
       - name: Check out the re-taken SDK suite-title pin
         uses: actions/checkout@v4
         with:
-          # Re-taken 2026-11-29 at the develop head after missing and invalid
-          # multipart assembly reads became immediate typed refusals.
-          ref: 943d64f521c75e58b35929ccabc505cf7fc5964b
+          # Re-taken 2026-12-08 at the develop head after required explorer path
+          # segments and deterministic timeout-budget coverage renamed suites.
+          ref: e2930f3ff3bfbaff591dc42fbf41cef9406aec56
           path: suite-title-pins/sdk/xchain-sdk
 
       - name: Use Node.js 22
