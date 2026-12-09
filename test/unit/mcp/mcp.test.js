@@ -221,6 +221,20 @@ describe('MCP server (read-only)', () => {
         // Unguarded this builds '/attestations/42/undefined', which no route serves.
         expect(created).to.have.lengthOf(0);
     });
+
+    it('get_attestations refuses a type with no query, before reaching the SDK', async () => {
+        for (const query of [undefined, '']) {
+            const { client, created } = await connectedPair();
+            const args = { coin: 'BTC', type: 'address' };
+            if (query !== undefined) args.query = query;
+            const res = await client.callTool({ name: 'get_attestations', arguments: args });
+            expect(res.isError).to.equal(true);
+            const body = JSON.parse(res.content[0].text);
+            expect(body.code).to.equal('INVALID_ARGUMENT');
+            expect(body.error).to.match(/query is required when type is given/);
+            expect(created).to.have.lengthOf(0);
+        }
+    });
 });
 
 describe('MCP server (read-only)', () => {
