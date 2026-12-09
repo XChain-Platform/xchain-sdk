@@ -253,8 +253,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           # Re-taken 2026-12-09 at the develop head after the lifecycle suite was
-          # split into a caller-options file, which the pin compare reads as a drop.
-          ref: 22f37219df3ebdc6369e37c75610290c409b261e
+          # split into a caller-options file, which the pin compare reads as a drop,
+          # and again after the fake-clock deadline tests nested one title under a
+          # describe.
+          ref: 510b411521fd45d131f9af281b57166a8750244c
           path: suite-title-pins/sdk/xchain-sdk
 
       - name: Use Node.js 22
