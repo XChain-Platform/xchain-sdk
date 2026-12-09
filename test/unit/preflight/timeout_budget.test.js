@@ -41,19 +41,6 @@ function unverifiedChecks(report) {
 }
 
 function registerRealClockCases() {
-    it('a numeric string uses the same overall budget', async function () {
-        const budget = 300;
-        const { sdk, calls } = stalledSdk();
-        const r = await sdk.preflight(ACTION,
-            { source: SOURCE, bypassCache: true, preflight: 'report', timeoutMs: String(budget) });
-
-        expect(r.elapsedMs).to.be.at.least(budget - 50);
-        expect(r.elapsedMs).to.be.below(DEFAULT_TIMEOUT_MS / 2);
-        expect(calls.getToken).to.equal(1);
-        expect(calls.getBalances).to.equal(0);
-        expect(unverifiedChecks(r)).to.include('BALANCE_LOOKUP');
-    });
-
     it('a read due after the budget is spent is unverified at once and never sent', async function () {
         const { sdk, calls } = stalledSdk();
         const r = await sdk.preflight(ACTION,
@@ -100,6 +87,21 @@ function registerFakeClockCase() {
             const checks = unverifiedChecks(r);
             expect(checks).to.include('TOKEN_LOOKUP');
             expect(checks).to.include('BALANCE_LOOKUP');
+        });
+
+        it('a numeric string uses the same overall budget', async function () {
+            const budget = 300;
+            const { sdk, calls } = stalledSdk();
+            const pending = sdk.preflight(ACTION,
+                { source: SOURCE, bypassCache: true, preflight: 'report', timeoutMs: String(budget) });
+            await clock.tickAsync(budget * 3);
+            const r = await pending;
+
+            expect(r.elapsedMs).to.be.at.least(budget - 50);
+            expect(r.elapsedMs).to.be.at.most(budget);
+            expect(calls.getToken).to.equal(1);
+            expect(calls.getBalances).to.equal(0);
+            expect(unverifiedChecks(r)).to.include('BALANCE_LOOKUP');
         });
 
         it('the default 4000ms budget bounds the whole run, not each read', async function () {
