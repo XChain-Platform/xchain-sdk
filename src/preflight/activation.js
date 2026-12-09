@@ -124,6 +124,10 @@ const ACTIVATION_MIRRORS = Object.freeze({
 // src/protocol_changes/gates_1.js addGate('...AMOUNT_MAX_INTEGER_DIGITS', 'constant', 42)).
 const AMOUNT_MAX_INTEGER_DIGITS = 42;
 
+// Mirror the AIRDROP leg and tick-list lookup cap (xchain-indexer
+// src/protocol_changes/gates_6.js addGate('...AIRDROP_MAX_LEGS', 'constant', 10)).
+const AIRDROP_MAX_LEGS = 10;
+
 // Pin the activations pre-flight reads that no drift-gated row covers: protocol_changes time
 // rows, each bound by value in test/unit/preflight/checks/activation_splits_mirrored.test.js.
 const DISCLOSURE_MIRRORS = Object.freeze({
@@ -235,6 +239,6 @@ function describeActivationHere(name, sdk) {
 }
 
 module.exports = {
-    ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS,
+    ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS,
     activationThreshold, activeAtHeight, activeByWallClock, describeActivation, describeActivationHere,
 };

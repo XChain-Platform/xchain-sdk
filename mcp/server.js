@@ -202,16 +202,18 @@ function buildServer(options = {}) {
         ({ coin, contract_action_index, page, limit }) => sdkFor(coin).getExecutions(contract_action_index, 'contract', { page, limit }));
 
     /* ── attestations / validators / checkpoints ────────────────────── */
-    tool('get_attestations', 'ATTEST v0 requests + v1 responses, including LLM attestations contracts requested via xchain.attestation.request. Omit BOTH query and type for the unfiltered list; whenever query is given, type names the index it filters on and is required.',
+    tool('get_attestations', 'ATTEST v0 requests + v1 responses, including LLM attestations contracts requested via xchain.attestation.request. Omit BOTH query and type for the unfiltered list; query and type must otherwise be given together.',
         { coin: coinParam, query: z.string().optional(), type: z.enum(['block', 'address', 'contract']).optional(), ...pageOpts },
         ({ coin, query, type, page, limit }) => {
-            // The filtered route is /attestations/{QUERY}/{TYPE} with the type
-            // segment required; the two fields are independently optional here,
-            // so refuse the pair the SDK would render as '/attestations/42/undefined'.
+            // Refuse either incomplete filtered-route pair instead of silently changing routes.
             // registerTool takes a raw Zod shape, so cross-field rules live here.
             if (query && !type)
                 throw Object.assign(
                     new Error('get_attestations: type is required when query is given (one of block, address, contract); omit both for the unfiltered list'),
+                    { code: 'INVALID_ARGUMENT' });
+            if (type && !query)
+                throw Object.assign(
+                    new Error('get_attestations: query is required when type is given; omit both for the unfiltered list'),
                     { code: 'INVALID_ARGUMENT' });
             return sdkFor(coin).getAttestations(query, type, { page, limit });
         });
@@ -346,12 +348,12 @@ function buildServer(options = {}) {
     tool('compose_action', 'Compose an unsigned single-transaction OP_RETURN PSBT for an XChain action. Two-phase or compressed results are refused with ENCODING_TWO_PHASE_UNSUPPORTED; use submit_action for them. Nothing is signed or broadcast. '
         + 'The encoder RESERVES the sender\'s selected UTXOs for about 5 minutes; if the PSBT will not be signed, pass the returned reservation.id to release_reservation to free them.'
         + ' Before mainnet launch, protocol actions on mainnet are refused with MAINNET_NOT_LAUNCHED, as submit_action refuses them.'
-        + (wallet ? ' Defaults to the configured agent wallet\'s pubkey.' : ' Requires pubkey (no wallet is configured).'),
+        + (wallet ? ' Defaults to the configured agent wallet\'s address.' : ' Requires a sender address or raw public key (no wallet is configured).'),
         {
             coin: coinParam,
             action: z.string().describe('ACTION name, e.g. SEND, MINT'),
             params: z.record(z.string(), z.any()).describe('Action parameters'),
-            pubkey: z.string().optional().describe('Sender address/pubkey for UTXO selection' + (wallet ? ' (defaults to the agent wallet)' : ' (required)')),
+            pubkey: z.string().optional().describe('Sender address or raw public key for UTXO selection; raw keys use the encoder network default address type' + (wallet ? ' (defaults to the agent wallet)' : ' (required)')),
         },
         async ({ coin, action, params, pubkey }) => {
             const sender = pubkey || (wallet ? sessionFor(coin).address : null);
