@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Re-embedded the escrow contract template from xchain-contracts.
+
 ## [1.0.1] - 2026-12-06
 
 ### Fixed
