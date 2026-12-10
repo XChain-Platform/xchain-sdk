@@ -85,6 +85,22 @@ commit, not a re-pin back.
 
 **Pins taken at indexer commit:** `34b92689b`
 
+(Not re-anchored 2026-12-09. The `send`, `airdrop`, `dividend` and `batch` pins move to the hashes
+of indexer `8026aaf00`, where the touched-key cap refuses an over-wide fan-out transaction whole;
+the review log below says what was read and which client checks move. The anchor stays on
+`34b92689b`.)
+
+(Not re-anchored 2026-12-08. The `send`, `issue` and `batch` pins move to the hashes of indexer
+`f9acb1ce5`, where resolve-only index reads are scoped to their own async chain and a ledger row
+with an unresolved address halts the block; the review log below says what was read. That commit
+lands on indexer develop paired with this one, so until it does, a run against indexer develop
+reports these three rows as drifted. The anchor stays on `34b92689b`.)
+
+(Not re-anchored 2026-12-06. The `dispenser`, `order` and `swap` pins move to the hashes of
+indexer `da36f7cf6`, where format-2 edits of expired market items are refused behind the expiry
+cap; the review log below records why pre-flight cannot mirror the refusal. The anchor stays on
+`34b92689b`.)
+
 (Not re-anchored 2026-12-03. Nine pins move to the hashes of indexer `dd4ac6918`, where the
 security-pattern hardening lands; the review log below says what was read. The anchor stays on
 `34b92689b`.)
@@ -670,22 +686,22 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `bd576303a558ab81026a8da291d811e8ce9b7662b7a4394c2fb807b36cc7553f` |
-| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `29c606dff03254c95b8843b121c1c9480fe6d5a53ead55d224f8ef08fd309c4e` |
-| `checks/mint.js` | `src/actions/mint/` | `8321748e950c0ee3e0b2fdd3a73105e920c6f37714912d97847024841a918e53` |
-| `checks/issue.js` | `src/actions/issue/` | `898eadd4f550a1e827070bf18a2b67ea6d1ce687cc77ba3942780473801b9c80` |
-| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `85e7214f922c1e705790ff3b16baf13951af03c9f7f54583a2aeb87697077d34` |
-| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `47bbf73350ecabb5883ff38e95014d1836bfaabbbf2f5471d39f49f603ae51a8` |
-| `checks/trading.js` (ORDER) | `src/actions/order/` | `276ac28e828078a97c3743fb6323410a04e63bd690b47392e73fa127214ce9b5` |
-| `checks/trading.js` (SWAP) | `src/actions/swap/` | `964b08e4ca13950082228224e7e6e99be4e86f0f09c6e77e3af306473adce000` |
-| `checks/airdrop.js` | `src/actions/airdrop/` | `dd4f9fca3ac7cb8ff48525993de7eb4ccf50005fe783bd06bcbf0b018134006d` |
-| `checks/dividend.js` | `src/actions/dividend/` | `869e765342b706cac576a8a3d7da7239a66fc1aaeaaec0ecfac8818b7c6b58dc` |
-| `checks/batch.js` | `src/actions/batch/` | `1d550586a19551d646c33fb69eafe1061065e80cc1680cc8a261d53b5ffab3bc` |
-| `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31` |
-| `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af` |
-| `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0b7385b14af8430c951e586eb2ec7955eee24d6189a15a25830cb133548aec62` |
-| `checks/misc.js` (STAKE) | `src/actions/stake/` | `e8c9c80dcd0f38925f9f9cdd4531da662b70b390f843d15d56f0ff71905e4941` |
-| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `d0a21f8a6246efe1495345e007707377b943fa1cfe6729bab72e6392275da99f` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `fdb40425b58b013d0e9126e09ea0c40cfe79a87e46c4168240ac6fdf9f06a4dc` |
+| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43` |
+| `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
+| `checks/issue.js` | `src/actions/issue/` | `0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e` |
+| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4` |
+| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `117f45b4be72f33f10f700cff307cccb52b2d338ccc108699b25b81bd774a61d` |
+| `checks/trading.js` (ORDER) | `src/actions/order/` | `c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734` |
+| `checks/trading.js` (SWAP) | `src/actions/swap/` | `8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7` |
+| `checks/airdrop.js` | `src/actions/airdrop/` | `ac503ce72457e0397267e74c2033eaca3d730e7c556f08c91dc15ae8ec3a0f00` |
+| `checks/dividend.js` | `src/actions/dividend/` | `77676efba94e6056c6636f1a5501d6646d5fc48eb226f4f92025a1d4cfea0cc2` |
+| `checks/batch.js` | `src/actions/batch/` | `a814c08754d778ec0a5a2ce1b61e0dd546a205f71a52d811dfbf1917efff9996` |
+| `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1` |
+| `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f` |
+| `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `a741b3b35a7217253d5eb476e70694e6ac64433dab87f84f3efd7e63e22db191` |
+| `checks/misc.js` (STAKE) | `src/actions/stake/` | `9d5ddf7b0a700cb72e2dd76b76fe5c82fbe56ea1d36696b6beed537607a9b0e1` |
+| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `5c84e8b94a813fbe20a61602fc5e4ea9bb1860f7e0e093093aeecc3455297c2b` |
 
 The mapped custody disclosures are checks/misc.js (DEPOSIT) and
 checks/misc.js (WITHDRAW). The STAKE row covers the capability-stake balance check in
@@ -711,6 +727,136 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-09 - the touched-key cap refuses an over-wide fan-out transaction whole
+
+Four pins move: the `send` pin moves from `9be9232b` to `fdb40425`, the `airdrop` pin moves from
+`caac54fc` to `ac503ce7`, the `dividend` pin moves from `8fb3916f` to `77676efb`, and the `batch`
+pin moves from `a38e0bde` to `a814c087`. Each is hashed from the committed indexer tree at
+`5a98405e4` by `node bin/preflight_handler_dirs.js <indexer> src/actions/<name>/` and read
+against the anchor `34b92689b`. Indexer `8026aaf00` is the only commit since `c504ad82` that
+touches these four directories, and its parent matches `c504ad82` there, so it is the whole
+unreviewed diff. Every new refusal reads `src/consensus/gates/touched_key_cap.js`: the height gate
+`touched_key_cap_activation.TOUCHED_KEY_CAP_ACTIVATION` (gates_7.js; mainnet 981500, BTC:mainnet
+981500, LTC:mainnet 3235500, DOGE:mainnet 6512500, BTC:testnet 166300, LTC:testnet 5162100,
+DOGE:testnet 68166900, bare testnet UNARMED, regtest 0) and the constant
+`MAX_TOUCHED_KEYS_PER_TX` = 1000. The gate is now mirrored as `ACTIVATION_MIRRORS.TOUCHED_KEY_CAP`,
+so this gate binds it by value, and the constant is bound by value in
+`test/unit/preflight/checks/activation_splits_mirrored.test.js`.
+
+- **send.** `index.js` refuses a SEND whose wire legs (`readSendLegs`) number more than the cap as
+  `invalid: SEND (too many legs)`, before any per-leg read. The count is a pure function of the
+  wire, so `checks/touched_key_cap.js` counts legs exactly as `send/legs.js` `pushSendLegs` does
+  and `checks/send.js` raises the refusal as an error at the target height, declaring
+  `TOUCHED_KEY_CAP` when that height is unknown. `prefetch.js` and `settle.js` keep a SEND with
+  malformed destinations on the bulk path above the gate; those legs still fail their format
+  check, so no verdict moves there. CLIENT CHECK MOVES.
+- **batch.** `validate.js` `sendLegCapError` counts the wire legs of every SEND sub-command
+  together, second after the command cap, and refuses the BATCH as `invalid: BATCH (too many legs)`
+  with no database read. `checks/batch.js` mirrors it in the same order: skipped when the command
+  cap already reported, an error where the gate is active from genesis or at a known target height.
+  A BATCH is Tier-1 denylisted, so it never has a quoted target height: it is refused only on
+  regtest, where the gate is active from genesis, and on mainnet and testnet the cap is declared
+  as `TOUCHED_KEY_CAP` instead of refused. CLIENT CHECK MOVES.
+- **airdrop.** `recipients.js` `capAirdropRecipients` judges and expands every leg before any is
+  recorded and refuses the action as `invalid: AIRDROP (too many recipients)` once the legs reach
+  more recipients than the cap. The count is taken before the allow filter, summed over legs, and
+  a leg that fails its own checks adds none. An ADDRESS LIST's size is readable from its
+  `current_list`, but a TICK LIST reaches every current holder of each listed tick and a leg's
+  server-side verdict decides whether it counts at all, so a client count could refuse an action
+  the indexer accepts. `checks/airdrop.js` therefore names the cap in its
+  `AIRDROP_TOTAL_VS_BALANCE` declaration rather than predicting it. The pre-pass reads the same
+  leg verdicts in the same order, so every result under the cap is unchanged. DECLARED, NOT MIRRORED.
+- **dividend.** `index.js` refuses a DIVIDEND whose holder set is wider than the cap as
+  `invalid: DIVIDEND (too many recipients)` with no debit. The holder set resolves server-side, so
+  `checks/dividend.js` names the cap in its `DIVIDEND_DEBIT_TOTAL` declaration. DECLARED, NOT MIRRORED.
+
+`src/actions/sweep/` also gains the cap (`invalid: SWEEP (too many legs)` over settled items) but
+is not a mapped row. Its item count reads balances and escrows, so it would be declared, not mirrored.
+
+**Direction: TIGHTENS, behind a height gate armed for 1.0.2.** Four rows re-pin and the anchor stays.
+
+### 2026-12-08 - action status log lines escape and cap their wire-derived fields
+
+Sixteen pins move: the `send` pin moves from `124c096d` to `9be9232b`, the `destroy` pin moves from `29c606df` to `4181ffbb`, the `mint` pin moves from `8321748e` to `d2814219`, the `issue` pin moves from `335d896a` to `0cb0661e`, the `dispenser` pin moves from `db3d0205` to `6d6f8474`, the `dispense` pin moves from `47bbf733` to `117f45b4`, the `order` pin moves from `67e322d1` to `c80b3760`, the `swap` pin moves from `75c3bf6b` to `8ec89e36`, the `airdrop` pin moves from `dd4f9fca` to `caac54fc`, the `dividend` pin moves from `869e7653` to `8fb3916f`, the `batch` pin moves from `dcbfcc88` to `a38e0bde`, the `deposit` pin moves from `2d858584` to `0337e430`, the `withdraw` pin moves from `cb8b7bf3` to `cdc2c3cf`, the `price` pin moves from `0b7385b1` to `a741b3b3`, the `stake` pin moves from `e8c9c80d` to `9d5ddf7b`, the `bet` pin moves from `d0a21f8a` to `5c84e8b9`. Each is hashed from the committed indexer tree at `a728c11cd` by
+`node bin/preflight_handler_dirs.js <indexer> <handler>` and read against the anchor `34b92689b`.
+The whole mapped diff in those directories is log statements: wire-derived values (tick, status,
+address, memo, id and similar fields) pass through `src/util/log_field.js` before they reach an
+action status line, and five unmapped handler files gain only a final newline. No condition, return value,
+error string, fee or settlement result changes, and `checks/` mirrors none of it. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity.** Sixteen rows re-pin and the anchor stays.
+
+### 2026-12-08 - SEND resolves its touched SMT keys in bulk by canonical name
+
+The `send` pin moves from `e7b4f107` to `124c096d`. It is hashed from the committed indexer
+tree at `a41771631` by `node bin/preflight_handler_dirs.js <indexer> src/actions/send/` and read
+against the anchor `34b92689b`. The whole mapped diff is in `settle.js` `writeLedgerRows`: the
+state-commitment touched set is now filled from one bulk read of canonical address and tick names
+(`db.smtTouchNames`) instead of the raw row address and token info. No validation gate and no
+error string moves, and admission, fees and settlement results are unchanged. `checks/send.js`
+mirrors none of it. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity; the touched key is the stored spelling on both axes.** One row
+re-pins and the anchor stays.
+
+### 2026-12-08 - resolve-only index reads are scoped and an unresolved ledger address halts the block
+
+The `send` pin moves from `bd576303` to `e7b4f107`, the `issue` pin moves from `898eadd4` to
+`335d896a`, and the `batch` pin moves from `1d550586` to `dcbfcc88`. Each is hashed from the
+committed indexer tree at `f9acb1ce5` by `node bin/preflight_handler_dirs.js <indexer> src/actions/<name>/`
+and read against the anchor `34b92689b`. Every other commit in that range that touches these three
+directories (`a4755c1d8`, `561bd85a0`, `33be265e9`, `574e8d9c9` and `5f771285c`) is already reviewed
+below, and indexer develop at `ae479a324` still hashes to the old pins, so `f9acb1ce5` is the whole
+unreviewed diff. It is the same resolve-only lever in a new place:
+
+- **issue.** `index.js` `resolveOnlyGetTokenInfo` runs its `getTokenInfo` inside `runResolveOnly`
+  (`src/db/index_tables/resolve_only.js`) instead of saving, setting and restoring the shared
+  `suppressIndexIdCreation` flag across the await. The read, the null tick for a never-interned
+  name and the gate behind BATCH_ISSUANCE_LIMITS are unchanged. NO CLIENT CHECK MOVES.
+- **batch.** `fees.js` `probeTokenInfo` and `mint_cap.js` `probeTickerId` make the same swap. The
+  token and ticker reads, and the fee and MINT cap they feed, are unchanged. NO CLIENT CHECK MOVES.
+- **send.** `prefetch.js` `loadAddressIds` asks `indexIdCreationSuppressed(db)`, which is the old
+  instance flag OR the new scope. No SEND prefetch runs inside a resolve-only scope (the scope wraps
+  only the token and ticker reads above), so in block processing and in the `/preflight` dry run the
+  predicate answers what the flag answered. NO CLIENT CHECK MOVES.
+
+Outside the mapped directories the same commit clears the instance flag as each block opens, and
+`createLedgerChangeRecord` now throws `LEDGER_ADDRESS_UNRESOLVED` for a non-caret address that fits
+utf8mb3 yet resolved to no id. `rethrowIfInfraFault` re-throws that code, so the block retries and
+no verdict is recorded. A healthy node never reaches it: the dry run behind `/preflight` and
+`/feequote` runs on the transaction-holding instance, where the flag is false and a new address is
+assigned an id. If it ever fires there, the handler throw is answered by `preflightNoVerdict` or
+`feeQuoteNoVerdict` (`valid: null`, `retryable: true`), never as `valid: false`, and
+`classifyNonVerdict` in `tier1.js` reads that as unavailable. There is no verdict for a client
+check to mirror.
+
+**Direction: NEUTRAL for validity; a node whose index state went wrong now halts instead of
+writing a credit with no address behind it.** Three rows re-pin and the anchor stays.
+
+### 2026-12-06 - expired market items reject format-2 edits behind the expiry cap
+
+The `dispenser` pin moves from `85e7214f` to `db3d0205`, the `order` pin moves from
+`276ac28e` to `67e322d1`, and the `swap` pin moves from `964b08e4` to `75c3bf6b`. The hashes
+come from the committed indexer tree at `da36f7cf6`, printed by
+`node bin/check-preflight-drift.js`, and were read against anchor `34b92689b`. The mapped changes
+are the three `validate.js` files. For format 2, after the expiry-cap height gate is active, each
+handler reads the referenced item's effective stored expiration and rejects it when that value is
+less than the including block's `BLOCK_TIME`, with the action-specific `dispenser expired`,
+`order expired` or `swap expired` error.
+
+Pre-flight cannot make the same comparison. `resolvers.js:79-92` fetches a dispenser action and
+passes its record through, including `state.expiration`, but `index.js:280-292` derives only
+`targetHeight` from Tier 1 and exposes no block time or chain-tip time. ORDER and SWAP have neither
+half: `trading.js:217-223` declares cancel/edit reference resolution server-side, and the only
+market-item resolver exported by `resolvers.js:116` is the dispenser resolver. A wall-clock guess
+cannot certify the including block's timestamp and would create a false block at the boundary.
+The focused code-shape test in `test/unit/preflight/checks/market_expiration_visibility.test.js`
+pins these dependencies so gaining either required input forces this verdict to be reviewed.
+NO CLIENT CHECK MOVES.
+
+**Direction: WIDENS format-2 rejection after expiry once the height gate is active.** Three rows
+re-pin and the anchor stays.
 
 ### 2026-12-04 - STAKE and DELEGATE key claims carry a key proof behind STAKE_KEY_PROOF
 

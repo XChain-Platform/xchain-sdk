@@ -29,7 +29,7 @@
 const { expect } = require('chai');
 const Utility    = require('../../../src/utils/utility.js');
 const Validator  = require('../../../src/protocol/validator.js');
-const XChainSDK  = require('../../../src/XChainSDK.js');
+const XChainSDK  = require('../../../src/XChainSDK/index.js');
 
 // Checksum-valid regtest addresses (hash160 of 0x01 bytes, same family as the
 // LIST address tests) and single-letter case flips that break the checksum.

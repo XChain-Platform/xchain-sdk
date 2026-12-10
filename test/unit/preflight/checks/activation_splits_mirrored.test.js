@@ -9,7 +9,8 @@
 const { expect } = require('chai');
 const fs = require('fs');
 const path = require('path');
-const { ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, describeActivation }
+const { ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS, MAX_TOUCHED_KEYS_PER_TX,
+    describeActivation }
     = require('../../../../src/preflight/activation.js');
 const { checkCommandCap } = require('../../../../src/preflight/checks/batch.js');
 const { siblingCheckout, skipOrFail } = require('../../../helpers/sibling_checkout.js');
@@ -57,14 +58,7 @@ function changeRowColumns(file, name) {
     });
 }
 
-// Fail under XCHAIN_REQUIRE_SIBLINGS=1 and refuse a symlink into a live main checkout, like every sibling guard.
-function indexerRowsSuite() {
-    before(function () {
-        const verdict = siblingCheckout(__dirname, INDEXER);
-        if (!skipOrFail(this, verdict, 'the disclosure-mirror value guard against xchain-indexer protocol_changes')) return;
-        indexerDir = verdict.path;
-    });
-
+function registerIndexerConstantRowsTests() {
     it('amount representability table matches the addGate row', function () {
         const src = read('gates_1.js');
         const marker = "AMOUNT_REPRESENTABILITY_ACTIVATION', 'time', {";
@@ -81,6 +75,33 @@ function indexerRowsSuite() {
         expect(hit, 'AMOUNT_MAX_INTEGER_DIGITS constant row in gates_1.js').to.not.equal(null);
         expect(Number(hit[1])).to.equal(AMOUNT_MAX_INTEGER_DIGITS);
     });
+
+    it('the AIRDROP leg cap matches its constant row', function () {
+        const src = read('gates_6.js');
+        const marker = "AIRDROP_MAX_LEGS', 'constant'";
+        expect(src.split(marker), 'AIRDROP_MAX_LEGS constant row appears exactly once in gates_6.js')
+            .to.have.length(2);
+        const hit = /AIRDROP_MAX_LEGS', 'constant', (\d+)\)/.exec(src);
+        expect(hit, 'AIRDROP_MAX_LEGS constant row in gates_6.js').to.not.equal(null);
+        expect(Number(hit[1])).to.equal(AIRDROP_MAX_LEGS);
+    });
+
+    it('the touched-key cap matches its constant row', function () {
+        const hit = /MAX_TOUCHED_KEYS_PER_TX', 'constant', (\d+)\)/.exec(read('gates_7.js'));
+        expect(hit, 'MAX_TOUCHED_KEYS_PER_TX constant row in gates_7.js').to.not.equal(null);
+        expect(Number(hit[1])).to.equal(MAX_TOUCHED_KEYS_PER_TX);
+    });
+}
+
+// Fail under XCHAIN_REQUIRE_SIBLINGS=1 and refuse a symlink into a live main checkout, like every sibling guard.
+function indexerRowsSuite() {
+    before(function () {
+        const verdict = siblingCheckout(__dirname, INDEXER);
+        if (!skipOrFail(this, verdict, 'the disclosure-mirror value guard against xchain-indexer protocol_changes')) return;
+        indexerDir = verdict.path;
+    });
+
+    registerIndexerConstantRowsTests();
 
     it('the cumulative MINT_SUPPLY cap time row matches the pinned table, with no block gate', function () {
         const rows = read('changes_3.js').split('\n').filter((l) => l.trim().startsWith("['ISSUE_MINT_SUPPLY_CUMULATIVE_CAP',"));

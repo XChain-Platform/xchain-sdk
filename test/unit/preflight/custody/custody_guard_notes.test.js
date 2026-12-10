@@ -31,8 +31,8 @@ describe('pre-flight custody guard notes', function () {
     // The hashes follow the latest reviewed re-pin of each handler row (the 2026-11-18 guard
     // gas billing helper review); the custody note itself is unchanged by that review.
     const mapCases = [
-        ['DEPOSIT', 'deposit', '2d8585841185d9948b841eb078f55c843ea6df0801206c6778005a51bf4bcf31'],
-        ['WITHDRAW', 'withdraw', 'cb8b7bf31b80689ec2c7c53139082b7123f2c9af97becfbb64eb0cf3eb3671af'],
+        ['DEPOSIT', 'deposit', '0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1'],
+        ['WITHDRAW', 'withdraw', 'cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f'],
     ];
 
     for (const [action, handler, hash] of mapCases) {

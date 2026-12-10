@@ -149,7 +149,7 @@ describe('EncoderClient', function () {
     describe('encoder API key', function () {
         it('is threaded from the XChainSDK constructor, whose encoder options are cherry-picked', function () {
             this.timeout(10000);
-            const XChainSDK = require('../../../../src/XChainSDK.js');
+            const XChainSDK = require('../../../../src/XChainSDK/index.js');
             let sdk = new XChainSDK({
                 network: 'bitcoin-regtest', noHub: true,
                 encoderUrl: 'encoder.test', encoderPort: 3000, encoderApiKey: 'fake-key'

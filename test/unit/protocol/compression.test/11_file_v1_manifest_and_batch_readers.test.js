@@ -21,7 +21,7 @@
 'use strict';
 
 const assert = require('assert');
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 const CompressionUtils = require('../../../../src/protocol/compression.js');
 const { SDKCompressionError } = require('../../../../src/utils/errors.js');
 

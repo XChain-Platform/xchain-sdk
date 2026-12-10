@@ -33,7 +33,7 @@ const crypto = require('crypto');
 const fs     = require('fs');
 const path   = require('path');
 
-const XChainSDK    = require('../../../src/XChainSDK.js');
+const XChainSDK    = require('../../../src/XChainSDK/index.js');
 const ContractUtils = require('../../../src/contract/utils.js');
 const { siblingCheckout, skipOrFail, siblingsRequired } = require('../../helpers/sibling_checkout.js');
 

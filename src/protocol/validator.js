@@ -108,7 +108,7 @@ class Validator {
         // testnet and regtest addresses are disjoint byte-prefix/HRP spaces (see
         // isCryptoAddress in utility.js), so a list built for one network must
         // never accept an address shaped for another. Falls back to process.env.NETWORK,
-        // matching the SDK-wide network-resolution convention (XChainSDK.js,
+        // matching the SDK-wide network-resolution convention (XChainSDK/index.js,
         // actions.js), for a caller that only sets NETWORK in the environment and
         // never passes it here explicitly.
         this.network = network || config.env.network() || null;

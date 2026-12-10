@@ -3,7 +3,7 @@
 const { expect } = require('chai');
 const sinon = require('sinon');
 const bitcoin = require('bitcoinjs-lib');
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const coins = require('../../../src/coins');
 
 const NET = bitcoin.networks.testnet;

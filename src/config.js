@@ -239,6 +239,7 @@ var Config = {
         dividendEmptyAllowListDeniesRegtestActivation: () => process.env.XC_DIVIDEND_EMPTY_ALLOW_LIST_DENIES_REGTEST_ACTIVATION,
         airdropZeroLegsOmittedRegtestActivation: () => process.env.XC_AIRDROP_ZERO_LEGS_OMITTED_REGTEST_ACTIVATION,
         tickNormalizeRegtestActivation: () => process.env.XC_TICK_NORMALIZE_REGTEST_ACTIVATION,
+        attestChainResponseRegtestActivation: () => process.env.XC_ATTEST_CHAIN_RESPONSE_REGTEST_ACTIVATION,
     },
 
 }

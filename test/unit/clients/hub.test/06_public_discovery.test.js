@@ -13,7 +13,7 @@
 const assert = require('assert');
 const nock = require('nock');
 const HubConnector = require('../../../../src/clients/hub.js');
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 
 const HUB_BASE = 'http://localhost:10000';
 const REGISTRY_PATH = '/api/v1/chain-registry';

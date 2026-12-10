@@ -151,6 +151,8 @@ export interface SDKOptions {
     timeout?: number;
     /** Retry configuration, or `false` to disable retries entirely */
     retry?: RetryConfig | false;
+    /** Share identical concurrent explorer GETs (default: true). Completed responses are not cached. */
+    dedupeInFlight?: boolean;
     /** Lifecycle hooks for observability */
     hooks?: SDKHooks;
     /** HTTP connection-pool settings applied to explorer and encoder clients */
@@ -450,6 +452,8 @@ export interface QueryOptions {
     page?: number;
     /** Number of results per page */
     limit?: number;
+    /** For SEND list reads, return every matching leg of each action */
+    legs?: 'all';
     /** Sort direction: `'asc'` or `'desc'` */
     sortorder?: 'asc' | 'desc';
     /** DataTables-style start offset */

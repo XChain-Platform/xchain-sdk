@@ -136,6 +136,7 @@ function fallbackExplorer(receiver, chainId) {
         hooks: bound.hooks,
         retry: bound.retry,
         pool: bound.pool,
+        dedupeInFlight: bound.dedupeInFlight,
     });
 }
 

@@ -16,7 +16,7 @@
 
 const { expect } = require('chai');
 const pkg = require('../../../index.js');
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 
 const PUBLIC = [
     'CoSigner', 'CoSignerClient', 'deriveMuSig2P2TR', 'deriveMuSig2P2TR2of3',

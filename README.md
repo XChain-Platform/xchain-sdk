@@ -5,7 +5,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/npm/v/%40dankest-llc%2Fxchain-sdk" alt="npm version">
-  <img src="https://img.shields.io/badge/tests-7%2C990%2B%20passing-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/tests-8%2C110%2B%20passing-brightgreen" alt="Tests">
   <img src="https://img.shields.io/badge/node-%3E%3D22-green" alt="Node">
   <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue" alt="License">
 </p>
@@ -48,7 +48,7 @@ Developer-facing SDK for the [XChain Platform](https://xchain.io/): generate XCh
 - **Smart contracts**: deploy, execute, deposit, withdraw via xchain-vm integration
 - **Contract identity pre-flight**: a deployed contract must export `meta: { name, description, version }` (`CONTRACT_META_REQUIRED`). `sdk.deploy()`, `session.deploy()`, `session.deployChunk()`, `sdk.deployAndFund()` and `sdk.deployStakeableContract()` read it statically before the action is composed and refuse with the chain's own verdict string, so a contract the indexer will reject never costs a fee. `sdk.contracts.getExportedMeta(source)` exposes the same read
 - **Hub discovery**: auto-resolves service endpoints from xchain-hub
-- **Retry with backoff**: handles HTTP 429/502/503/504, respects `Retry-After` headers
+- **Retry with backoff**: handles HTTP 429/503/504 and retries a 502 when the gateway sends no JSON verdict or the verdict says `retryable: true`; a bare explorer `UPSTREAM_ERROR` verdict is final. Respects `Retry-After` headers
 - **Request hooks**: `onRequest`, `onResponse`, `onError`, `onRetry` callbacks
 - **TypeScript definitions**: full `.d.ts` for IDE autocomplete
 - **Browser bundle**: Browserify build for client-side use
@@ -78,6 +78,8 @@ Full SDK developer guide is published at [docs.xchain.io/components/sdk](https:/
 | [Format Selection](https://docs.xchain.io/components/sdk/format-selection) | How the SDK picks the optimal format version |
 | [Errors](https://docs.xchain.io/components/sdk/errors) | All error classes, codes, and troubleshooting |
 | [Examples](https://docs.xchain.io/components/sdk/examples) | End-to-end code examples |
+
+SDK-managed, keyless hub discovery is shared between instances for 60 seconds. As a result, `sdk.hub.getDiscoveryConfig()` may return configuration fetched up to 60 seconds earlier; instances with an API key, custom connection agent or CA do not use the shared cache.
 
 ## Install
 
@@ -197,6 +199,8 @@ await sdk.findToken('MYTOKEN');     // the unwrapped info record, or null
 
 ## Configuration
 
+Explorer GET requests are deduplicated while an identical request is in flight. Identity includes the full URL, query parameters, and request headers; each caller receives an isolated response body, and completed responses are not cached. Set the `dedupeInFlight: false` constructor option to opt out. POST requests and requests with bodies are never deduplicated.
+
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `NETWORK` | Yes | (none) | Default coin and network (e.g. `bitcoin-regtest`, `dogecoin-mainnet`) |
@@ -219,7 +223,7 @@ await sdk.findToken('MYTOKEN');     // the unwrapped info record, or null
 | Command | Description |
 |---|---|
 | `npm run api` | Start JSON-RPC server (port from `SDK_API_PORT`, default 3005) |
-| `npm test` | Run unit tests (7,632 tests) |
+| `npm test` | Run unit tests (7,752 tests) |
 | `npm run repl` | Start interactive REPL with a pre-configured SDK instance |
 | `npm run build` | Production browser bundle -> `dist/xchain_sdk.min.js` |
 | `npm run build:dev` | Development browser bundle -> `dist/xchain_sdk.js` |

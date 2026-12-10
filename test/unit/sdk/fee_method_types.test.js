@@ -27,7 +27,7 @@ const fs     = require('fs');
 const path   = require('path');
 const sinon  = require('sinon');
 
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 
 const REPO_ROOT = path.join(__dirname, '..', '..', '..');
 const DTS       = path.join(REPO_ROOT, 'index.d.ts');

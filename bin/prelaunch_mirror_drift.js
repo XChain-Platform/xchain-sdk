@@ -2,6 +2,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { PRELAUNCH_SEED_SOURCES } = require('../src/protocol/prelaunch_seed_sources.js');
+const { VALIDATOR_WIRE_FORMATS } = require('../src/protocol/validator_wire_actions.js');
 
 function parseQuotedList(body, where) {
     const values = [];
@@ -38,14 +40,13 @@ function sameValue(left, right) {
     return JSON.stringify(left) === JSON.stringify(right);
 }
 
-function loadFresh(modulePath) {
-    const resolved = require.resolve(modulePath);
+function loadIndexerWire(wirePath) {
+    const resolved = require.resolve(wirePath);
     delete require.cache[resolved];
-    return require(resolved);
+    return require(resolved).VALIDATOR_WIRE_FORMATS;
 }
 
 function checkPrelaunchMirrors(indexerRoot, say = console.log, warn = console.error) {
-    const sdkRoot = path.join(__dirname, '..');
     const gatePath = path.join(indexerRoot, 'src', 'protocol_changes', 'gates_5.js');
     const wirePath = path.join(indexerRoot, 'src', 'consensus', 'gates', 'validator_wire_actions.js');
     if (!fs.existsSync(gatePath) || !fs.existsSync(wirePath)) {
@@ -54,18 +55,14 @@ function checkPrelaunchMirrors(indexerRoot, say = console.log, warn = console.er
     }
 
     const indexerSeeds = parseSeedSources(fs.readFileSync(gatePath, 'utf8'), gatePath);
-    const sdkSeeds = loadFresh(path.join(sdkRoot, 'src', 'protocol', 'prelaunch_seed_sources.js'))
-        .PRELAUNCH_SEED_SOURCES;
-    const indexerWire = loadFresh(wirePath).VALIDATOR_WIRE_FORMATS;
-    const sdkWire = loadFresh(path.join(sdkRoot, 'src', 'protocol', 'validator_wire_actions.js'))
-        .VALIDATOR_WIRE_FORMATS;
+    const indexerWire = loadIndexerWire(wirePath);
 
     let failed = 0;
-    if (!sameValue(indexerSeeds, sdkSeeds)) {
+    if (!sameValue(indexerSeeds, PRELAUNCH_SEED_SOURCES)) {
         warn('drift-gate: PRELAUNCH_SEED_SOURCES differs between the indexer and SDK');
         failed = 1;
     }
-    if (!sameValue(indexerWire, sdkWire)) {
+    if (!sameValue(indexerWire, VALIDATOR_WIRE_FORMATS)) {
         warn('drift-gate: VALIDATOR_WIRE_FORMATS differs between the indexer and SDK');
         failed = 1;
     }

@@ -27,7 +27,7 @@ const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { InMemoryTransport } = require('@modelcontextprotocol/sdk/inMemory.js');
 const { buildServer } = require('../../../../mcp/server.js');
 const AgentSession = require('../../../../src/cosigner/agent_session.js');
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 
 const TICKET = { id: 'a'.repeat(32), expiresAt: 1 };
 

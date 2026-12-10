@@ -33,6 +33,8 @@ class ExplorerClient {
         this.timeout = options.timeout || 30000;
         this.coin    = this.deriveCoinPrefix(options.network);
         this._pool   = options.pool || {};
+        this.dedupeInFlight = options.dedupeInFlight !== false;
+        this._inFlightGets = new Map();
 
         // Lazy-readiness hook (awaited once before the first request so the SDK
         // can overlay hub-discovered endpoints). No-op when not supplied.

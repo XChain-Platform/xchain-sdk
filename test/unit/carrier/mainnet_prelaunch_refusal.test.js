@@ -13,7 +13,7 @@
 const assert = require('assert');
 const sinon = require('sinon');
 const LifecycleManager = require('../../../src/carrier/lifecycle_manager.js');
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const { SDKConfigError } = require('../../../src/utils/errors.js');
 const { assertMainnetLaunched, isMainnetNetwork, MAINNET_LAUNCH_TIME } =
     require('../../../src/protocol/mainnet_launch.js');

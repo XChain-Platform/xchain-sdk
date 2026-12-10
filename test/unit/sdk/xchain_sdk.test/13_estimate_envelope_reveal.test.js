@@ -14,7 +14,7 @@ const assert = require('assert');
 const bitcoin = require('bitcoinjs-lib');
 const ecc = require('@bitcoinerlab/secp256k1');
 const { ECPairFactory } = require('ecpair');
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 
 bitcoin.initEccLib(ecc);
 const NET = bitcoin.networks.regtest;

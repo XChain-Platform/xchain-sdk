@@ -277,7 +277,7 @@ module.exports = {
         // `network` reaches us in either spelling: a bare tier ('regtest') from
         // NETWORK, or a chain id ('bitcoin-regtest') from sdk.options.network.
         // addressParams only knows the tier, so take the half after the dash on
-        // the SDK-wide convention (XChainSDK.js:1295, endpoints.js:48). Without
+        // the SDK-wide convention (XChainSDK/index.js:1295, endpoints.js:48). Without
         // this a chain-id caller matched no byte table and every address was
         // refused, which is how it first surfaced.
         let tier = String(this.network).includes('-')

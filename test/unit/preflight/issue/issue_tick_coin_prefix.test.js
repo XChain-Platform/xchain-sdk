@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const { expect } = require('chai');
+const sinon = require('sinon');
 const { mockSdk, notFound } = require('../helpers/mock.js');
 
 const VERDICT = 'invalid: TICK (reserved)';
@@ -135,11 +136,17 @@ function registerActivationModeTests() {
     });
 
     it('does not start the activation read after the run deadline is spent', async function () {
+        const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
         let statusReads = 0;
-        const report = await reportFor('BTC:FOO', {
-            network: 'bitcoin-testnet', coin: 'TBTC', tokenPending: true, timeoutMs: 30,
-            onStatus: () => { statusReads += 1; },
-        });
+        let report;
+        try {
+            const pending = reportFor('BTC:FOO', {
+                network: 'bitcoin-testnet', coin: 'TBTC', tokenPending: true, timeoutMs: 30,
+                onStatus: () => { statusReads += 1; },
+            });
+            await clock.tickAsync(90);
+            report = await pending;
+        } finally { clock.restore(); }
         expect(statusReads).to.equal(0);
         expectUnverified(report, 'activation lookup unavailable');
     });

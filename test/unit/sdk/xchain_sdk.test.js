@@ -13,7 +13,7 @@
 const assert  = require('assert');
 const { expect } = require('chai');
 const sinon   = require('sinon');
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const { SDKConfigError } = require('../../../src/utils/errors.js');
 
 // Helpers

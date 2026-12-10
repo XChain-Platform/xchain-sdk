@@ -25,6 +25,7 @@
 const { FINDING_CODES } = require('../constants.js');
 const numeric = require('../numeric.js');
 const { declareRepresentability, tokenDecimals, checkAmountField } = require('./amount_format.js');
+const { recipientCapNote } = require('./touched_key_cap.js');
 
 // AMOUNT is required and judged against DIVIDEND_TICK's decimals, the paying token
 // (xchain-indexer src/actions/dividend/validate.js:41-43): an empty AMOUNT is refused
@@ -54,7 +55,8 @@ async function checkDividend(ctx) {
             'Per-unit dividend amount is not positive.', { amount });
     }
     ctx.addUnverified('DIVIDEND_DEBIT_TOTAL',
-        'the effective recipient set and total debit resolve server-side (Tier 1); zero holders is a valid no-op');
+        'the effective recipient set and total debit resolve server-side (Tier 1); zero holders is a valid no-op'
+        + recipientCapNote('DIVIDEND'));
 }
 
 module.exports = { checkDividend };

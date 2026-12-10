@@ -37,7 +37,7 @@ const assert = require('assert');
 const fs     = require('fs');
 const path   = require('path');
 
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 
 const EXPLORER_DIR = process.env.XCHAIN_EXPLORER_DIR
     || path.join(__dirname, '../..', '..', '..', 'xchain-explorer');
@@ -79,7 +79,7 @@ describe('address-channel event coverage vs the explorer producer @regression', 
         const registered = new Set(XChainSDK.ADDRESS_EVENT_TYPES);
         const missing = [...produced].filter(t => !registered.has(t)).sort();
         assert.deepStrictEqual(missing, [],
-            'ADDRESS_EVENT_TYPES in src/XChainSDK.js does not register ' + missing.join(', ')
+            'ADDRESS_EVENT_TYPES in src/XChainSDK/index.js does not register ' + missing.join(', ')
             + '. Broadcaster._onLifecycleEvent routes every lifecycle event to the address '
             + 'channel of each address it names, so these frames are sent and silently dropped.');
     });

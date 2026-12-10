@@ -47,10 +47,10 @@ describe('coin-registry conformance (vendored copy) @regression', function(){
 
     describe('pin == consensusHash over the vendored files', function(){
         for(const net of coins.NETWORKS){
-            const pin = CONSENSUS_CONFIG_PIN[net];
-            if(pin === null || pin === undefined) continue; // pre-arm (mainnet)
             for(const tick of coins.ALLOWED_COINS){
                 it(`${tick}/${net} vendored pin matches the vendored consensusHash`, function(){
+                    const pin = CONSENSUS_CONFIG_PIN[net];
+                    assert.ok(pin, `${net} must be armed; every shipped network must fail closed on drift`);
                     // Require every coin pinned on an armed network, as the canonical hub pin test does.
                     assert.ok(pin[tick], `${tick}/${net} has no pin on an armed network; every ALLOWED_COINS coin must be pinned`);
                     assert.strictEqual(coins.consensusHash(tick, net), String(pin[tick]).toLowerCase());
@@ -58,7 +58,8 @@ describe('coin-registry conformance (vendored copy) @regression', function(){
             }
         }
         it('verifyConsensusPin passes for every network on the vendored bundle', function(){
-            for(const net of coins.NETWORKS) coins.verifyConsensusPin(net);
+            for(const net of coins.NETWORKS)
+                assert.deepStrictEqual(coins.verifyConsensusPin(net), { ok: true, skipped: false });
         });
     });
 

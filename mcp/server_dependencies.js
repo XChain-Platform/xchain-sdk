@@ -38,8 +38,8 @@ function requireFirst(ids) {
 // Deep require on purpose: the server needs only the class, not index.js and its
 // REPL/ws baggage.
 const XChainSDKClass = requireFirst([
-    '@dankest-llc/xchain-sdk/src/XChainSDK.js',
-    '../src/XChainSDK.js',
+    '@dankest-llc/xchain-sdk/src/XChainSDK/index.js',
+    '../src/XChainSDK/index.js',
 ]);
 
 // The ceiling gate must apply the evaluator's own notion of an enforceable cap,

@@ -25,7 +25,13 @@
 
 'use strict';
 
-function seg(value) {
+const { SDKValidationError } = require('../../utils/errors.js');
+
+function seg(value, name) {
+    if (value === undefined || value === null || value === '') {
+        const subject = name ? name + ' path segment' : 'path segment';
+        throw new SDKValidationError('MISSING_PATH_SEGMENT', subject + ' is required');
+    }
     return encodeURIComponent(String(value));
 }
 

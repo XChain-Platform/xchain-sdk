@@ -38,7 +38,7 @@
 
 const sinon         = require('sinon');
 const WebSocket     = require('ws');
-const XChainSDK     = require('../../../../../src/XChainSDK.js');
+const XChainSDK     = require('../../../../../src/XChainSDK/index.js');
 const { waitForCalls } = require('../../../../helpers/wait.js');
 
 function welcomeFrame() {

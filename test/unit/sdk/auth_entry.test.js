@@ -43,7 +43,7 @@ describe('auth package entry', function () {
             "process.stdout.write(JSON.stringify({",
             "  isFunction: typeof AuthUtils === 'function',",
             "  loadedIndex: loaded.includes(path.join(root, 'index.js')),",
-            "  loadedSDK: loaded.some((file) => file.endsWith(path.join('src', 'XChainSDK.js')))",
+            "  loadedSDK: loaded.some((file) => file.endsWith(path.join('src', 'XChainSDK', 'index.js')))",
             "}));",
         ].join('\n');
         const result = JSON.parse(execFileSync(process.execPath, ['-e', script], {

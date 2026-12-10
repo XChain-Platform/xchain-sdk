@@ -152,28 +152,8 @@ module.exports = {
     async createTx(params) {
         let rpcParams = buildCreateTxParams(params);
 
-        // D-7: pre-select the funding UTXOs BY ADDRESS before create_tx. Left to
-        // its own devices (no `utxos` passed) the encoder resolves the funding set
-        // from `pubkey`, but the utxo-tracker keys strictly on an address it can run
-        // through bitcoin.address.toOutputScript and rejects a raw compressed pubkey
-        // with "has no matching Script", so every wallet-driven action that relies
-        // on encoder-side selection fails. Fetch the funding address's UTXO set here
-        // by address and hand it to create_tx, so the encoder selects over a valid
-        // set instead of falling into the pubkey lookup.
-        //
-        // The funding address is the address behind `pubkey`, and callers pass it
-        // as `sourceAddress` (SDK-side only, NOT forwarded on the create_tx wire:
-        // it is read from `params`, never copied into `rpcParams`).
-        //
-        // `change` is deliberately NOT a fallback here. It is only ever the same
-        // address in the self-send case, and the SDK has no way to tell that case
-        // apart from a change output pointed at someone else: `pubkey` is a raw
-        // compressed key, which is exactly what the tracker cannot resolve to a
-        // script (that is the bug this block exists to work around). Selecting a
-        // funding set from a change address that is not the spender hands
-        // create_tx UTXOs the signer cannot sign, so when no `sourceAddress` is
-        // given we leave the encoder on its own path rather than guess.
-        // Skipped when the caller hand-selected utxos or gave no source address.
+        // Pre-select an explicit sourceAddress before create_tx; leave raw pubkeys unset
+        // so the encoder resolves them to the network's default address type.
         const fundingAddress = params.sourceAddress;
         if (rpcParams.utxos === undefined && fundingAddress) {
             const fetched = await this.getUTXOs(fundingAddress);

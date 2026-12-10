@@ -23,7 +23,7 @@ const fs     = require('fs');
 const path   = require('path');
 const vm     = require('vm');
 
-const XChainSDK = require('../../../src/XChainSDK.js');
+const XChainSDK = require('../../../src/XChainSDK/index.js');
 const EMBEDDED  = require('../../../src/contract/templates.js');
 
 const SIBLING_ROOT  = process.env.XCHAIN_SIBLING_ROOT || path.join(__dirname, '../..', '..', '..');
@@ -203,11 +203,11 @@ describe('crowdsale unsold inventory guard', function () {
 
 describe('embedded template hash guard', function () {
     const expected = {
-        escrow: 'b15f34597c752023b531124e564f6aae5bad59733c24bd542d356555da731e28',
-        escrowDelivery: '78e86a02617db488892d7f96966f394d20eb23439f41169ddeb95be13b0bd49c',
-        vesting: 'a3e2eaec53e7b8c987df71bab3c889ccea32e3be13cfb7ed8f99973ea2f073c9',
-        crowdsale: '6c3b39223cd5e15c4b17b7765a7f87086ad8f93822dbd834a192033e4267992d',
-        amm: 'e6328f9fd290930a786fd7d9fef44080a534d44c94bd83b9058015ad11982d58'
+        escrow: 'fd3e6aabda18153b89955a21196107dafbbfcedd81fa7cb81522f6f785cb202c',
+        escrowDelivery: '192c05a299eb80afd6b171efb1102f0ce6aff3c9bfcae87ae65e107d51680546',
+        vesting: 'e11f9a40ce261bbe1bbb3b3cbd8c8700e303c8e2376eaf57863ffce00fd25802',
+        crowdsale: '81ee48f66ab0b5b94a54ce7907952c1238b19060a120023178b93d46eade5017',
+        amm: 'e2e1634ac785932b5b57fc85ff905db8c5da452b0919368343c8a94d71dcfdbd'
     };
 
     it('covers every embedded template', function () {

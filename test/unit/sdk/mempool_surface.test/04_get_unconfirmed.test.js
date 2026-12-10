@@ -37,7 +37,7 @@
 'use strict';
 
 const { expect } = require('chai');
-const XChainSDK  = require('../../../../src/XChainSDK.js');
+const XChainSDK  = require('../../../../src/XChainSDK/index.js');
 const {
     RECIPIENT,
     SENDER

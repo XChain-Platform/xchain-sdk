@@ -15,7 +15,7 @@ const sinon   = require('sinon');
 const bitcoin = require('bitcoinjs-lib');
 const ecc     = require('@bitcoinerlab/secp256k1');
 const crypto  = require('crypto');
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 const { feeQuoteAuthorizedOutput } = require('../../../../src/carrier/reconcile_encoded.js');
 
 bitcoin.initEccLib(ecc);

@@ -13,7 +13,7 @@
 const { expect } = require('chai');
 const sinon   = require('sinon');
 const bitcoin = require('bitcoinjs-lib');
-const XChainSDK = require('../../../../src/XChainSDK.js');
+const XChainSDK = require('../../../../src/XChainSDK/index.js');
 
 const NET = bitcoin.networks.regtest;
 const OWN_HASH = Buffer.alloc(20, 0xab);
