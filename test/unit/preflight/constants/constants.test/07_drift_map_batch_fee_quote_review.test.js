@@ -24,7 +24,7 @@ function entryOf(text, heading) {
 function batchFeeQuoteReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/batch/').hash)
-        .to.equal('a38e0bdea7e4fa9ece4488f75c8301a9a8d011a0ca72bfc33f915bdef9ba98ef');
+        .to.equal('a814c08754d778ec0a5a2ce1b61e0dd546a205f71a52d811dfbf1917efff9996');
     const heading = '### 2026-11-22 - a mandatory-native BATCH fee quote dispatches EXECUTE';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -43,9 +43,14 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('(Re-anchored 2026-11-30 to `34b92689b`');
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
-    const newest = '### 2026-12-08 - action status log lines escape and cap their wire-derived fields';
+    const newest = '### 2026-12-09 - the touched-key cap refuses an over-wide fan-out transaction whole';
     expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0]).to.equal(newest);
-    expect(entryOf(text, newest).replace(/\s+/g, ' ')).to.include('NO CLIENT CHECK MOVES');
+    const capEntry = entryOf(text, newest).replace(/\s+/g, ' ');
+    expect(capEntry).to.include('the `batch` pin moves from `a38e0bde` to `a814c087`');
+    expect(capEntry).to.include('`8026aaf00`');
+    expect(capEntry).to.include('CLIENT CHECK MOVES');
+    const statusLog = '### 2026-12-08 - action status log lines escape and cap their wire-derived fields';
+    expect(entryOf(text, statusLog).replace(/\s+/g, ' ')).to.include('NO CLIENT CHECK MOVES');
     const latest = '### 2026-12-08 - SEND resolves its touched SMT keys in bulk by canonical name';
     const sendEntry = entryOf(text, latest).replace(/\s+/g, ' ');
     expect(sendEntry).to.include('The `send` pin moves from `e7b4f107` to `124c096d`');
@@ -115,7 +120,7 @@ function batchMatchFeeReview() {
 function sendBulkLegReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('9be9232b673149a0e0ea5345fa3daf5d42fce4dd56ac0cda3f4e53a655ee1140');
+        .to.equal('fdb40425b58b013d0e9126e09ea0c40cfe79a87e46c4168240ac6fdf9f06a4dc');
     const heading = '### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');

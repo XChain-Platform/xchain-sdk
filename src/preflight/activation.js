@@ -111,6 +111,14 @@ const ACTIVATION_MIRRORS = Object.freeze({
         table: Object.freeze({ mainnet: 0, 'BTC:testnet': 158557, 'LTC:testnet': 4949697,
             'DOGE:testnet': 68035864, testnet: 'UNARMED', regtest: 0 }),
     }),
+    // checks/touched_key_cap.js reads this row for SEND legs and a BATCH's SEND legs together.
+    TOUCHED_KEY_CAP: Object.freeze({
+        key: 'touched_key_cap_activation.TOUCHED_KEY_CAP_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({ mainnet: 981500, 'BTC:mainnet': 981500, 'LTC:mainnet': 3235500,
+            'DOGE:mainnet': 6512500, 'BTC:testnet': 166300, 'LTC:testnet': 5162100,
+            'DOGE:testnet': 68166900, testnet: 'UNARMED', regtest: 0 }),
+    }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
     // (xchain-indexer src/db/dispensers/dispense_matching.js findMatchingDispensers).
     DISPENSE_CANCELLING_MATCH: Object.freeze({
@@ -127,6 +135,10 @@ const AMOUNT_MAX_INTEGER_DIGITS = 42;
 // Mirror the AIRDROP leg and tick-list lookup cap (xchain-indexer
 // src/protocol_changes/gates_6.js addGate('...AIRDROP_MAX_LEGS', 'constant', 10)).
 const AIRDROP_MAX_LEGS = 10;
+
+// Mirror the touched-key cap per fan-out transaction (xchain-indexer
+// src/protocol_changes/gates_7.js addGate('...MAX_TOUCHED_KEYS_PER_TX', 'constant', 1000)).
+const MAX_TOUCHED_KEYS_PER_TX = 1000;
 
 // Pin the activations pre-flight reads that no drift-gated row covers: protocol_changes time
 // rows, each bound by value in test/unit/preflight/checks/activation_splits_mirrored.test.js.
@@ -239,6 +251,6 @@ function describeActivationHere(name, sdk) {
 }
 
 module.exports = {
-    ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS,
+    ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS, MAX_TOUCHED_KEYS_PER_TX,
     activationThreshold, activeAtHeight, activeByWallClock, describeActivation, describeActivationHere,
 };
