@@ -30,6 +30,7 @@
 
 const { FINDING_CODES } = require('../constants.js');
 const { checkHaltFields } = require('../universal/halt_fields.js');
+const { checkBatchSendLegCap } = require('./touched_key_cap.js');
 const numeric = require('../numeric.js');
 const { describeActivation } = require('../activation.js');
 const { GAS_TICK } = require('../../protocol/constants.js');
@@ -299,6 +300,8 @@ async function checkBatch(ctx) {
         'Batch commands execute sequentially and are NOT atomic: if one fails, earlier commands still apply.',
         { commandCount: commands.length });
     checkCommandCap(ctx, commands, await ctx.targetHeight);
+    // Over the touched-key cap the indexer refuses the whole BATCH and runs no sub-command
+    if (await checkBatchSendLegCap(ctx, commands)) return;
 
     const baseDeltas = ctx.localDeltas.slice();
     let projected = [];   // [{tick, amount}] to subtract

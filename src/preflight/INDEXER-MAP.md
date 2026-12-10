@@ -85,6 +85,11 @@ commit, not a re-pin back.
 
 **Pins taken at indexer commit:** `34b92689b`
 
+(Not re-anchored 2026-12-09. The `send`, `airdrop`, `dividend` and `batch` pins move to the hashes
+of indexer `8026aaf00`, where the touched-key cap refuses an over-wide fan-out transaction whole;
+the review log below says what was read and which client checks move. The anchor stays on
+`34b92689b`.)
+
 (Not re-anchored 2026-12-08. The `send`, `issue` and `batch` pins move to the hashes of indexer
 `f9acb1ce5`, where resolve-only index reads are scoped to their own async chain and a ledger row
 with an unresolved address halts the block; the review log below says what was read. That commit
@@ -681,7 +686,7 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `9be9232b673149a0e0ea5345fa3daf5d42fce4dd56ac0cda3f4e53a655ee1140` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `fdb40425b58b013d0e9126e09ea0c40cfe79a87e46c4168240ac6fdf9f06a4dc` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43` |
 | `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
 | `checks/issue.js` | `src/actions/issue/` | `0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e` |
@@ -689,9 +694,9 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `117f45b4be72f33f10f700cff307cccb52b2d338ccc108699b25b81bd774a61d` |
 | `checks/trading.js` (ORDER) | `src/actions/order/` | `c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734` |
 | `checks/trading.js` (SWAP) | `src/actions/swap/` | `8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7` |
-| `checks/airdrop.js` | `src/actions/airdrop/` | `caac54fc7a77af5a5b5e02c0df9b37ea563fab2cda67127bbcd2d4eeca94061b` |
-| `checks/dividend.js` | `src/actions/dividend/` | `8fb3916f35b40fe22df25d2e012efe764562c813950af8e6cb0b52f77304bbc4` |
-| `checks/batch.js` | `src/actions/batch/` | `a38e0bdea7e4fa9ece4488f75c8301a9a8d011a0ca72bfc33f915bdef9ba98ef` |
+| `checks/airdrop.js` | `src/actions/airdrop/` | `ac503ce72457e0397267e74c2033eaca3d730e7c556f08c91dc15ae8ec3a0f00` |
+| `checks/dividend.js` | `src/actions/dividend/` | `77676efba94e6056c6636f1a5501d6646d5fc48eb226f4f92025a1d4cfea0cc2` |
+| `checks/batch.js` | `src/actions/batch/` | `a814c08754d778ec0a5a2ce1b61e0dd546a205f71a52d811dfbf1917efff9996` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `a741b3b35a7217253d5eb476e70694e6ac64433dab87f84f3efd7e63e22db191` |
@@ -722,6 +727,54 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-09 - the touched-key cap refuses an over-wide fan-out transaction whole
+
+Four pins move: the `send` pin moves from `9be9232b` to `fdb40425`, the `airdrop` pin moves from
+`caac54fc` to `ac503ce7`, the `dividend` pin moves from `8fb3916f` to `77676efb`, and the `batch`
+pin moves from `a38e0bde` to `a814c087`. Each is hashed from the committed indexer tree at
+`5a98405e4` by `node bin/preflight_handler_dirs.js <indexer> src/actions/<name>/` and read
+against the anchor `34b92689b`. Indexer `8026aaf00` is the only commit since `c504ad82` that
+touches these four directories, and its parent matches `c504ad82` there, so it is the whole
+unreviewed diff. Every new refusal reads `src/consensus/gates/touched_key_cap.js`: the height gate
+`touched_key_cap_activation.TOUCHED_KEY_CAP_ACTIVATION` (gates_7.js; mainnet 981500, BTC:mainnet
+981500, LTC:mainnet 3235500, DOGE:mainnet 6512500, BTC:testnet 166300, LTC:testnet 5162100,
+DOGE:testnet 68166900, bare testnet UNARMED, regtest 0) and the constant
+`MAX_TOUCHED_KEYS_PER_TX` = 1000. The gate is now mirrored as `ACTIVATION_MIRRORS.TOUCHED_KEY_CAP`,
+so this gate binds it by value, and the constant is bound by value in
+`test/unit/preflight/checks/activation_splits_mirrored.test.js`.
+
+- **send.** `index.js` refuses a SEND whose wire legs (`readSendLegs`) number more than the cap as
+  `invalid: SEND (too many legs)`, before any per-leg read. The count is a pure function of the
+  wire, so `checks/touched_key_cap.js` counts legs exactly as `send/legs.js` `pushSendLegs` does
+  and `checks/send.js` raises the refusal as an error at the target height, declaring
+  `TOUCHED_KEY_CAP` when that height is unknown. `prefetch.js` and `settle.js` keep a SEND with
+  malformed destinations on the bulk path above the gate; those legs still fail their format
+  check, so no verdict moves there. CLIENT CHECK MOVES.
+- **batch.** `validate.js` `sendLegCapError` counts the wire legs of every SEND sub-command
+  together, second after the command cap, and refuses the BATCH as `invalid: BATCH (too many legs)`
+  with no database read. `checks/batch.js` mirrors it in the same order: skipped when the command
+  cap already reported, an error where the gate is active from genesis or at a known target height.
+  A BATCH is Tier-1 denylisted, so it never has a quoted target height: it is refused only on
+  regtest, where the gate is active from genesis, and on mainnet and testnet the cap is declared
+  as `TOUCHED_KEY_CAP` instead of refused. CLIENT CHECK MOVES.
+- **airdrop.** `recipients.js` `capAirdropRecipients` judges and expands every leg before any is
+  recorded and refuses the action as `invalid: AIRDROP (too many recipients)` once the legs reach
+  more recipients than the cap. The count is taken before the allow filter, summed over legs, and
+  a leg that fails its own checks adds none. An ADDRESS LIST's size is readable from its
+  `current_list`, but a TICK LIST reaches every current holder of each listed tick and a leg's
+  server-side verdict decides whether it counts at all, so a client count could refuse an action
+  the indexer accepts. `checks/airdrop.js` therefore names the cap in its
+  `AIRDROP_TOTAL_VS_BALANCE` declaration rather than predicting it. The pre-pass reads the same
+  leg verdicts in the same order, so every result under the cap is unchanged. DECLARED, NOT MIRRORED.
+- **dividend.** `index.js` refuses a DIVIDEND whose holder set is wider than the cap as
+  `invalid: DIVIDEND (too many recipients)` with no debit. The holder set resolves server-side, so
+  `checks/dividend.js` names the cap in its `DIVIDEND_DEBIT_TOTAL` declaration. DECLARED, NOT MIRRORED.
+
+`src/actions/sweep/` also gains the cap (`invalid: SWEEP (too many legs)` over settled items) but
+is not a mapped row. Its item count reads balances and escrows, so it would be declared, not mirrored.
+
+**Direction: TIGHTENS, behind a height gate armed for 1.0.2.** Four rows re-pin and the anchor stays.
 
 ### 2026-12-08 - action status log lines escape and cap their wire-derived fields
 

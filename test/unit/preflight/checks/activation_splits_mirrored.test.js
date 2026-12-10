@@ -9,7 +9,8 @@
 const { expect } = require('chai');
 const fs = require('fs');
 const path = require('path');
-const { ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS, describeActivation }
+const { ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS, MAX_TOUCHED_KEYS_PER_TX,
+    describeActivation }
     = require('../../../../src/preflight/activation.js');
 const { checkCommandCap } = require('../../../../src/preflight/checks/batch.js');
 const { siblingCheckout, skipOrFail } = require('../../../helpers/sibling_checkout.js');
@@ -83,6 +84,12 @@ function registerIndexerConstantRowsTests() {
         const hit = /AIRDROP_MAX_LEGS', 'constant', (\d+)\)/.exec(src);
         expect(hit, 'AIRDROP_MAX_LEGS constant row in gates_6.js').to.not.equal(null);
         expect(Number(hit[1])).to.equal(AIRDROP_MAX_LEGS);
+    });
+
+    it('the touched-key cap matches its constant row', function () {
+        const hit = /MAX_TOUCHED_KEYS_PER_TX', 'constant', (\d+)\)/.exec(read('gates_7.js'));
+        expect(hit, 'MAX_TOUCHED_KEYS_PER_TX constant row in gates_7.js').to.not.equal(null);
+        expect(Number(hit[1])).to.equal(MAX_TOUCHED_KEYS_PER_TX);
     });
 }
 

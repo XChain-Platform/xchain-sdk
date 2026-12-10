@@ -39,7 +39,7 @@ const {
     resolveRateLimit,
     resolveRateWindowMs
 } = require('../../../src/utils/api_guards.js');
-const { waitFor } = require('../../helpers/wait.js');
+const sinon  = require('sinon');
 const { mountIndexes, DISPATCH_NAME } = require('./helpers/mount_order.js');
 const { KNOWN_KEYS, buildApp, withServer } = require('./helpers/rate_limit_app.js');
 
@@ -104,15 +104,21 @@ describe('API request-rate limit', function () {
     });
 
     it('the window rolls over and the caller is allowed again', async () => {
-        const app = buildApp(1, 40);
-        await withServer(app, async (send) => {
-            assert.strictEqual((await send()).status, 200);
-            assert.strictEqual((await send()).status, 429);
-            // Poll the real signal - the window rolling over - instead of sleeping
-            // a fixed span past it: keep requesting until the caller is let through.
-            await waitFor(async () => (await send()).status === 200,
-                { message: 'the rate-limit window should roll over and allow the caller again' });
-        });
+        // Only Date is faked: a stalled runner cannot lapse the window between the
+        // first two requests, while the server and fetch keep their real timers.
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        try {
+            const app = buildApp(1, 40);
+            await withServer(app, async (send) => {
+                assert.strictEqual((await send()).status, 200);
+                assert.strictEqual((await send()).status, 429);
+                clock.tick(40);
+                assert.strictEqual((await send()).status, 200,
+                    'the rate-limit window should roll over and allow the caller again');
+            });
+        } finally {
+            clock.restore();
+        }
     });
 
     it('never holds a raw credential as a map key', async () => {
@@ -126,20 +132,27 @@ describe('API request-rate limit', function () {
                 assert.ok(!k.includes('super-secret-token'), 'a raw credential must never be a map key');
         });
     });
+});
+
+describe('API request-rate limit', function () {
+    this.timeout(10000);
 
     it('prunes expired buckets so the map cannot grow without bound', async () => {
-        const app = buildApp(5, 20);
-        await withServer(app, async (send) => {
-            await send({ authorization: 'Bearer k1' });
-            // The limiter prunes expired buckets on every request (before the limit
-            // check), so poll the real effect: keep sending k2 until k1's window has
-            // lapsed and the prune drops it, rather than sleeping a fixed span.
-            await waitFor(async () => {
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        try {
+            const app = buildApp(5, 20);
+            await withServer(app, async (send) => {
+                await send({ authorization: 'Bearer k1' });
                 await send({ authorization: 'Bearer k2' });
-                return app._rateBuckets.size === 1;
-            }, { message: 'the expired k1 bucket must be pruned once its window passes' });
-            assert.strictEqual(app._rateBuckets.size, 1, 'the expired k1 bucket must be gone');
-        });
+                assert.strictEqual(app._rateBuckets.size, 2, 'a live k1 bucket must not be pruned');
+                // The limiter prunes expired buckets on every request, before the limit check
+                clock.tick(20);
+                await send({ authorization: 'Bearer k2' });
+                assert.strictEqual(app._rateBuckets.size, 1, 'the expired k1 bucket must be gone');
+            });
+        } finally {
+            clock.restore();
+        }
     });
 
     it('an explicit 0 disables the limiter and nothing else does', async () => {
