@@ -25,12 +25,12 @@
 const assert = require('assert');
 const path   = require('path');
 const os     = require('os');
+const sinon  = require('sinon');
 const { execFile } = require('child_process');
 const {
     rateLimitMiddleware,
     resolveRateWindowMs
 } = require('../../../src/utils/api_guards.js');
-const { waitFor } = require('../../helpers/wait.js');
 const { KNOWN_KEYS, buildApp, withServer } = require('./helpers/rate_limit_app.js');
 
 // Loads src/api/index.js in a fresh node with one window setting and returns its stderr,
@@ -120,29 +120,42 @@ describe('API request-rate limit under a many-address flood', function () {
             'the real key holder must pass while the anonymous cap is full');
         assert.strictEqual(mw.buckets.size, 3);
     });
+});
 
-    it('gives cap slots back once anonymous buckets expire', async () => {
-        const mw = rateLimitMiddleware({ limit: 5, windowMs: 20, isCredential: KNOWN_KEYS, maxAnonBuckets: 2 });
-        stubCall(mw, { ip: '10.0.0.1' });
-        stubCall(mw, { ip: '10.0.0.2' });
-        assert.strictEqual(stubCall(mw, { ip: '10.0.0.3' }).passed, false);
-        // The two buckets can be stamped a millisecond apart, so probe only after BOTH expire;
-        // a probe between the two expiries is admitted with the later bucket still live
-        const expiredAt = Math.max(...[...mw.buckets.values()].map((b) => b.resetAt));
-        await waitFor(() => Date.now() > expiredAt, { message: 'the earlier buckets must expire' });
-        assert.strictEqual(stubCall(mw, { ip: '10.0.0.3' }).passed, true,
-            'a new address must be admitted once the earlier buckets expire');
-        assert.strictEqual(mw.buckets.size, 1, 'the expired buckets must be pruned, leaving only the fresh one');
+describe('API request-rate limit under a many-address flood', function () {
+    this.timeout(10000);
+
+    it('gives cap slots back once anonymous buckets expire', () => {
+        // A fake Date keeps a stalled runner from expiring the buckets before the refusal check
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        try {
+            const mw = rateLimitMiddleware({ limit: 5, windowMs: 20, isCredential: KNOWN_KEYS, maxAnonBuckets: 2 });
+            stubCall(mw, { ip: '10.0.0.1' });
+            stubCall(mw, { ip: '10.0.0.2' });
+            assert.strictEqual(stubCall(mw, { ip: '10.0.0.3' }).passed, false);
+            clock.tick(20);
+            assert.strictEqual(stubCall(mw, { ip: '10.0.0.3' }).passed, true,
+                'a new address must be admitted once the earlier buckets expire');
+            assert.strictEqual(mw.buckets.size, 1, 'the expired buckets must be pruned, leaving only the fresh one');
+        } finally {
+            clock.restore();
+        }
     });
 
-    it('prunes from the front and stops at the first live bucket', async () => {
-        const mw = rateLimitMiddleware({ limit: 5, windowMs: 20, isCredential: KNOWN_KEYS });
-        for (let i = 0; i < 5; i++) stubCall(mw, { ip: '10.0.1.' + i });
-        const expiredAt = Math.max(...[...mw.buckets.values()].map((b) => b.resetAt));
-        await waitFor(() => Date.now() > expiredAt, { message: 'the first five buckets must expire' });
-        stubCall(mw, { ip: '10.0.2.1' });
-        assert.strictEqual(mw.buckets.size, 1, 'every expired bucket ahead of the fresh one must be gone');
-        const fresh = [...mw.buckets.values()][0];
-        assert.ok(fresh.resetAt > Date.now() - 1, 'the survivor must be the fresh bucket');
+    it('prunes from the front and stops at the first live bucket', () => {
+        // On a real clock a stall past 20ms before the last check makes the fresh bucket look stale
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        try {
+            const mw = rateLimitMiddleware({ limit: 5, windowMs: 20, isCredential: KNOWN_KEYS });
+            for (let i = 0; i < 5; i++) stubCall(mw, { ip: '10.0.1.' + i });
+            // One past the window, so a stale survivor fails the resetAt check below
+            clock.tick(21);
+            stubCall(mw, { ip: '10.0.2.1' });
+            assert.strictEqual(mw.buckets.size, 1, 'every expired bucket ahead of the fresh one must be gone');
+            const fresh = [...mw.buckets.values()][0];
+            assert.ok(fresh.resetAt > Date.now() - 1, 'the survivor must be the fresh bucket');
+        } finally {
+            clock.restore();
+        }
     });
 });
