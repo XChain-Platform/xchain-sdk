@@ -85,6 +85,11 @@ commit, not a re-pin back.
 
 **Pins taken at indexer commit:** `34b92689b`
 
+(Not re-anchored 2026-12-11. The `price` pin moves to the hash of indexer develop with the PRICE
+batch hub push admission row on top of `9fa59db94`. It lands on indexer develop with that row, and
+the pin matches only a tree holding it, so until it lands a run against indexer develop reports the
+`price` row as drifted. The review log below says what was read. The anchor stays on `34b92689b`.)
+
 (Not re-anchored 2026-12-11. The `send` pin moves to the hash of indexer develop with two paired
 changes on top of `9fa59db94`: the ledger key merge, then the SEND required-fields refusal. Both
 land on indexer develop with this commit, and the pin matches only a tree holding both, so until
@@ -705,7 +710,7 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/batch.js` | `src/actions/batch/` | `a814c08754d778ec0a5a2ce1b61e0dd546a205f71a52d811dfbf1917efff9996` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f` |
-| `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `a741b3b35a7217253d5eb476e70694e6ac64433dab87f84f3efd7e63e22db191` |
+| `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0162059265a5f08398e36eff69500becefecd32ca1a65588d5289a73e7bcf51d` |
 | `checks/misc.js` (STAKE) | `src/actions/stake/` | `9d5ddf7b0a700cb72e2dd76b76fe5c82fbe56ea1d36696b6beed537607a9b0e1` |
 | `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `5c84e8b94a813fbe20a61602fc5e4ea9bb1860f7e0e093093aeecc3455297c2b` |
 
@@ -733,6 +738,25 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-11 - a PRICE batch reaches the hub only from an admitted coin
+
+The `price` pin moves from `a741b3b3` to `01620592`. It is hashed by
+`node bin/preflight_handler_dirs.js <indexer> src/actions/price/` from indexer `9fa59db94` with the
+PRICE batch admission row applied, and read against the anchor `34b92689b`. `index.js` moves and
+one new part is added; the other five files hash as at `9fa59db94`.
+
+- **price, batch hub push admission.** The new part answers whether a PRICE batch in a block is
+  pushed to the hub. Below its activation (gates_7.js; mainnet, BTC:mainnet, LTC:mainnet,
+  DOGE:mainnet, BTC:testnet, LTC:testnet, DOGE:testnet and bare testnet UNARMED, regtest 0) every
+  coin pushes as before; from it on, only a coin in the network's admitted set in
+  `price_fee_batch_landed_activation` pushes. `index.js` asks it before the hub push, and the
+  rollback read phase asks the same predicate before it retracts a window. It decides
+  which indexer hands a batch to the hub, not which PRICE actions are valid, their status strings or
+  their fees, and the PRICE v1 TICK, VALUE and FEE width rule that `universal.js` mirrors is
+  untouched. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity.** No admission boundary moves. One row re-pins and the anchor stays.
 
 ### 2026-12-11 - SEND legs need a TICK, an AMOUNT and a DESTINATION
 

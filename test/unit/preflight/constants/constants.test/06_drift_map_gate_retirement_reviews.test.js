@@ -206,7 +206,7 @@ function columnWidthReview() {
     for (const [name, move] of moves)
         expect(entry).to.match(new RegExp('`' + name + '` pin (moves )?from ' + move));
     expect(rows.find((r) => r.handler === 'src/actions/price/').hash)
-        .to.equal('a741b3b35a7217253d5eb476e70694e6ac64433dab87f84f3efd7e63e22db191');
+        .to.equal('0162059265a5f08398e36eff69500becefecd32ca1a65588d5289a73e7bcf51d');
     expect(entry).to.include('issue/stored_widths.js');
     expect(entry).to.include('universal/column_widths.js');
     expect(entry).to.include('**Direction: TIGHTENING, ungated.**');

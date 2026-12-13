@@ -43,9 +43,13 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('(Re-anchored 2026-11-30 to `34b92689b`');
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
-    const newest = '### 2026-12-11 - SEND legs need a TICK, an AMOUNT and a DESTINATION';
+    const newest = '### 2026-12-11 - a PRICE batch reaches the hub only from an admitted coin';
     expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0]).to.equal(newest);
-    const fieldsEntry = entryOf(text, newest).replace(/\s+/g, ' ');
+    const priceEntry = entryOf(text, newest).replace(/\s+/g, ' ');
+    expect(priceEntry).to.include('The `price` pin moves from `a741b3b3` to `01620592`');
+    expect(priceEntry).to.include('NO CLIENT CHECK MOVES');
+    const fieldsHeading = '### 2026-12-11 - SEND legs need a TICK, an AMOUNT and a DESTINATION';
+    const fieldsEntry = entryOf(text, fieldsHeading).replace(/\s+/g, ' ');
     expect(fieldsEntry).to.include('The `send` pin moves from `fdb40425` to `39cddc4e`');
     expect(fieldsEntry).to.include('CLIENT CHECK MOVES');
     const capHeading = '### 2026-12-09 - the touched-key cap refuses an over-wide fan-out transaction whole';
