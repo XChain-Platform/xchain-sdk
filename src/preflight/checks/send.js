@@ -82,6 +82,7 @@ const { planeFromCoin } = require('./issue.js');
 const { tokenField } = require('./mint.js');
 const { amountMergeFormatOk, declareRepresentability } = require('./amount_format.js');
 const { checkSendLegCap } = require('./touched_key_cap.js');
+const { checkSendRequiredFields } = require('./send_required_fields.js');
 
 // Amount columns are VARCHAR(250), counted in code points as the indexer counts them.
 const AMOUNT_MAX_CHARS = 250;
@@ -216,6 +217,7 @@ function declareLegAmountRule(ctx, verb) {
 async function checkSend(ctx) {
     // Over the touched-key cap the indexer refuses the whole SEND before any per-leg rule
     if (await checkSendLegCap(ctx)) return;
+    await checkSendRequiredFields(ctx);
     await checkBalanceCovers(ctx, 'Send');
     await checkLegAmountFormat(ctx, 'Send');
     declareRepresentability(ctx);
