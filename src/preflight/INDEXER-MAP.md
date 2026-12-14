@@ -85,6 +85,17 @@ commit, not a re-pin back.
 
 **Pins taken at indexer commit:** `34b92689b`
 
+(Not re-anchored 2026-12-11. The `price` pin moves to the hash of indexer develop with the PRICE
+batch hub push admission row on top of `9fa59db94`. It lands on indexer develop with that row, and
+the pin matches only a tree holding it, so until it lands a run against indexer develop reports the
+`price` row as drifted. The review log below says what was read. The anchor stays on `34b92689b`.)
+
+(Not re-anchored 2026-12-11. The `send` pin moves to the hash of indexer develop with two paired
+changes on top of `9fa59db94`: the ledger key merge, then the SEND required-fields refusal. Both
+land on indexer develop with this commit, and the pin matches only a tree holding both, so until
+they land a run against indexer develop reports the `send` row as drifted. The review log below
+says what was read. The anchor stays on `34b92689b`.)
+
 (Not re-anchored 2026-12-09. The `send`, `airdrop`, `dividend` and `batch` pins move to the hashes
 of indexer `8026aaf00`, where the touched-key cap refuses an over-wide fan-out transaction whole;
 the review log below says what was read and which client checks move. The anchor stays on
@@ -686,7 +697,7 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `fdb40425b58b013d0e9126e09ea0c40cfe79a87e46c4168240ac6fdf9f06a4dc` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `39cddc4ebb81fa3a95e164e17291208971a4c41e0dc03dce06a0a1c9b03c0548` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43` |
 | `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
 | `checks/issue.js` | `src/actions/issue/` | `0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e` |
@@ -699,7 +710,7 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/batch.js` | `src/actions/batch/` | `a814c08754d778ec0a5a2ce1b61e0dd546a205f71a52d811dfbf1917efff9996` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f` |
-| `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `a741b3b35a7217253d5eb476e70694e6ac64433dab87f84f3efd7e63e22db191` |
+| `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0162059265a5f08398e36eff69500becefecd32ca1a65588d5289a73e7bcf51d` |
 | `checks/misc.js` (STAKE) | `src/actions/stake/` | `9d5ddf7b0a700cb72e2dd76b76fe5c82fbe56ea1d36696b6beed537607a9b0e1` |
 | `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `5c84e8b94a813fbe20a61602fc5e4ea9bb1860f7e0e093093aeecc3455297c2b` |
 
@@ -727,6 +738,59 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-11 - a PRICE batch reaches the hub only from an admitted coin
+
+The `price` pin moves from `a741b3b3` to `01620592`. It is hashed by
+`node bin/preflight_handler_dirs.js <indexer> src/actions/price/` from indexer `9fa59db94` with the
+PRICE batch admission row applied, and read against the anchor `34b92689b`. `index.js` moves and
+one new part is added; the other five files hash as at `9fa59db94`.
+
+- **price, batch hub push admission.** The new part answers whether a PRICE batch in a block is
+  pushed to the hub. Below its activation (gates_7.js; mainnet, BTC:mainnet, LTC:mainnet,
+  DOGE:mainnet, BTC:testnet, LTC:testnet, DOGE:testnet and bare testnet UNARMED, regtest 0) every
+  coin pushes as before; from it on, only a coin in the network's admitted set in
+  `price_fee_batch_landed_activation` pushes. `index.js` asks it before the hub push, and the
+  rollback read phase asks the same predicate before it retracts a window. It decides
+  which indexer hands a batch to the hub, not which PRICE actions are valid, their status strings or
+  their fees, and the PRICE v1 TICK, VALUE and FEE width rule that `universal.js` mirrors is
+  untouched. NO CLIENT CHECK MOVES.
+
+**Direction: NEUTRAL for validity.** No admission boundary moves. One row re-pins and the anchor stays.
+
+### 2026-12-11 - SEND legs need a TICK, an AMOUNT and a DESTINATION
+
+The `send` pin moves from `fdb40425` to `39cddc4e`. It is hashed by
+`node bin/preflight_handler_dirs.js <indexer> src/actions/send/` from indexer `9fa59db94` with the
+two paired changes applied, and read against the anchor `34b92689b`. `settle.js` and `validate.js`
+are the only files that move; the other six hash as at `9fa59db94`. The ledger key merge alone
+hashes the directory to `1368966c`, so it is not a pin of its own.
+
+- **send, ledger key merge.** `settle.js` `consolidated` merges the bulk writer's staged ledger
+  rows by prefetched tick and address ids above `ledger_key_merge_activation.LEDGER_KEY_MERGE_ACTIVATION`
+  (gates_7.js; every mainnet and testnet key UNARMED, regtest 0) and keeps `consolidateLedgerRecords`
+  below it. It changes how the rows of a valid action are stored, not which legs are valid, their
+  status strings or their fees. NO CLIENT CHECK MOVES.
+- **send, empty DESTINATION.** `settle.js` `creditsNoHolder` refuses a wire leg whose DESTINATION is
+  empty and whose AMOUNT is positive and on the tick's grid as `invalid: DESTINATION (required)`, at
+  every height on every network, before the debit. Contract-emitted legs are exempt below the gate
+  in the next entry. The SDK validator checks the DESTINATION of the first leg (its
+  first-slot projection); `checks/send_required_fields.js`
+  reads every leg as `send/legs.js` `pushSendLegs` does and raises the refusal as an error per leg,
+  at any target height. A trailing empty field never reaches this check, because the parser trims
+  trailing empty fields from the canonical action, which then carries an absent DESTINATION instead.
+  CLIENT CHECK MOVES.
+- **send, required fields.** `validate.js` `missingFieldError` refuses, first in `validateSendLeg`, a
+  leg whose TICK, AMOUNT or DESTINATION is absent or empty as `invalid: <FIELD> (required)`, behind
+  `send_required_fields_activation.SEND_REQUIRED_FIELDS_ACTIVATION` (gates_7.js; mainnet, BTC:mainnet,
+  LTC:mainnet, DOGE:mainnet, BTC:testnet, LTC:testnet, DOGE:testnet and bare testnet UNARMED, regtest 0).
+  It covers wire legs, BATCH sub-commands and contract emissions; this SDK never builds an emission.
+  The row is mirrored as `ACTIVATION_MIRRORS.SEND_REQUIRED_FIELDS`, so this gate binds it by value, and
+  `checks/send_required_fields.js` raises the refusal as an error where the gate is active from genesis
+  or at the target height, and declares `SEND_REQUIRED_FIELDS` when that height is unknown. CLIENT CHECK MOVES.
+
+**Direction: TIGHTENS.** The empty-DESTINATION refusal is ungated; the required-fields refusal is behind
+a gate armed only on regtest. One row re-pins and the anchor stays.
 
 ### 2026-12-09 - the touched-key cap refuses an over-wide fan-out transaction whole
 

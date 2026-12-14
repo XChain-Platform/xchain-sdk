@@ -529,7 +529,8 @@
       "checkpoint_commitment_activation twin parity @regression xchain-sync copy matches the sdk copy in value and in bytes": "checkpoint_commitment_activation twin parity @regression xchain-sync copy matches the sdk copy in value and at the boundary heights"
     },
     "test/unit/preflight/activation/activation_coin_first_precedence.test.js": {
-      "pre-flight activation lookup is coin-first every network-only mirrored row is the cancelling-match row": "pre-flight activation lookup is coin-first identifies every network-only mirrored row"
+      "pre-flight activation lookup is coin-first every network-only mirrored row is the cancelling-match row": "pre-flight activation lookup is coin-first identifies every network-only mirrored row",
+      "pre-flight activation lookup is coin-first every coin-keyed mirrored table pins the bare testnet row to UNARMED beside armed coin rows": "pre-flight activation lookup is coin-first every coin-keyed mirrored table pins the bare testnet row to UNARMED beside its coin rows"
     },
     "test/unit/clients/explorer.test/20_public_methods.test.js": {
       "ExplorerClient public methods has 134 public methods": "ExplorerClient public methods has 135 public methods"

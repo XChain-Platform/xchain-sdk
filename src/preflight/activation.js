@@ -119,6 +119,14 @@ const ACTIVATION_MIRRORS = Object.freeze({
             'DOGE:mainnet': 6512500, 'BTC:testnet': 166300, 'LTC:testnet': 5162100,
             'DOGE:testnet': 68166900, testnet: 'UNARMED', regtest: 0 }),
     }),
+    // checks/send_required_fields.js reads this row for SEND legs with an absent or empty field.
+    SEND_REQUIRED_FIELDS: Object.freeze({
+        key: 'send_required_fields_activation.SEND_REQUIRED_FIELDS_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', 'BTC:testnet': 'UNARMED', 'LTC:testnet': 'UNARMED',
+            'DOGE:testnet': 'UNARMED', testnet: 'UNARMED', regtest: 0 }),
+    }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
     // (xchain-indexer src/db/dispensers/dispense_matching.js findMatchingDispensers).
     DISPENSE_CANCELLING_MATCH: Object.freeze({
