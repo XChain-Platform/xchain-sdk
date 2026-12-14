@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-14
+
+### Changed
+
+- Pre-flight mirrors the indexer's SEND required-field refusals.
+- The pre-flight price handler follows the PRICE batch hub push admission row.
+
 ## [1.0.2] - 2026-12-10
 
 ### Changed
