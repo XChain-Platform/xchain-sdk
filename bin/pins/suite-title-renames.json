@@ -546,7 +546,8 @@
       "SPV sub-tree activation constants: client export @regression the maps carry EXACTLY the fleet-armed set, and NOTHING on mainnet": "SPV sub-tree activation constants: client export @regression the maps carry EXACTLY the fleet-armed set, including the per-coin mainnet keys armed at key collation"
     },
     "test/unit/preflight/activation/activation_disclosures.test.js": {
-      "pre-flight ISSUE disclosures read the tick-namespace and token-bridge mirrors the same create on mainnet says this chain is not armed": "pre-flight ISSUE disclosures read the tick-namespace and token-bridge mirrors the same create on mainnet says the rule is active from genesis there"
+      "pre-flight ISSUE disclosures read the tick-namespace and token-bridge mirrors the same create on mainnet says this chain is not armed": "pre-flight ISSUE disclosures read the tick-namespace and token-bridge mirrors the same create on mainnet says the rule is active from genesis there",
+      "pre-flight ISSUE disclosures read the tick-namespace and token-bridge mirrors the same create on mainnet says the rule is active from genesis there": "pre-flight ISSUE disclosures read the tick-namespace and token-bridge mirrors the same create on mainnet states only the resolved BTC activation"
     },
     "test/unit/preflight/checks/trading_order_get_address_coin.test.js": {
       "pre-flight ORDER cross-chain GET_ADDRESS against GET_COIN adds nothing on a network where the gate is unarmed": "pre-flight ORDER cross-chain GET_ADDRESS against GET_COIN refuses a local-chain GET_ADDRESS on mainnet, where the gate is active from genesis",
@@ -589,6 +590,9 @@
     "test/unit/carrier/mainnet_prelaunch_refusal.test.js": {
       "mainnet prelaunch refusal allows an action at the launch time": "mainnet prelaunch refusal allows every action at and after the launch time",
       "mainnet prelaunch refusal refuses an action before launch with MAINNET_NOT_LAUNCHED": "mainnet prelaunch refusal refuses an unlisted source before launch with MAINNET_NOT_LAUNCHED"
+    },
+    "test/unit/preflight/checks/activation_splits_mirrored.test.js": {
+      "pre-flight activation splits are mirrored, not hard-coded the dispenser representability disclosure is built from the pinned table": "pre-flight activation splits are mirrored, not hard-coded the dispenser representability disclosure states that an unknown plane cannot be resolved"
     }
   }
 }
