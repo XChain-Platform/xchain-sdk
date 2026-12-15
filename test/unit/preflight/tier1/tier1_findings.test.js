@@ -19,9 +19,14 @@ const preflight = require('../../../../src/preflight/index.js');
 const { FINDING_CODES: FC } = require('../../../../src/preflight/constants.js');
 const { digestSource } = require('../../../../bin/preflight_handler_dirs.js');
 
-const { applyTier1, classifySubCommands, pushSubCommandFindings } = tier1Findings;
+const {
+    TIME_INVARIANT_INDEXER_VERDICTS,
+    applyTier1,
+    classifySubCommands,
+    pushSubCommandFindings,
+} = tier1Findings;
 const TIER1_SOURCE = path.join(__dirname, '..', '..', '..', '..', 'src', 'preflight', 'index', 'tier1_findings.js');
-const TIER1_CODE_DIGEST = '6ad549499ba44f93ba39e35499bf2f91b3d8e5448bd94c292fc201f8411dbbad';
+const TIER1_CODE_DIGEST = '555de10be8a3c3c75443d0ce89ec059b49199273585ead312ed837c0cd31db09';
 
 function commentBlocks(source) {
     const comments = [];
@@ -64,6 +69,11 @@ describe('pre-flight Tier-1 findings: entry and empty input', function () {
 
     it('the entry exports the same applyTier1 the module defines', function () {
         expect(preflight.applyTier1).to.equal(applyTier1);
+    });
+
+    it('exports the frozen time-invariant indexer verdict list', function () {
+        expect(Object.isFrozen(TIME_INVARIANT_INDEXER_VERDICTS)).to.equal(true);
+        expect(TIME_INVARIANT_INDEXER_VERDICTS).to.include('invalid: TICK (length)');
     });
 
     it('returns the findings untouched when Tier 1 produced nothing', function () {
@@ -158,6 +168,22 @@ describe('pre-flight Tier-1 findings: halt-class findings under a valid verdict'
 
 describe('pre-flight Tier-1 findings: an invalid verdict', function () {
 
+    it('hard-blocks the permanent TICK length verdict', function () {
+        const status = 'invalid: TICK (length)';
+        const invalid = byCode(applyTier1([], { kind: 'verdict', valid: false, status }),
+            FC.DRYRUN_INVALID);
+        expect(invalid[0]).to.include({ overridable: false });
+        expect(invalid[0].data).to.include({ status, permanent: true });
+    });
+
+    it('keeps a state-dependent insufficient-funds verdict overridable', function () {
+        const status = 'invalid: insufficient funds (AMOUNT)';
+        const invalid = byCode(applyTier1([], { kind: 'verdict', valid: false, status }),
+            FC.DRYRUN_INVALID);
+        expect(invalid[0]).to.include({ overridable: true });
+        expect(invalid[0].data).to.not.have.property('permanent');
+    });
+
     it('adds an overridable DRYRUN_INVALID error carrying the status', function () {
         const status = 'invalid: TICK (unknown)';
         const invalid = byCode(applyTier1([], { kind: 'verdict', valid: false, status, error: null }),
@@ -234,5 +260,17 @@ describe('pre-flight Tier-1 findings: sub-command buckets', function () {
         expect(unjudged.map((f) => f.data.commandIndex)).to.deep.equal([2, 3, 4]);
         expect(unjudged[1].message).to.contain('(denylisted)');
         expect(unjudged[0].message).to.contain('the read-only pre-flight cannot evaluate this command');
+    });
+
+    it('hard-blocks a permanent batch sub-command verdict', function () {
+        const findings = [];
+        pushSubCommandFindings(findings, [
+            { position: 0, action: 'ISSUE', status: 'invalid: TICK (length)', refused: null },
+        ]);
+        expect(findings[0]).to.include({
+            code: FC.DRYRUN_SUBCOMMAND_INVALID,
+            overridable: false,
+        });
+        expect(findings[0].data).to.include({ permanent: true });
     });
 });
