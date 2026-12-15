@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The vendored coin files carry the BTC 980,200 and DOGE 6,498,500 mainnet genesis and its hashes.
 
+### Fixed
+
+- Pre-flight activation warnings name only the activation for the chain being acted on.
+- Pre-flight hard-blocks indexer refusals that no later block or state change can lift.
+
 ## [1.0.3] - 2026-12-14
 
 ### Changed
