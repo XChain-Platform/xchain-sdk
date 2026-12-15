@@ -110,7 +110,8 @@ describe('amount representability: refused where armed, declared where not', fun
         const r = await reportFor('MINT|0|JDOG|5e-19', JDOG18, { network: UNARMED_NETWORK });
         expect(has(r, 'AMOUNT_FORMAT_INVALID')).to.equal(false);
         expect(unverified(r, 'AMOUNT_REPRESENTABILITY')).to.equal(true);
-        expect(r.unverified.find(u => u.check === 'AMOUNT_REPRESENTABILITY').reason).to.contain('not armed');
+        expect(r.unverified.find(u => u.check === 'AMOUNT_REPRESENTABILITY').reason)
+            .to.contain('does not apply on this chain');
     });
 
     // A radix-prefixed MAX_SUPPLY, not an exponent one: the static validator's
