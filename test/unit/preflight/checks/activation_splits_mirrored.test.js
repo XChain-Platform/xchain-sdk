@@ -145,12 +145,12 @@ describe('pre-flight activation splits are mirrored, not hard-coded', function (
         expect(ACTIVATION_MIRRORS).to.have.property('AMOUNT_REPRESENTABILITY');
     });
 
-    it('the dispenser representability disclosure is built from the pinned table', function () {
+    it('the dispenser representability disclosure states that an unknown plane cannot be resolved', function () {
         const seen = [];
         declareAmountRepresentability({ addUnverified: (check, text) => seen.push({ check, text }) });
         expect(seen).to.have.length(1);
         expect(seen[0].check).to.equal('AMOUNT_REPRESENTABILITY');
-        expect(seen[0].text).to.contain(describeActivation('AMOUNT_REPRESENTABILITY'));
+        expect(seen[0].text).to.contain('the activation for this chain is unknown');
         expect(seen[0].text).to.not.contain('neither mainnet nor testnet is armed');
     });
 
