@@ -19,7 +19,7 @@
 
 'use strict';
 
-const { FULL_NAME_TO_TICK } = require('../coins/index.js');
+const { ALLOWED_COINS, FULL_NAME_TO_TICK } = require('../coins/index.js');
 const { parseCoinCode } = require('../utils/endpoints.js');
 const { REGTEST_ARMING } = require('../consensus/gate_registry/shared_rows.js');
 const { regtestHeight } = require('../consensus/gate_registry/regtest_env.js');
@@ -61,14 +61,14 @@ const ACTIVATION_MIRRORS = Object.freeze({
     TICK_NAMESPACE: Object.freeze({
         key: 'tick_namespace_activation.TICK_NAMESPACE_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 0, 'BTC:mainnet': 950001, 'LTC:mainnet': 3120001, 'DOGE:mainnet': 6240001,
+        table: Object.freeze({ mainnet: 0, 'BTC:mainnet': 980201, 'LTC:mainnet': 3120001, 'DOGE:mainnet': 6498501,
             'BTC:testnet': 154567, 'LTC:testnet': 4903068,
             'DOGE:testnet': 67951140, testnet: 'UNARMED', regtest: 0 }),
     }),
     TOKEN_BRIDGE: Object.freeze({
         key: 'token_bridge_activation.TOKEN_BRIDGE_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 0, 'BTC:mainnet': 950001, 'LTC:mainnet': 3120001, 'DOGE:mainnet': 6240001,
+        table: Object.freeze({ mainnet: 0, 'BTC:mainnet': 980201, 'LTC:mainnet': 3120001, 'DOGE:mainnet': 6498501,
             'BTC:testnet': 154567, 'LTC:testnet': 4903068,
             'DOGE:testnet': 67951140, testnet: 'UNARMED', regtest: 0 }),
     }),
@@ -237,25 +237,49 @@ function activeByWallClock(name, sdk, nowMs = Date.now()) {
     return Math.floor(nowMs / 1000) >= at;
 }
 
+// A generic network entry is only a fallback. Do not disclose it as another activation plane
+// when every supported coin has a more specific entry that wins registry precedence.
+function shadowedFallback(table, key) {
+    if (!['mainnet', 'testnet', 'regtest'].includes(key)) return false;
+    return ALLOWED_COINS.every((coin) => Object.prototype.hasOwnProperty.call(table, coin + ':' + key));
+}
+
 // Describe a mirrored table for disclosure text, so the wording moves with the pinned values.
 function describeActivation(name) {
     const { unit } = mirrorFor(name);
     const table = tableFor(name);
     const groups = {};
     for (const k of Object.keys(table)) {
+        if (shadowedFallback(table, k)) continue;
         const state = table[k] === 'UNARMED' ? 'unarmed' : table[k] === 0 ? 'active from genesis' : 'armed at ' + unit + ' ' + table[k];
         (groups[state] = groups[state] || []).push(k);
     }
     return Object.keys(groups).map((state) => state + ' on ' + groups[state].join(', ')).join('; ');
 }
 
-// Lead a disclosure with the SDK's own plane, then every plane, so it says where this chain stands.
+function currentTip(sdk) {
+    const explorer = sdk && sdk.explorer;
+    if (!explorer || typeof explorer.freshness !== 'function') return null;
+    try {
+        const tip = explorer.freshness();
+        return tip && Number.isSafeInteger(tip.tipBlock) && tip.tipBlock >= 0 ? tip.tipBlock : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+// State only the activation resolved through registry precedence for this SDK's plane. A known
+// indexed tip makes a height flag-day immediately actionable without listing unrelated planes.
 function describeActivationHere(name, sdk) {
+    const { unit } = mirrorFor(name);
     const at = activationThreshold(name, sdk);
-    const here = at === undefined ? '' : at === 'UNARMED' ? 'this chain is not armed for it; '
-        : at === 0 ? 'it is active from genesis on this chain; '
-            : 'it is armed at ' + mirrorFor(name).unit + ' ' + at + ' on this chain; ';
-    return here + 'the activation is ' + describeActivation(name);
+    if (at === undefined) return 'the activation for this chain is unknown';
+    if (at === 'UNARMED') return 'it does not apply on this chain';
+    let here = at === 0 ? 'it applies on this chain from genesis'
+        : 'it applies on this chain from ' + (unit === 'height' ? 'block ' : 'time ') + at;
+    const tip = unit === 'height' ? currentTip(sdk) : null;
+    if (tip !== null) here += '; the current tip at block ' + tip + ' is ' + (tip >= at ? 'at or above' : 'below') + ' it';
+    return here;
 }
 
 module.exports = {

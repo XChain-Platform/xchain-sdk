@@ -15,6 +15,7 @@
 
 const { expect } = require('chai');
 const { mockSdk, notFound } = require('../helpers/mock.js');
+const { describeActivation, describeActivationHere } = require('../../../../src/preflight/activation.js');
 
 const OTHER = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
 
@@ -54,7 +55,7 @@ describe('pre-flight activation disclosures track the authority maps', function 
     });
 });
 
-// The tick-namespace and token-bridge rows are armed per testnet chain and from genesis on mainnet.
+// The tick-namespace and token-bridge rows are armed per chain.
 function issueReport(wire, getToken, coin) {
     const network = { TBTC: 'bitcoin-testnet', BTC: 'bitcoin-mainnet' }[coin];
     const sdk = mockSdk({ explorerSpec: { getFeeQuote: () => ({ feeExempt: true }), getToken }, network });
@@ -71,28 +72,47 @@ describe('pre-flight ISSUE disclosures read the tick-namespace and token-bridge 
     it('a short or reserved-root create on BTC testnet names the armed height', async function () {
         for (const [tick, rule] of [['ABC', 'length'], ['ETH', 'reserved-root']]) {
             const text = tickWarning(await issueReport(`ISSUE|0|${tick}|1000`, fresh, 'TBTC'), rule);
-            expect(text, tick).to.contain('armed at height 154567 on this chain');
+            expect(text, tick).to.contain('it applies on this chain from block 154567');
             expect(text, tick).to.not.match(/neither mainnet nor testnet is armed/);
         }
     });
 
-    it('the same create on mainnet says the rule is active from genesis there', async function () {
+    it('the same create on mainnet states only the resolved BTC activation', async function () {
         const text = tickWarning(await issueReport('ISSUE|0|ABC|1000', fresh, 'BTC'), 'length');
-        // BTC:mainnet arms at 950001, one block above BTC's XChain genesis block.
-        expect(text).to.contain('it is armed at height 950001 on this chain');
-        expect(text).to.contain('active from genesis on mainnet, regtest');
-        expect(text).to.contain('armed at height 950001 on BTC:mainnet');
-        expect(text).to.contain('armed at height 67951140 on DOGE:testnet');
-        expect(text).to.not.contain('this chain is not armed for it');
+        // BTC:mainnet arms at 980201, one block above BTC's XChain genesis block.
+        expect(text).to.contain('it applies on this chain from block 980201');
+        expect(text).to.not.contain('active from genesis on mainnet');
+        expect(text).to.not.contain('BTC:mainnet');
+        expect(text).to.not.contain('DOGE:testnet');
     });
 
-    // The bare testnet row is the one plane still unarmed, so it carries the not-armed wording.
+    // A coinless plane resolves through the bare fallback.
     it('the same create on a coinless testnet plane says this chain is not armed', async function () {
         const sdk = mockSdk({ explorerSpec: { getFeeQuote: () => ({ feeExempt: true }), getToken: fresh }, network: 'testnet' });
         sdk.explorer.coin = null;
         const text = tickWarning(await sdk.preflight('ISSUE|0|ABC|1000', { source: 'me', preflight: 'report' }), 'length');
-        expect(text).to.contain('this chain is not armed for it');
-        expect(text).to.contain('unarmed on testnet');
+        expect(text).to.contain('it does not apply on this chain');
+        expect(text).to.not.contain('unarmed on testnet');
+    });
+
+    it('compares a known current tip with the resolved height', function () {
+        const sdk = { config: { network: 'bitcoin-testnet' }, explorer: {
+            coin: 'TBTC', freshness: () => ({ tipBlock: 154566 }),
+        } };
+        expect(describeActivationHere('TICK_NAMESPACE', sdk))
+            .to.equal('it applies on this chain from block 154567; the current tip at block 154566 is below it');
+        sdk.explorer.freshness = () => ({ tipBlock: 154567 });
+        expect(describeActivationHere('TICK_NAMESPACE', sdk))
+            .to.equal('it applies on this chain from block 154567; the current tip at block 154567 is at or above it');
+    });
+
+    it('omits generic fallbacks shadowed for every supported coin from all-network copy', function () {
+        const text = describeActivation('TICK_NAMESPACE');
+        expect(text).to.not.contain('active from genesis on mainnet');
+        expect(text).to.not.contain('unarmed on testnet');
+        expect(text).to.contain('active from genesis on regtest');
+        expect(text).to.contain('armed at height 980201 on BTC:mainnet');
+        expect(text).to.contain('armed at height 154567 on BTC:testnet');
     });
 
     it('the format-7 activation note carries the pinned per-chain heights', async function () {

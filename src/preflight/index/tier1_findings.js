@@ -5,6 +5,23 @@
 
 const { FINDING_CODES } = require('../constants.js');
 
+const TIME_INVARIANT_INDEXER_VERDICTS = Object.freeze([
+    'invalid: TICK (null)',       /* xchain-indexer/src/actions/issue/tick_rules.js:66 */
+    'invalid: TICK (period)',     /* xchain-indexer/src/actions/issue/tick_rules.js:71 */
+    'invalid: TICK (character)',  /* xchain-indexer/src/actions/issue/tick_rules.js:106 */
+    'invalid: TICK (id)',         /* xchain-indexer/src/actions/issue/tick_rules.js:124 */
+    'invalid: TICK (caret dot)',  /* xchain-indexer/src/actions/issue/tick_rules.js:137 */
+    'invalid: TICK (length)',     /* tick_rules.js:144; issuance_limits.js:87 */
+    'invalid: TICK (pipe)',       /* xchain-indexer/src/actions/issue/tick_rules.js:148 */
+    'invalid: TICK (semicolon)',  /* xchain-indexer/src/actions/issue/tick_rules.js:152 */
+    'invalid: TICK (reserved)',   /* tick_rules.js:188; issuance_limits.js:87 */
+    'invalid: TICK (BTC-only)',   /* xchain-indexer/src/actions/issue/tick_rules.js:225 */
+]);
+
+function isTimeInvariantIndexerVerdict(status) {
+    return TIME_INVARIANT_INDEXER_VERDICTS.includes(status);
+}
+
 /* Only `valid` accepts; other nonempty statuses reject; null or empty is unjudged.
  * Public probes cannot safely accept caller-shaped settlement outputs, so COINPAY may be unjudged.
  * Never fold unjudged into valid or invalid because either corrupts per-command precedence. */
@@ -20,17 +37,20 @@ function classifySubCommands(subs) {
     return { valid, invalid, unjudged, allValid: invalid.length === 0 && unjudged.length === 0 };
 }
 
-// Invalid sub-commands are overridable network errors; unjudged ones are disclosures,
-// never errors, so network silence cannot make a batch pass or fail.
+// Invalid sub-commands are network errors; only time-invariant refusals hard-block.
+// Unjudged ones are disclosures, so network silence cannot make a batch pass or fail.
 function pushSubCommandFindings(findings, subs) {
     const cls = classifySubCommands(subs);
-    for (const s of cls.invalid)
+    for (const s of cls.invalid) {
+        const permanent = isTimeInvariantIndexerVerdict(s.status);
         findings.push({ code: FINDING_CODES.DRYRUN_SUBCOMMAND_INVALID, severity: 'error',
-            source: 'dryrun', overridable: true,
+            source: 'dryrun', overridable: !permanent,
             message: `The network reports batch command ${s.position + 1}`
                 + (s.action ? ` (${s.action})` : '') + ` will fail: ${s.status}.`
                 + ' A batch is not atomic, so the other commands still apply.',
-            data: { commandIndex: s.position, action: s.action, status: s.status } });
+            data: { commandIndex: s.position, action: s.action, status: s.status,
+                ...(permanent ? { permanent: true } : {}) } });
+    }
     for (const s of cls.unjudged)
         findings.push({ code: FINDING_CODES.DRYRUN_SUBCOMMAND_UNJUDGED, severity: 'info',
             source: 'dryrun',
@@ -120,10 +140,12 @@ function applyInvalidVerdict(findings, tier1) {
     // Invalid batch headers normally run no commands, but preserve any reported
     // sub-command findings before the outer error.
     if (tier1.subCommands) pushSubCommandFindings(findings, tier1.subCommands);
+    const permanent = isTimeInvariantIndexerVerdict(tier1.status);
     findings.push({ code: FINDING_CODES.DRYRUN_INVALID, severity: 'error', source: 'dryrun',
-        overridable: true,
+        overridable: !permanent,
         message: 'The network reports this will fail: ' + (tier1.status || tier1.error || 'rejected'),
-        data: { status: tier1.status, error: tier1.error } });
+        data: { status: tier1.status, error: tier1.error,
+            ...(permanent ? { permanent: true } : {}) } });
 }
 
 // The no-verdict branch of applyTier1, which also carries local-only mode.
@@ -140,4 +162,9 @@ function pushNoVerdictFinding(findings, tier1) {
         data: tier1.deniedSubAction ? { deniedSubAction: tier1.deniedSubAction } : {} });
 }
 
-module.exports = { classifySubCommands, pushSubCommandFindings, applyTier1 };
+module.exports = {
+    TIME_INVARIANT_INDEXER_VERDICTS,
+    classifySubCommands,
+    pushSubCommandFindings,
+    applyTier1,
+};
