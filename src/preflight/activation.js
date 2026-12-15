@@ -61,14 +61,14 @@ const ACTIVATION_MIRRORS = Object.freeze({
     TICK_NAMESPACE: Object.freeze({
         key: 'tick_namespace_activation.TICK_NAMESPACE_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 0, 'BTC:mainnet': 950001, 'LTC:mainnet': 3120001, 'DOGE:mainnet': 6240001,
+        table: Object.freeze({ mainnet: 0, 'BTC:mainnet': 980201, 'LTC:mainnet': 3120001, 'DOGE:mainnet': 6498501,
             'BTC:testnet': 154567, 'LTC:testnet': 4903068,
             'DOGE:testnet': 67951140, testnet: 'UNARMED', regtest: 0 }),
     }),
     TOKEN_BRIDGE: Object.freeze({
         key: 'token_bridge_activation.TOKEN_BRIDGE_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 0, 'BTC:mainnet': 950001, 'LTC:mainnet': 3120001, 'DOGE:mainnet': 6240001,
+        table: Object.freeze({ mainnet: 0, 'BTC:mainnet': 980201, 'LTC:mainnet': 3120001, 'DOGE:mainnet': 6498501,
             'BTC:testnet': 154567, 'LTC:testnet': 4903068,
             'DOGE:testnet': 67951140, testnet: 'UNARMED', regtest: 0 }),
     }),
