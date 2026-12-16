@@ -41,7 +41,6 @@ const { verifyCarrierScripts, rawDataMatches, committedScriptFor } = require('./
 const CompressionUtils = require('../protocol/compression.js');
 const { COMPRESSION_CODE_DEFLATE_RAW } = require('../protocol/constants.js');
 const { isBytes, bytesEqual } = require('../utils/bytes');
-const { isDecoderMultisigCarrierShape } = require('./decoder_carrier_shape.js');
 
 const compressionUtils = new CompressionUtils();
 
@@ -83,18 +82,6 @@ function hasChunkOutput(psbt, encoding) {
                 && decomp[2] === bitcoin.opcodes.OP_EQUAL;
         return decomp.length === 2 && decomp[0] === bitcoin.opcodes.OP_0
             && isBytes(decomp[1]) && decomp[1].length === 32;
-    });
-}
-
-// Does this transaction contain an output the decoder reads as a MULTISIGN carrier? Same
-// test as the decoder's: six elements ending OP_CHECKMULTISIG with data pushes in both data
-// slots, whatever the m-of-n opcodes say. Read off the PSBT itself, never the reported encoding.
-function hasMultisigCarrierOutput(psbt) {
-    if (!psbt || !Array.isArray(psbt.txOutputs)) return false;
-    return psbt.txOutputs.some((out) => {
-        let decomp;
-        try { decomp = bitcoin.script.decompile(out.script); } catch (e) { return false; }
-        return isDecoderMultisigCarrierShape(decomp);
     });
 }
 
@@ -151,8 +138,8 @@ function mismatch(code, label, details) {
  * the SEND. The rule is therefore derived from the PSBT's shape instead, and
  * the reported encoding is used only where it makes the check STRICTER.
  *
- * Exactly one lane legitimately emits an inline action carrier (Encoding.OP_RETURN),
- * and exactly one other output in the whole encoder is an OP_RETURN at all: the
+ * The OP_RETURN and MULTISIGN lanes emit readable legacy action carriers. The
+ * only other output in the whole encoder that is an OP_RETURN is the
  * P2SH/P2WSH reveal's tag marker, which carries "XCHNp2sh"/"XCHNp2wsh" and no
  * params. MULTISIGN, the chunk funding transaction and the envelope commit emit
  * no OP_RETURN whatsoever. So a decode that recovers an action string must
@@ -160,13 +147,17 @@ function mismatch(code, label, details) {
  * reveal, whose caller opts in with allowRevealTag and then binds the reveal's
  * inputs with assertRevealInputsBound; anywhere else it is refused, because the
  * decoder would read an action out of that transaction's inputs, which nothing
- * here has bound. MULTISIGN does
- * emit bare-multisig carrier outputs the decoder reads; with no read-back for
- * them here, assertCarrierBinding refuses any such output before this rule runs.
+ * here has bound.
  */
 function assertInlineCarrier({ psbt, actionString, rawData, network, label, allowRevealTag }) {
     const decoded = decodeActionStringFromPsbt(psbt, network ? { network } : {});
     if (decoded.ok) {
+        if (decoded.carrier === 'MIXED')
+            throw mismatch('CARRIER_UNREADABLE', label,
+                { submitted: actionString, reason: 'MIXED_CARRIER' });
+        if (decoded.carrier === 'OP_RETURN' && decoded.carrierOutputs > 1)
+            throw mismatch('CARRIER_UNREADABLE', label,
+                { submitted: actionString, reason: 'MULTI_OP_RETURN' });
         if (!carriedActionMatches(decoded.actionString, actionString))
             throw mismatch('CARRIER_ACTION_MISMATCH', label,
                 { submitted: actionString, carried: decoded.actionString });
@@ -203,20 +194,13 @@ function assertInlineCarrier({ psbt, actionString, rawData, network, label, allo
  * @param {string}   [args.label]         which transaction this is, for the error
  * @param {boolean}  [args.allowRevealTag] accept the P2SH/P2WSH reveal tag; only the
  *   phase-2 reveal passes true, and it must then call assertRevealInputsBound
- * @throws {SDKActionError} CARRIER_ACTION_MISMATCH / CARRIER_UNREADABLE (a bare-multisig
- *   carrier output is always CARRIER_UNREADABLE, reason MULTISIG_CARRIER_UNSUPPORTED)
+ * @throws {SDKActionError} CARRIER_ACTION_MISMATCH / CARRIER_UNREADABLE
  */
 function assertCarrierBinding({ psbt, actionString, encoding, carrierScripts, rawData, network,
                                 callerIdentities, label = 'transaction', allowRevealTag = false }) {
     if (typeof actionString !== 'string' || actionString.length === 0)
         throw new SDKActionError('CARRIER_BIND_MISSING_ACTION',
             `${label}: cannot bind a carrier without the caller's action string`);
-
-    // Refuse a MULTISIGN carrier this module cannot read back, so a substituted command
-    // there fails here on its own instead of only because reconcile refused it first.
-    if (hasMultisigCarrierOutput(asPsbt(psbt, network)))
-        throw mismatch('CARRIER_UNREADABLE', label,
-            { submitted: actionString, reason: 'MULTISIG_CARRIER_UNSUPPORTED' });
 
     assertInlineCarrier({ psbt, actionString, rawData, network, label, allowRevealTag });
 

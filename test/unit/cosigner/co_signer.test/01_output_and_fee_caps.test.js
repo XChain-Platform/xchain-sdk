@@ -121,7 +121,7 @@ function buildOpReturnValuePsbt(acct, carrierValue, includeChange) {
 }
 
 describe('CoSigner (MuSig2 hard-enforcement service)', function () {
-    it('denies an OP_RETURN-led output the decoder reads as a second multisig carrier', function () {
+    it('decodes an OP_RETURN-led contribution first, then denies it by policy', function () {
         const acct = makeAccount();
         // Obfuscate XCHN plus a SWEEP push across two 32-byte slots, as the
         // decoder's MULTISIGN lane reassembles them, keyed by the input txid.
@@ -145,7 +145,7 @@ describe('CoSigner (MuSig2 hard-enforcement service)', function () {
         expect(outputDenial.reason).to.equal('NONCANONICAL_DATA_CARRIER');
         const res = co.process({ psbt: psbt.toHex(), inputs: [{ index: 0, agentPublicNonce: agentNonce }] });
         expect(res.approved).to.equal(false);
-        expect(res.reason).to.equal('DECODE_MIXED_CARRIER');
+        expect(res.reason).to.equal('POLICY_ACTION_DENIED');
     });
 
     it('denies a non-carrier OP_RETURN-led multisig shape at the output gate after a clean decode', function () {
