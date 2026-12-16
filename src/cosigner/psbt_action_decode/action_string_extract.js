@@ -21,6 +21,7 @@ const { ENVELOPE_MAX_PAYLOAD } = require('../../protocol/constants.js');
 const { MAX_ACTION_DATA_LENGTH, compiledPushSize } = require('../../contract/chunk_helper.js');
 const { isBytes } = require('../../utils/bytes');
 const {
+    isCanonicalOpReturnCarrier,
     isDecoderOpReturnCarrierShape,
     isDecoderMultisigCarrierShape,
 } = require('../../carrier/decoder_carrier_shape.js');
@@ -80,48 +81,71 @@ function carrierCandidate(decompiled) {
     return null;
 }
 
-// Scan in output order and append every magic-bearing contribution, matching
-// carrier_extraction.scanOutputs. Non-magic candidates are ignored by the
-// decoder, while P2SH/P2WSH tags stay unsupported because their bytes live in
-// signed inputs rather than this unsigned PSBT's outputs.
+function isCanonicalMultisignCarrier(decompiled) {
+    if (!isDecoderMultisigCarrierShape(decompiled)
+        || decompiled[0] !== bitcoin.opcodes.OP_1
+        || decompiled[4] !== bitcoin.opcodes.OP_3) return false;
+    return decompiled.slice(1, 4).every((slot) => isBytes(slot)
+        && slot.length === 33 && (slot[0] === 0x02 || slot[0] === 0x03));
+}
+
+// Accept only one canonical OP_RETURN carrier or canonical 1-of-3 MULTISIGN
+// carriers. Keep decoder-recognized loose shapes as refusals, and classify the
+// whole output set before handling a reveal tag so no earlier carrier is lost.
 function scanLegacyCarriers(psbt, txidHex) {
-    const pieces = [], carriers = new Set();
-    let candidateCount = 0;
+    const multisignPieces = [];
+    let opReturnCount = 0, opReturnBody = null;
+    let hiddenCarrier = false;
     for (const out of psbt.txOutputs) {
         let decompiled;
         try { decompiled = bitcoin.script.decompile(out.script); } catch (e) { continue; }
         const candidate = carrierCandidate(decompiled);
         if (!candidate) continue;
-        candidateCount++;
+        const canonicalOpReturn = isCanonicalOpReturnCarrier(decompiled);
+        const canonicalMultisign = isCanonicalMultisignCarrier(decompiled);
+        if (canonicalOpReturn) opReturnCount++;
         let plain;
         try { plain = deobfuscate(candidate.data, txidHex); } catch (e) { return fail('DEOBFUSCATION_FAILED', e.message); }
         if (plain.length < MAGIC_WORD.length || !plain.subarray(0, MAGIC_WORD.length).equals(MAGIC_WORD)) continue;
         const body = plain.subarray(MAGIC_WORD.length);
-        if (candidate.carrier === 'OP_RETURN' && (body.equals(P2SH_TAG) || body.equals(P2WSH_TAG)))
-            return fail('P2SH_P2WSH_UNSUPPORTED');
-        pieces.push(body);
-        carriers.add(candidate.carrier);
+        if (canonicalOpReturn) opReturnBody = body;
+        else if (canonicalMultisign) multisignPieces.push(body);
+        else hiddenCarrier = true;
     }
-    if (pieces.length === 0) return fail(candidateCount === 0 ? 'NO_OP_RETURN' : 'NO_MAGIC_WORD');
-    const carrier = carriers.size === 1 ? carriers.values().next().value : 'MIXED';
-    return { ok: true, body: Buffer.concat(pieces), carrier, carrierOutputs: pieces.length };
+    if (opReturnCount > 1) return fail('MULTI_OP_RETURN');
+    if (hiddenCarrier) return fail('MIXED_CARRIER');
+    if (opReturnCount === 1) {
+        if (multisignPieces.length > 0) return fail('MIXED_CARRIER');
+        if (opReturnBody === null) return fail('NO_MAGIC_WORD');
+        if (opReturnBody.equals(P2SH_TAG) || opReturnBody.equals(P2WSH_TAG))
+            return fail('P2SH_P2WSH_UNSUPPORTED');
+        return { ok: true, body: opReturnBody, carrier: 'OP_RETURN', carrierOutputs: 1 };
+    }
+    if (multisignPieces.length > 0)
+        return { ok: true, body: Buffer.concat(multisignPieces), carrier: 'MULTISIGN',
+            carrierOutputs: multisignPieces.length };
+    return fail('NO_OP_RETURN');
 }
 
 // Keep only the action and optional raw-data pushes the decoder consumes. A
 // final MULTISIGN chunk is zero-padded to 64 plaintext bytes; decompile exposes
 // that padding as trailing OP_0 elements, which the decoder ignores after the
 // first two elements.
-function decodeLegacyBody(body) {
+function decodeLegacyBody(body, carrier) {
+    if (carrier === 'OP_RETURN' && body.length > MAX_ACTION_DATA_LENGTH) return fail('OVERSIZED');
     let decompiled;
     try { decompiled = bitcoin.script.decompile(body); }
     catch (e) { return fail('INNER_DECOMPILE_FAILED', e.message); }
     if (!decompiled || decompiled.length === 0 || !isBytes(decompiled[0]))
         return fail('INNER_DECOMPILE_FAILED');
 
-    const pushes = [Buffer.from(decompiled[0])];
-    if (decompiled.length > 1 && isBytes(decompiled[1])) pushes.push(Buffer.from(decompiled[1]));
-    const compiledLength = pushes.reduce((total, push) => total + compiledPushSize(push.length), 0);
-    if (compiledLength > MAX_ACTION_DATA_LENGTH) return fail('OVERSIZED');
+    let pushes = decompiled;
+    if (carrier === 'MULTISIGN') {
+        pushes = [Buffer.from(decompiled[0])];
+        if (decompiled.length > 1 && isBytes(decompiled[1])) pushes.push(Buffer.from(decompiled[1]));
+        const compiledLength = pushes.reduce((total, push) => total + compiledPushSize(push.length), 0);
+        if (compiledLength > MAX_ACTION_DATA_LENGTH) return fail('OVERSIZED');
+    }
 
     let actionString;
     try { actionString = new TextDecoder('utf-8', { fatal: true }).decode(pushes[0]); }
@@ -159,7 +183,7 @@ function extractLegacyActionString(psbtOrHex, opts = {}) {
 
     const scanned = scanLegacyCarriers(psbt, firstInputTxid);
     if (!scanned.ok) return scanned;
-    const decoded = decodeLegacyBody(scanned.body);
+    const decoded = decodeLegacyBody(scanned.body, scanned.carrier);
     return decoded.ok ? Object.assign(decoded, {
         carrier: scanned.carrier,
         carrierOutputs: scanned.carrierOutputs,

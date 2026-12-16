@@ -40,12 +40,32 @@ function tagOutput(prevHash, tag) {
     return { script: bitcoin.payments.embed({ data: [data] }).output, value: 0 };
 }
 
+function actionOutput(prevHash, actionString) {
+    const txid = Buffer.from(prevHash).reverse().toString('hex');
+    const cipher = crypto.createCipheriv('aes-128-ctr', txid.substr(0, 16), txid.substr(16, 16));
+    const body = bitcoin.script.compile([Buffer.from(actionString, 'utf8')]);
+    const plain = Buffer.concat([Buffer.from('XCHN'), body]);
+    const data = Buffer.concat([cipher.update(plain), cipher.final()]);
+    return { script: bitcoin.payments.embed({ data: [data] }).output, value: 0 };
+}
+
 // A tag marker plus change, spending one caller input.
 function tagPsbt(tag) {
     const prevHash = crypto.randomBytes(32);
     const psbt = new bitcoin.Psbt({ network: NET });
     psbt.addInput({ hash: prevHash, index: 0, witnessUtxo: { script: OWN, value: 100000 } });
     psbt.addOutput(tagOutput(prevHash, tag));
+    psbt.addOutput({ script: OWN, value: 90000 });
+    return psbt;
+}
+
+function tagAndActionPsbt(tagFirst) {
+    const prevHash = crypto.randomBytes(32);
+    const psbt = new bitcoin.Psbt({ network: NET });
+    psbt.addInput({ hash: prevHash, index: 0, witnessUtxo: { script: OWN, value: 100000 } });
+    const tag = tagOutput(prevHash, 'p2sh');
+    const action = actionOutput(prevHash, SEND_B);
+    for (const output of tagFirst ? [tag, action] : [action, tag]) psbt.addOutput(output);
     psbt.addOutput({ script: OWN, value: 90000 });
     return psbt;
 }
@@ -85,6 +105,16 @@ describe('carrier binding: the reveal tag is an explicit opt-in', function () {
     it('accepts the tag when the phase-2 reveal opts in', function () {
         for (const tag of ['p2sh', 'p2wsh'])
             expect(bindError({ psbt: tagPsbt(tag), label: 'phase-2 reveal', allowRevealTag: true })).to.equal(null);
+    });
+
+    it('refuses an action carrier beside an opted-in reveal tag in either order', function () {
+        for (const tagFirst of [true, false]) {
+            const err = bindError({ psbt: tagAndActionPsbt(tagFirst), label: 'phase-2 reveal',
+                allowRevealTag: true });
+            expect(err, `tagFirst=${tagFirst}`).to.be.an('error');
+            expect(err.code).to.equal('CARRIER_UNREADABLE');
+            expect(err.details.reason).to.equal('MULTI_OP_RETURN');
+        }
     });
 
     it('refuses the tag without the opt-in, whatever encoding or label is reported', function () {

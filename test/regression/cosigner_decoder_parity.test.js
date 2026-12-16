@@ -25,7 +25,7 @@
 // action pass policy while the chain executes a different one. Being STRICTER
 // than the arbiter is always safe and is deliberate in several places below
 // (the co-signer demands exactly one two-element OP_RETURN, rejects invalid
-// UTF-8 outright, and refuses the alternate carrier shapes entirely).
+// UTF-8 outright, and accepts only canonical 1-of-3 MULTISIGN carriers).
 //
 // This drives the arbiter's REAL extraction code: `parseTransaction` with only
 // its two node-RPC calls stubbed, then the confirmed-block path's own
@@ -224,13 +224,14 @@ describe('co-signer decode parity with the authoritative decoder @regression', f
 
     before(loadDecoder);
 
-    it('the co-signer refuses the bare-multisig carrier the arbiter accepts', async function () {
+    it('the co-signer accepts the canonical bare-multisig carrier the arbiter accepts', async function () {
         // The arbiter recognizes a bare 1-of-3 multisig data carrier. The
-        // co-signer never examines that shape, so it must land on a refusal -
-        // never on a decode of only PART of what the chain will execute. This is
-        // the anti-smuggling property the output gate also backstops (G7).
+        // co-signer reads the same two data slots and requires the canonical
+        // carrier shape emitted by the encoder.
         const s = 'SEND|0|SMUGGLED|999|1attacker|m';
-        const data = carrierPayload(Buffer.from(s, 'utf8'), prevTxid);
+        const plain = Buffer.alloc(64);
+        Buffer.concat([MAGIC, bitcoin.script.compile([Buffer.from(s, 'utf8')])]).copy(plain);
+        const data = obfuscate(plain, prevTxid);
         const chunk = (i) => {
             const b = Buffer.alloc(33, 0x02);
             const start = Math.min(i * 32, data.length);
@@ -242,7 +243,8 @@ describe('co-signer decode parity with the authoritative decoder @regression', f
             bitcoin.opcodes.OP_CHECKMULTISIG,
         ]);
         const r = await assertParity([{ script, value: 0 }], 'bare-multisig');
-        expect(r.mine.ok).to.equal(false);
+        expect(r.mine.ok, JSON.stringify(r.mine)).to.equal(true);
+        expect(r.mine.action).to.equal('SEND');
     });
 
     it('the co-signer refuses invalid UTF-8 the arbiter decodes with replacement chars', async function () {

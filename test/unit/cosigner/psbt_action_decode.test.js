@@ -271,18 +271,17 @@ describe('psbtActionDecode.decodeActionStringFromPsbt MULTISIGN carriers', funct
         const psbt = new bitcoin.Psbt();
         psbt.addInput({ hash: inputHash, index: 0 });
         for (const output of multisignOutput(inputHash, 'SEND|0|TOK|1|1dest', 'NOPE')) psbt.addOutput(output);
-        expect(decodeActionStringFromPsbt(psbt).reason).to.equal('NO_MAGIC_WORD');
+        expect(decodeActionStringFromPsbt(psbt).reason).to.equal('NO_OP_RETURN');
     });
 
-    it('reassembles OP_RETURN and MULTISIGN contributions in decoder output order', function () {
+    it('refuses OP_RETURN mixed with a canonical MULTISIGN contribution', function () {
         const inline = 'SEND|0|TOK|1|1first';
         const extra = 'SEND|0|TOK|2|1second';
         const psbt = buildPsbt(inline);
         const inputHash = psbt.txInputs[0].hash;
         for (const output of multisignOutput(inputHash, extra)) psbt.addOutput(output);
         const r = decodeActionStringFromPsbt(psbt);
-        expect(r).to.include({ ok: true, actionString: inline, carrier: 'MIXED' });
-        expect(Buffer.from(r.pushes[1]).toString('utf8')).to.equal(extra);
+        expect(r).to.include({ ok: false, reason: 'MIXED_CARRIER' });
     });
 });
 

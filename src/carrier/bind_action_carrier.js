@@ -41,6 +41,7 @@ const { verifyCarrierScripts, rawDataMatches, committedScriptFor } = require('./
 const CompressionUtils = require('../protocol/compression.js');
 const { COMPRESSION_CODE_DEFLATE_RAW } = require('../protocol/constants.js');
 const { isBytes, bytesEqual } = require('../utils/bytes');
+const { isDecoderMultisigCarrierShape } = require('./decoder_carrier_shape.js');
 
 const compressionUtils = new CompressionUtils();
 
@@ -54,14 +55,19 @@ const CHUNK_ENCODINGS = ['P2SH', 'P2WSH'];
 const NO_INLINE_CARRIER_REASONS = new Set(['NO_OP_RETURN', 'NO_MAGIC_WORD']);
 const REVEAL_TAG_REASON = 'P2SH_P2WSH_UNSUPPORTED';
 
-// The encoder answers in PSBT HEX, so every entry point here takes either form.
+// The encoder answers in PSBT hex, while wallet boundaries may provide base64.
 // A string that will not parse yields null, and each caller decides what that
 // means rather than this helper guessing.
 function asPsbt(psbtOrHex, network) {
     if (!psbtOrHex) return null;
     if (typeof psbtOrHex !== 'string') return psbtOrHex;
     const opts = (network && typeof network === 'object') ? { network } : undefined;
-    try { return bitcoin.Psbt.fromHex(psbtOrHex, opts); } catch (e) { return null; }
+    const value = psbtOrHex.trim();
+    try {
+        return /^[0-9a-fA-F]+$/.test(value)
+            ? bitcoin.Psbt.fromHex(value, opts)
+            : bitcoin.Psbt.fromBase64(value, opts);
+    } catch (e) { return null; }
 }
 
 // Does this transaction actually contain a chunk carrier output? The check binds
@@ -83,6 +89,15 @@ function hasChunkOutput(psbt, encoding) {
         return decomp.length === 2 && decomp[0] === bitcoin.opcodes.OP_0
             && isBytes(decomp[1]) && decomp[1].length === 32;
     });
+}
+
+function countMultisigCarrierOutputs(psbt) {
+    if (!psbt || !Array.isArray(psbt.txOutputs)) return 0;
+    return psbt.txOutputs.reduce((count, out) => {
+        let decompiled;
+        try { decompiled = bitcoin.script.decompile(out.script); } catch (e) { return count; }
+        return count + (isDecoderMultisigCarrierShape(decompiled) ? 1 : 0);
+    }, 0);
 }
 
 /*
@@ -151,6 +166,12 @@ function mismatch(code, label, details) {
  */
 function assertInlineCarrier({ psbt, actionString, rawData, network, label, allowRevealTag }) {
     const decoded = decodeActionStringFromPsbt(psbt, network ? { network } : {});
+    const multisigOutputs = countMultisigCarrierOutputs(asPsbt(psbt, network));
+    const readableMultisign = decoded.ok && decoded.carrier === 'MULTISIGN'
+        && decoded.carrierOutputs === multisigOutputs;
+    if (multisigOutputs > 0 && !readableMultisign)
+        throw mismatch('CARRIER_UNREADABLE', label,
+            { submitted: actionString, reason: 'MULTISIG_CARRIER_UNSUPPORTED' });
     if (decoded.ok) {
         if (decoded.carrier === 'MIXED')
             throw mismatch('CARRIER_UNREADABLE', label,
