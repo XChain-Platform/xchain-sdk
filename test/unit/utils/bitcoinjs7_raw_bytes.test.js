@@ -83,6 +83,21 @@ function obfuscatedCarrier(bitcoin, prevHash, actionString) {
     return bitcoin.payments.embed({ data: [Buffer.concat([cipher.update(tagged), cipher.final()])] }).output;
 }
 
+function obfuscatedMultisignCarrier(bitcoin, prevHash, actionString) {
+    const crypto = require('crypto');
+    const txid = Buffer.from(prevHash).reverse().toString('hex');
+    const plain = Buffer.alloc(64);
+    Buffer.from('XCHN').copy(plain);
+    Buffer.from(bitcoin.script.compile([Buffer.from(actionString, 'utf8')])).copy(plain, 4);
+    const cipher = crypto.createCipheriv('aes-128-ctr', txid.substr(0, 16), txid.substr(16, 16));
+    const data = Buffer.concat([cipher.update(plain), cipher.final()]);
+    const slot = (part) => Buffer.concat([Buffer.from([0x02]), part]);
+    return bitcoin.script.compile([
+        bitcoin.opcodes.OP_1, slot(data.subarray(0, 32)), slot(data.subarray(32)),
+        slot(Buffer.alloc(32, 0x33)), bitcoin.opcodes.OP_3, bitcoin.opcodes.OP_CHECKMULTISIG,
+    ]);
+}
+
 const SCENARIOS = {
     // The allow-list gate on exactly the inputs the MuSig2 envelope e2e hands it.
     'co-signer allow-list accepts every standard address template'() {
@@ -219,16 +234,14 @@ const SCENARIOS = {
             assertCarrierBinding({ psbt: good.psbt, carrierScripts: good.carrierScripts,
                 actionString: A, encoding, callerIdentities: caller });
         }
-        const k = Buffer.from('0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798', 'hex');
-        const multisig = bitcoin.script.compile([bitcoin.opcodes.OP_1, Buffer.alloc(33, 2), Buffer.alloc(33, 3), k,
-            bitcoin.opcodes.OP_3, bitcoin.opcodes.OP_CHECKMULTISIG]);
         const psbt = new bitcoin.Psbt({ network: net });
-        psbt.addInput({ hash: crypto.randomBytes(32), index: 0, witnessUtxo: { script: own, value: 100000n } });
-        psbt.addOutput({ script: multisig, value: 1000n });
+        const prevHash = crypto.randomBytes(32);
+        psbt.addInput({ hash: prevHash, index: 0, witnessUtxo: { script: own, value: 100000n } });
+        psbt.addOutput({ script: obfuscatedMultisignCarrier(bitcoin, prevHash, A), value: 1000n });
         psbt.addOutput({ script: own, value: 90000n });
-        assert.throws(() => assertCarrierBinding({ psbt, actionString: A, encoding: 'MULTISIGN' }),
-            (e) => e.details && e.details.reason === 'MULTISIG_CARRIER_UNSUPPORTED',
-            'a raw bare-multisig carrier is still refused');
+        assert.doesNotThrow(() => assertCarrierBinding({
+            psbt, actionString: A, encoding: 'MULTISIGN', rawData: null,
+        }), 'a raw bare-multisig carrier is read back and matched');
     },
 
     'psbt action decode and the decoder parse read raw library bytes'() {

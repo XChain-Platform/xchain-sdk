@@ -10,6 +10,8 @@
 
 const { expect } = require('chai');
 const crypto  = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const bitcoin = require('bitcoinjs-lib');
 const { decodeActionFromPsbt, decodeActionStringFromPsbt } = require('../../../src/cosigner/psbt_action_decode.js');
 const { evaluatePolicy } = require('../../../src/cosigner/policy_evaluator.js');
@@ -38,6 +40,37 @@ function buildPsbt(actionString, opts = {}) {
         psbt.addOutput({ address: '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2', value: 1000 });
     psbt.addOutput({ script: bitcoin.payments.embed({ data: [obf] }).output, value: 0 });
     return psbt;
+}
+
+function fixturePsbt(name) {
+    const file = path.join(__dirname, '../../fixtures', name);
+    return fs.readFileSync(file, 'utf8').trim();
+}
+
+function multisignOutput(inputHash, actionString, magic = 'XCHN') {
+    const body = bitcoin.script.compile([Buffer.from(actionString, 'utf8')]);
+    const outputs = [];
+    for (let offset = 0; offset < body.length; offset += 60) {
+        const plain = Buffer.alloc(64);
+        Buffer.from(magic).copy(plain);
+        body.subarray(offset, offset + 60).copy(plain, 4);
+        const obfuscated = (() => {
+            const txid = Buffer.from(inputHash).reverse().toString('hex');
+            const cipher = crypto.createCipheriv('aes-128-ctr', txid.substr(0, 16), txid.substr(16, 16));
+            return Buffer.concat([cipher.update(plain), cipher.final()]);
+        })();
+        const slot = (part) => Buffer.concat([Buffer.from([0x02]), part]);
+        const script = bitcoin.script.compile([
+            bitcoin.opcodes.OP_1,
+            slot(obfuscated.subarray(0, 32)),
+            slot(obfuscated.subarray(32)),
+            Buffer.concat([Buffer.from([0x02]), Buffer.alloc(32, 0x33)]),
+            bitcoin.opcodes.OP_3,
+            bitcoin.opcodes.OP_CHECKMULTISIG,
+        ]);
+        outputs.push({ script, value: 786 });
+    }
+    return outputs;
 }
 
 describe('psbtActionDecode.decodeActionFromPsbt', function () {
@@ -211,6 +244,44 @@ describe('psbtActionDecode.decodeActionStringFromPsbt (self-sign byte-match)', f
         const d = decodeActionFromPsbt(buildPsbt('EXECUTE|0|1632|spray|' + many));
         expect(d.ok).to.equal(false);
         expect(d.reason).to.equal('REST_FIELD_TOO_LONG');
+    });
+});
+
+describe('psbtActionDecode.decodeActionStringFromPsbt MULTISIGN carriers', function () {
+    const SEND = 'SEND|1|XCHAIN|50000000|1AirdropPLR7UaYMtMNN6tRhiVL39tdRrD|15000000|' +
+        '1ReserveD3HuFyyiNrs7FVN2S6wEJydND|5000000|1RewardsRQTXMAytLt4bBQvPEscKsSEXt';
+    const FUND = 'SEND|1|XCHAIN|25000|1Verify1vi11HodauDsRcsKbzshUyasdW|25000|' +
+        '1Verify2BwbHv7ixwu7nUqpNcoZmMNEZ9|25000|1Verify3UbCvjygFEfFYDMY1pfvRUPiXF|' +
+        '25000|1Verify4AqdJ9Uup5F4rPY7LE92TC21fQ|25000|1Verify5mVLUKjGpSjJHQD5n86kyPM2M1';
+
+    it('reassembles the encoder multi-send vector', function () {
+        const r = decodeActionStringFromPsbt(fixturePsbt('multisign-send.psbt.txt'));
+        expect(r).to.include({ ok: true, actionString: SEND, carrier: 'MULTISIGN' });
+        expect(r.pushes).to.have.length(1);
+    });
+
+    it('reassembles four outputs even when filler keys are off-curve', function () {
+        const r = decodeActionStringFromPsbt(fixturePsbt('multisign-fund.psbt.txt'));
+        expect(r).to.include({ ok: true, actionString: FUND, carrier: 'MULTISIGN' });
+        expect(r.pushes).to.have.length(1);
+    });
+
+    it('refuses a MULTISIGN-shaped output whose plaintext has the wrong magic', function () {
+        const inputHash = crypto.randomBytes(32);
+        const psbt = new bitcoin.Psbt();
+        psbt.addInput({ hash: inputHash, index: 0 });
+        for (const output of multisignOutput(inputHash, 'SEND|0|TOK|1|1dest', 'NOPE')) psbt.addOutput(output);
+        expect(decodeActionStringFromPsbt(psbt).reason).to.equal('NO_OP_RETURN');
+    });
+
+    it('refuses OP_RETURN mixed with a canonical MULTISIGN contribution', function () {
+        const inline = 'SEND|0|TOK|1|1first';
+        const extra = 'SEND|0|TOK|2|1second';
+        const psbt = buildPsbt(inline);
+        const inputHash = psbt.txInputs[0].hash;
+        for (const output of multisignOutput(inputHash, extra)) psbt.addOutput(output);
+        const r = decodeActionStringFromPsbt(psbt);
+        expect(r).to.include({ ok: false, reason: 'MIXED_CARRIER' });
     });
 });
 

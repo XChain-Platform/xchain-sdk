@@ -593,6 +593,26 @@
     },
     "test/unit/preflight/checks/activation_splits_mirrored.test.js": {
       "pre-flight activation splits are mirrored, not hard-coded the dispenser representability disclosure is built from the pinned table": "pre-flight activation splits are mirrored, not hard-coded the dispenser representability disclosure states that an unknown plane cannot be resolved"
+    },
+    "test/unit/carrier/bind_action_carrier_unreadable.test.js": {
+      "carrier binding: a bare-multisig carrier this SDK cannot read back refuses a 1-of-3 multisig carrier whatever encoding the encoder reports": "carrier binding: a bare-multisig action carrier accepts an encoder vector when its reassembled action matches",
+      "carrier binding: a bare-multisig carrier this SDK cannot read back refuses a 2-of-3 shape too, since the decoder never checks m or n": "carrier binding: a bare-multisig action carrier refuses a non-magic 2-of-3 candidate",
+      "carrier binding: a bare-multisig carrier this SDK cannot read back refuses a multisig carrier riding beside a matching inline carrier": "carrier binding: a bare-multisig action carrier refuses extra action bytes riding beside a matching inline carrier",
+      "carrier binding: a bare-multisig carrier this SDK cannot read back refuses the decoder loose-equality multisig shape beside a matching carrier": "carrier binding: a bare-multisig action carrier refuses non-magic loose-equality multisig candidates beside a matching carrier",
+      "carrier binding: a bare-multisig carrier this SDK cannot read back refuses the same PSBT handed over as hex": "carrier binding: a bare-multisig action carrier refuses the same non-magic candidate handed over as hex"
+    },
+    "test/unit/cosigner/hardening/psbt_hidden_decoder_carrier.test.js": {
+      "inline PSBT decode: carriers hidden from the canonical OP_RETURN count refuses a lone multisig carrier instead of reporting no action": "legacy PSBT decode: decoder-recognized carrier shapes refuses a lone noncanonical multisig carrier",
+      "inline PSBT decode: carriers hidden from the canonical OP_RETURN count refuses a pushed-106 OP_RETURN-shaped carrier beside a benign action": "legacy PSBT decode: decoder-recognized carrier shapes refuses a pushed-106 OP_RETURN-shaped contribution",
+      "inline PSBT decode: carriers hidden from the canonical OP_RETURN count refuses a real bare-multisig carrier beside a benign action": "legacy PSBT decode: decoder-recognized carrier shapes refuses a noncanonical bare-multisig contribution beside OP_RETURN",
+      "inline PSBT decode: carriers hidden from the canonical OP_RETURN count refuses an OP_RETURN-led pushed-174 multisig carrier beside a benign action": "legacy PSBT decode: decoder-recognized carrier shapes refuses an OP_RETURN-led pushed-174 multisig carrier",
+      "inline PSBT decode: shapes the decoder ignores stay ignored reports NO_OP_RETURN for a plain payment plus a bare 1-of-3 multisig output": "inline PSBT decode: shapes the decoder ignores stay ignored ignores a plain payment plus a non-magic 1-of-3 multisig output",
+      "inline PSBT decode: shapes the decoder ignores stay ignored reports NO_OP_RETURN for a plain payment plus a bare OP_RETURN output": "inline PSBT decode: shapes the decoder ignores stay ignored ignores a plain payment plus a bare OP_RETURN output",
+      "inline PSBT decode: shapes the decoder ignores stay ignored reports NO_OP_RETURN for a plain payment plus a three-element OP_RETURN output": "inline PSBT decode: shapes the decoder ignores stay ignored ignores a plain payment plus a three-element OP_RETURN output",
+      "inline PSBT decode: shapes the decoder ignores stay ignored reports NO_OP_RETURN for a plain payment plus a two-push OP_RETURN output": "inline PSBT decode: shapes the decoder ignores stay ignored ignores a plain payment plus a two-push OP_RETURN output"
+    },
+    "test/regression/cosigner_decoder_parity.test.js": {
+      "co-signer decode parity with the authoritative decoder @regression the co-signer refuses the bare-multisig carrier the arbiter accepts": "co-signer decode parity with the authoritative decoder @regression the co-signer accepts the canonical bare-multisig carrier the arbiter accepts"
     }
   }
 }

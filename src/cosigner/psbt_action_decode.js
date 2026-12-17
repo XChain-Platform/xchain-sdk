@@ -27,11 +27,11 @@
  * first input's txid) and verified against a faithful round-trip of the
  * encoder's forward construction.
  *
- * SCOPE (slice 1): the single inline OP_RETURN encoding only. It FAILS
+ * SCOPE: inline OP_RETURN and bare MULTISIGN output carriers. It FAILS
  * CLOSED (returns { ok:false, reason }) on anything it cannot fully and
  * unambiguously decode - P2SH/P2WSH (action params are not in this PSBT;
- * two-phase), MULTISIGN, multi-leg actions whose repeated value fields the
- * single-leg policy evaluator would under-count, rest-fields, unknown
+ * two-phase), multi-leg actions whose repeated value fields the single-leg
+ * policy evaluator would under-count, rest-fields, unknown
  * actions, and any malformed/encrypted/decompile/utf8 failure. A refusal
  * to sign is always safe; a silent misparse is the only unacceptable
  * outcome.
@@ -54,7 +54,7 @@ const { MAX_ACTION_DATA_LENGTH } = require('../contract/chunk_helper.js');
 const { isBytes } = require('../utils/bytes');
 const {
     fail, MAGIC_WORD, P2SH_TAG, P2WSH_TAG, OBFUSCATION,
-    extractInlineActionString, extractEnvelopeActionString,
+    extractLegacyActionString, extractEnvelopeActionString,
 } = require('./psbt_action_decode/action_string_extract.js');
 
 // Documented on-chain action aliases, expanded BEFORE format lookup / policy:
@@ -133,9 +133,11 @@ function decodeActionFromPsbt(psbtOrHex, opts = {}) {
 
     const extracted = carriesEnvelope
         ? extractEnvelopeActionString(psbtObj)
-        : extractInlineActionString(psbtOrHex, opts);
+        : extractLegacyActionString(psbtOrHex, opts);
     if (!extracted.ok) return extracted;
-    return judgeActionString(extracted.actionString, carriesEnvelope ? 'TAPROOT' : undefined);
+    const carrier = carriesEnvelope ? 'TAPROOT' : extracted.carrier;
+    const judged = judgeActionString(extracted.actionString, carrier === 'MIXED' ? 'MULTISIGN' : carrier);
+    return judged.ok ? Object.assign(judged, { carrier }) : judged;
 }
 
 /*
@@ -284,8 +286,8 @@ function judgeActionString(actionString, carrier) {
 }
 
 /*
- * Recover ONLY the raw inline OP_RETURN action string from a PSBT, byte-for-
- * byte as the encoder wrote it, applying NO format/field/rest/multi-leg gates.
+ * Recover the raw legacy action string from a PSBT byte-for-byte as the encoder
+ * wrote it, applying no format, field, rest or multi-leg gates.
  *
  * This is the correct primitive for a SELF-SIGN tamper check: the caller
  * already holds the intended action string and only needs to prove the PSBT's
@@ -298,12 +300,12 @@ function judgeActionString(actionString, carrier) {
  * though the bytes were correct (xchain-wallet composeActionForConfirm ->
  * confirmChecks.checkActionByteMatch).
  *
- * @param {bitcoin.Psbt|string} psbtOrHex  a bitcoinjs Psbt or its hex
- * @param {object} [opts]   { network } for hex parsing
+ * @param {bitcoin.Psbt|string} psbtOrHex  a bitcoinjs Psbt, hex or base64
+ * @param {object} [opts]   { network } for string parsing
  * @returns { ok:true, actionString, pushes } | { ok:false, reason, detail }
  */
 function decodeActionStringFromPsbt(psbtOrHex, opts = {}) {
-    return extractInlineActionString(psbtOrHex, opts);
+    return extractLegacyActionString(psbtOrHex, opts);
 }
 
 // MAX_ACTION_DATA_LENGTH re-exported so parity/drift guards can assert the

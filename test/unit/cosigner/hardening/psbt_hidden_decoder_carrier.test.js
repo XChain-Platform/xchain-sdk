@@ -8,10 +8,8 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 //
-// The inline PSBT decode must refuse any output the authoritative decoder reads
-// as an extra XCHN carrier (its loose OP_RETURN and MULTISIGN lanes), and must
-// keep ignoring OP_RETURN and bare-multisig shapes the decoder ignores, since
-// wallets treat any refusal other than NO_OP_RETURN as an unreadable action.
+// The PSBT decode accepts canonical carriers only. Decoder-recognized loose
+// shapes remain refusals so they cannot smuggle a second action.
 
 const { expect } = require('chai');
 const crypto  = require('crypto');
@@ -57,8 +55,8 @@ function benignCarrier(inputHash) {
 const payment = () => ({ address: PAY, value: 1000 });
 const op = bitcoin.opcodes;
 
-describe('inline PSBT decode: carriers hidden from the canonical OP_RETURN count', function () {
-    it('refuses an OP_RETURN-led pushed-174 multisig carrier beside a benign action', function () {
+describe('legacy PSBT decode: decoder-recognized carrier shapes', function () {
+    it('refuses an OP_RETURN-led pushed-174 multisig carrier', function () {
         const psbt = psbtWith((h) => {
             const [s1, s2] = multisigSlots(h, 'SWEEP|0|1attacker|1|1');
             const hidden = bitcoin.script.compile([op.OP_RETURN, s1, s2, op.OP_1, op.OP_1, Buffer.from('174')]);
@@ -69,7 +67,7 @@ describe('inline PSBT decode: carriers hidden from the canonical OP_RETURN count
         expect(r.reason).to.equal('MIXED_CARRIER');
     });
 
-    it('refuses a real bare-multisig carrier beside a benign action', function () {
+    it('refuses a noncanonical bare-multisig contribution beside OP_RETURN', function () {
         const psbt = psbtWith((h) => {
             const [s1, s2] = multisigSlots(h, 'SWEEP|0|1attacker|1|1');
             const hidden = bitcoin.script.compile([op.OP_1, s1, s2, op.OP_1, op.OP_2, op.OP_CHECKMULTISIG]);
@@ -80,7 +78,7 @@ describe('inline PSBT decode: carriers hidden from the canonical OP_RETURN count
         expect(r.reason).to.equal('MIXED_CARRIER');
     });
 
-    it('refuses a lone multisig carrier instead of reporting no action', function () {
+    it('refuses a lone noncanonical multisig carrier', function () {
         const psbt = psbtWith((h) => {
             const [s1, s2] = multisigSlots(h, 'SWEEP|0|1attacker|1|1');
             const hidden = bitcoin.script.compile([op.OP_1, s1, s2, op.OP_1, op.OP_2, op.OP_CHECKMULTISIG]);
@@ -91,7 +89,7 @@ describe('inline PSBT decode: carriers hidden from the canonical OP_RETURN count
         expect(r.reason).to.equal('MIXED_CARRIER');
     });
 
-    it('refuses a pushed-106 OP_RETURN-shaped carrier beside a benign action', function () {
+    it('refuses a pushed-106 OP_RETURN-shaped contribution', function () {
         const psbt = psbtWith((h) => {
             const data = obfuscate(h, tagged('SWEEP|0|1attacker|1|1'));
             const hidden = bitcoin.script.compile([Buffer.from('106'), data]);
@@ -105,18 +103,18 @@ describe('inline PSBT decode: carriers hidden from the canonical OP_RETURN count
 
 describe('inline PSBT decode: shapes the decoder ignores stay ignored', function () {
     const cases = {
-        'three-element OP_RETURN': () => bitcoin.script.compile([op.OP_RETURN, op.OP_13, Buffer.from('runes')]),
-        'two-push OP_RETURN': () => bitcoin.script.compile([op.OP_RETURN, Buffer.from('ab'), Buffer.from('cd')]),
-        'bare OP_RETURN': () => bitcoin.script.compile([op.OP_RETURN]),
-        'bare 1-of-3 multisig': () => bitcoin.payments.p2ms({ m: 1, pubkeys: [1, 2, 3].map((b) =>
+        'three-element OP_RETURN': { reason: 'NO_OP_RETURN', script: () => bitcoin.script.compile([op.OP_RETURN, op.OP_13, Buffer.from('runes')]) },
+        'two-push OP_RETURN': { reason: 'NO_OP_RETURN', script: () => bitcoin.script.compile([op.OP_RETURN, Buffer.from('ab'), Buffer.from('cd')]) },
+        'bare OP_RETURN': { reason: 'NO_OP_RETURN', script: () => bitcoin.script.compile([op.OP_RETURN]) },
+        'non-magic 1-of-3 multisig': { reason: 'NO_OP_RETURN', script: () => bitcoin.payments.p2ms({ m: 1, pubkeys: [1, 2, 3].map((b) =>
             Buffer.concat([Buffer.from([0x02]), crypto.createHash('sha256').update(String(b)).digest()])) },
-        { validate: false }).output,
+        { validate: false }).output },
     };
-    for (const [name, script] of Object.entries(cases)) {
-        it(`reports NO_OP_RETURN for a plain payment plus a ${name} output`, function () {
-            const r = decodeActionFromPsbt(psbtWith(() => [payment(), { script: script(), value: 0 }]));
+    for (const [name, testCase] of Object.entries(cases)) {
+        it(`ignores a plain payment plus a ${name} output`, function () {
+            const r = decodeActionFromPsbt(psbtWith(() => [payment(), { script: testCase.script(), value: 0 }]));
             expect(r.ok).to.equal(false);
-            expect(r.reason).to.equal('NO_OP_RETURN');
+            expect(r.reason).to.equal(testCase.reason);
         });
     }
 

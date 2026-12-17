@@ -10,6 +10,8 @@
 
 const { expect } = require('chai');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 require('../../../src/utils/apply_bufferutils_patch.js');
 const bitcoin = require('bitcoinjs-lib');
 const { assertCarrierBinding } = require('../../../src/carrier/bind_action_carrier.js');
@@ -62,6 +64,14 @@ describe('carrier binding: an XCHN carrier this SDK cannot read', function () {
         }
     });
 
+    it('refuses trailing opcodes when the caller submitted no raw data', function () {
+        const body = bitcoin.script.compile([Buffer.from(SEND_A, 'utf8'), bitcoin.opcodes.OP_TRUE]);
+        const e = bindError({ psbt: rawBodyPsbt(body), actionString: SEND_A,
+            encoding: 'OP_RETURN', rawData: null });
+        expect(e && e.code).to.equal('CARRIER_ACTION_MISMATCH');
+        expect(e.details.reason).to.equal('RAW_DATA_MISMATCH');
+    });
+
     // The decoder falls back to lenient UTF-8 and still reads the action.
     it('refuses an action push that is not valid UTF-8', function () {
         const push = Buffer.concat([Buffer.from(SEND_B, 'utf8'), Buffer.from([0xff])]);
@@ -99,38 +109,56 @@ function multisigPsbt(m, inline) {
     return psbt;
 }
 
-// The decoder reads a bare-multisig output as an action carrier and this SDK has no read-back
-// for it, so the binding refuses one outright rather than leaning on reconcile having run first.
-describe('carrier binding: a bare-multisig carrier this SDK cannot read back', function () {
+function actionMultisigScript(inputHash, actionString) {
+    const plain = Buffer.alloc(64);
+    Buffer.from('XCHN').copy(plain);
+    bitcoin.script.compile([Buffer.from(actionString)]).copy(plain, 4);
+    const data = obfuscate(plain, inputHash);
+    const slot = (part) => Buffer.concat([Buffer.from([0x02]), part]);
+    return bitcoin.script.compile([
+        bitcoin.opcodes.OP_1, slot(data.subarray(0, 32)), slot(data.subarray(32)),
+        slot(Buffer.alloc(32, 0x33)), bitcoin.opcodes.OP_3, bitcoin.opcodes.OP_CHECKMULTISIG,
+    ]);
+}
 
-    it('refuses a 1-of-3 multisig carrier whatever encoding the encoder reports', function () {
-        for (const encoding of ['MULTISIGN', 'OP_RETURN', 'P2SH', 'P2WSH', 'TAPROOT', undefined]) {
-            const e = bindError({ psbt: multisigPsbt(bitcoin.opcodes.OP_1), actionString: SEND_A, encoding });
-            expect(e, `encoding=${encoding}`).to.be.an('error');
-            expect(e.code).to.equal('CARRIER_UNREADABLE');
-            expect(e.details.reason).to.equal('MULTISIG_CARRIER_UNSUPPORTED');
-        }
+// Bind canonical magic-bearing bare-multisig carriers and keep every other
+// decoder-recognized multisig shape refused.
+describe('carrier binding: a bare-multisig action carrier', function () {
+
+    it('accepts an encoder vector when its reassembled action matches', function () {
+        const file = path.join(__dirname, '../../fixtures/multisign-send.psbt.txt');
+        const encoded = fs.readFileSync(file, 'utf8').trim();
+        const psbt = bitcoin.Psbt.fromBase64(encoded);
+        const action = 'SEND|1|XCHAIN|50000000|1AirdropPLR7UaYMtMNN6tRhiVL39tdRrD|15000000|' +
+            '1ReserveD3HuFyyiNrs7FVN2S6wEJydND|5000000|1RewardsRQTXMAytLt4bBQvPEscKsSEXt';
+        for (const input of [psbt, encoded])
+            expect(bind({ psbt: input, actionString: action, encoding: 'MULTISIGN', rawData: null })).to.not.throw();
+        const e = bindError({ psbt, actionString: action.replace('50000000', '50000001'),
+            encoding: 'MULTISIGN', rawData: null });
+        expect(e && e.code).to.equal('CARRIER_ACTION_MISMATCH');
     });
 
-    it('refuses a 2-of-3 shape too, since the decoder never checks m or n', function () {
+    it('refuses a non-magic 2-of-3 candidate', function () {
         const e = bindError({ psbt: multisigPsbt(bitcoin.opcodes.OP_2), actionString: SEND_A, encoding: 'MULTISIGN' });
-        expect(e && e.code).to.equal('CARRIER_UNREADABLE');
-    });
-
-    it('refuses the same PSBT handed over as hex', function () {
-        const e = bindError({ psbt: multisigPsbt(bitcoin.opcodes.OP_1).toHex(), actionString: SEND_A });
-        expect(e && e.code).to.equal('CARRIER_UNREADABLE');
-    });
-
-    it('refuses a multisig carrier riding beside a matching inline carrier', function () {
-        expect(bindError({ psbt: rawBodyPsbt(bitcoin.script.compile([Buffer.from(SEND_A, 'utf8')])),
-            actionString: SEND_A, encoding: 'OP_RETURN' })).to.equal(null);
-        const e = bindError({ psbt: multisigPsbt(bitcoin.opcodes.OP_1, true), actionString: SEND_A, encoding: 'OP_RETURN' });
         expect(e && e.code).to.equal('CARRIER_UNREADABLE');
         expect(e.details.reason).to.equal('MULTISIG_CARRIER_UNSUPPORTED');
     });
 
-    it('refuses the decoder loose-equality multisig shape beside a matching carrier', function () {
+    it('refuses the same non-magic candidate handed over as hex', function () {
+        const e = bindError({ psbt: multisigPsbt(bitcoin.opcodes.OP_1).toHex(), actionString: SEND_A });
+        expect(e && e.code).to.equal('CARRIER_UNREADABLE');
+        expect(e.details.reason).to.equal('MULTISIG_CARRIER_UNSUPPORTED');
+    });
+
+    it('refuses extra action bytes riding beside a matching inline carrier', function () {
+        const psbt = rawBodyPsbt(bitcoin.script.compile([Buffer.from(SEND_A, 'utf8')]));
+        psbt.addOutput({ script: actionMultisigScript(psbt.txInputs[0].hash, SEND_B), value: 1000 });
+        const e = bindError({ psbt, actionString: SEND_A, encoding: 'OP_RETURN', rawData: null });
+        expect(e && e.code).to.equal('CARRIER_UNREADABLE');
+        expect(e.details.reason).to.equal('MULTISIG_CARRIER_UNSUPPORTED');
+    });
+
+    it('refuses non-magic loose-equality multisig candidates beside a matching carrier', function () {
         const slot = (b) => Buffer.concat([Buffer.from([0x02]), Buffer.alloc(32, b)]);
         for (const spelling of ['174', ' 174', '0xae', '+174', '1.74e2']) {
             const psbt = rawBodyPsbt(bitcoin.script.compile([Buffer.from(SEND_A, 'utf8')]));

@@ -18,7 +18,7 @@ const crypto = require('crypto');
 const bitcoin = require('bitcoinjs-lib');
 const { envelopeLeafFromPsbtInput } = require('../envelope.js');
 const { ENVELOPE_MAX_PAYLOAD } = require('../../protocol/constants.js');
-const { MAX_ACTION_DATA_LENGTH } = require('../../contract/chunk_helper.js');
+const { MAX_ACTION_DATA_LENGTH, compiledPushSize } = require('../../contract/chunk_helper.js');
 const { isBytes } = require('../../utils/bytes');
 const {
     isCanonicalOpReturnCarrier,
@@ -61,48 +61,117 @@ function deobfuscate(data, txidHex) {
     return Buffer.concat([d.update(data), d.final()]);
 }
 
-// Report whether the decoder would read this output as an extra XCHN carrier
-// that the canonical OP_RETURN decode below never counts. Mirrors the decoder's
-// lanes: a 2-element script whose first chunk loosely equals OP_RETURN, or a
-// 6-element script ending in a chunk loosely equal to OP_CHECKMULTISIG whose
-// slot 1 and 2 bytes (first byte dropped) deobfuscate to the magic word. Other
-// OP_RETURN or bare-multisig shapes stay ignored, as the decoder ignores them.
-function isHiddenDecoderCarrier(decomp, txidHex) {
-    let data = null;
-    if (isDecoderMultisigCarrierShape(decomp))
-        data = Buffer.concat([Buffer.from(decomp[1]).subarray(1), Buffer.from(decomp[2]).subarray(1)]);
-    else if (isDecoderOpReturnCarrierShape(decomp) && !isCanonicalOpReturnCarrier(decomp))
-        data = Buffer.from(decomp[1]);
-    if (data === null) return false;
-    let plain;
-    try { plain = deobfuscate(data, txidHex); } catch (e) { return true; }
-    return plain.length >= MAGIC_WORD.length && plain.subarray(0, MAGIC_WORD.length).equals(MAGIC_WORD);
+function parsePsbtString(value, network) {
+    const opts = network ? { network } : undefined;
+    return /^[0-9a-fA-F]+$/.test(value)
+        ? bitcoin.Psbt.fromHex(value, opts)
+        : bitcoin.Psbt.fromBase64(value, opts);
+}
+
+function carrierCandidate(decompiled) {
+    if (isDecoderOpReturnCarrierShape(decompiled))
+        return { carrier: 'OP_RETURN', data: Buffer.from(decompiled[1]) };
+    if (isDecoderMultisigCarrierShape(decompiled)) {
+        const data = Buffer.concat([
+            Buffer.from(decompiled[1]).subarray(1),
+            Buffer.from(decompiled[2]).subarray(1),
+        ]);
+        return { carrier: 'MULTISIGN', data };
+    }
+    return null;
+}
+
+function isCanonicalMultisignCarrier(decompiled) {
+    if (!isDecoderMultisigCarrierShape(decompiled)
+        || decompiled[0] !== bitcoin.opcodes.OP_1
+        || decompiled[4] !== bitcoin.opcodes.OP_3) return false;
+    return decompiled.slice(1, 4).every((slot) => isBytes(slot)
+        && slot.length === 33 && (slot[0] === 0x02 || slot[0] === 0x03));
+}
+
+// Accept only one canonical OP_RETURN carrier or canonical 1-of-3 MULTISIGN
+// carriers. Keep decoder-recognized loose shapes as refusals, and classify the
+// whole output set before handling a reveal tag so no earlier carrier is lost.
+function scanLegacyCarriers(psbt, txidHex) {
+    const multisignPieces = [];
+    let opReturnCount = 0, opReturnBody = null;
+    let hiddenCarrier = false;
+    for (const out of psbt.txOutputs) {
+        let decompiled;
+        try { decompiled = bitcoin.script.decompile(out.script); } catch (e) { continue; }
+        const candidate = carrierCandidate(decompiled);
+        if (!candidate) continue;
+        const canonicalOpReturn = isCanonicalOpReturnCarrier(decompiled);
+        const canonicalMultisign = isCanonicalMultisignCarrier(decompiled);
+        if (canonicalOpReturn) opReturnCount++;
+        let plain;
+        try { plain = deobfuscate(candidate.data, txidHex); } catch (e) { return fail('DEOBFUSCATION_FAILED', e.message); }
+        if (plain.length < MAGIC_WORD.length || !plain.subarray(0, MAGIC_WORD.length).equals(MAGIC_WORD)) continue;
+        const body = plain.subarray(MAGIC_WORD.length);
+        if (canonicalOpReturn) opReturnBody = body;
+        else if (canonicalMultisign) multisignPieces.push(body);
+        else hiddenCarrier = true;
+    }
+    if (opReturnCount > 1) return fail('MULTI_OP_RETURN');
+    if (hiddenCarrier) return fail('MIXED_CARRIER');
+    if (opReturnCount === 1) {
+        if (multisignPieces.length > 0) return fail('MIXED_CARRIER');
+        if (opReturnBody === null) return fail('NO_MAGIC_WORD');
+        if (opReturnBody.equals(P2SH_TAG) || opReturnBody.equals(P2WSH_TAG))
+            return fail('P2SH_P2WSH_UNSUPPORTED');
+        return { ok: true, body: opReturnBody, carrier: 'OP_RETURN', carrierOutputs: 1 };
+    }
+    if (multisignPieces.length > 0)
+        return { ok: true, body: Buffer.concat(multisignPieces), carrier: 'MULTISIGN',
+            carrierOutputs: multisignPieces.length };
+    return fail('NO_OP_RETURN');
+}
+
+// Keep only the action and optional raw-data pushes the decoder consumes. A
+// final MULTISIGN chunk is zero-padded to 64 plaintext bytes; decompile exposes
+// that padding as trailing OP_0 elements, which the decoder ignores after the
+// first two elements.
+function decodeLegacyBody(body, carrier) {
+    if (carrier === 'OP_RETURN' && body.length > MAX_ACTION_DATA_LENGTH) return fail('OVERSIZED');
+    let decompiled;
+    try { decompiled = bitcoin.script.decompile(body); }
+    catch (e) { return fail('INNER_DECOMPILE_FAILED', e.message); }
+    if (!decompiled || decompiled.length === 0 || !isBytes(decompiled[0]))
+        return fail('INNER_DECOMPILE_FAILED');
+
+    let pushes = decompiled;
+    if (carrier === 'MULTISIGN') {
+        pushes = [Buffer.from(decompiled[0])];
+        if (decompiled.length > 1 && isBytes(decompiled[1])) pushes.push(Buffer.from(decompiled[1]));
+        const compiledLength = pushes.reduce((total, push) => total + compiledPushSize(push.length), 0);
+        if (compiledLength > MAX_ACTION_DATA_LENGTH) return fail('OVERSIZED');
+    }
+
+    let actionString;
+    try { actionString = new TextDecoder('utf-8', { fatal: true }).decode(pushes[0]); }
+    catch (e) { return fail('NOT_UTF8'); }
+    return { ok: true, actionString, pushes };
 }
 
 /*
  * Decode an XChain action from a PSBT.
  *
- * @param {bitcoin.Psbt|string} psbtOrHex  a bitcoinjs Psbt or its hex
- * @param {object} [opts]   { network } for hex parsing
+ * @param {bitcoin.Psbt|string} psbtOrHex  a bitcoinjs Psbt, hex or base64
+ * @param {object} [opts]   { network } for string parsing
  * @returns {object}
  *   { ok:true,  action, version, params:{FIELD:value}, actionString }
  *   { ok:false, reason, detail }   (fail closed - the co-signer must refuse)
  */
-// Recover ONLY the raw inline OP_RETURN action-string bytes from a PSBT, exactly
-// as the encoder wrote them, with NO format/field/rest/multi-leg judgment. This
-// is the pure byte-recovery half shared by both public decoders (deobfuscate ->
-// magic word -> inline script push -> utf8). It fails closed on anything that is
-// not a single well-formed inline OP_RETURN action payload (no/multi OP_RETURN,
-// an extra carrier the decoder reads through another lane, the P2SH/P2WSH
-// two-phase tag, oversized, decompile or utf8 failure). Callers
-// that need policy judgment layer the format/rest/multi-leg gates on top.
+// Recover the raw legacy action-string bytes from OP_RETURN and MULTISIGN
+// carriers with no format, field, rest or multi-leg judgment. Callers that need
+// policy judgment layer those gates on top.
 //
 // @returns { ok:true, actionString } | { ok:false, reason, detail }
-function extractInlineActionString(psbtOrHex, opts = {}) {
+function extractLegacyActionString(psbtOrHex, opts = {}) {
     let psbt;
     try {
         psbt = (typeof psbtOrHex === 'string')
-            ? bitcoin.Psbt.fromHex(psbtOrHex, opts.network ? { network: opts.network } : undefined)
+            ? parsePsbtString(psbtOrHex, opts.network)
             : psbtOrHex;
     } catch (e) { return fail('PSBT_PARSE_FAILED', e.message); }
 
@@ -112,47 +181,13 @@ function extractInlineActionString(psbtOrHex, opts = {}) {
     // internal hash). Mirrors XChainDecoder.js:384.
     const firstInputTxid = Buffer.from(psbt.txInputs[0].hash).reverse().toString('hex');
 
-    // Exactly one OP_RETURN data output is expected; >1 is non-standard anyway.
-    let payload = null, opReturnCount = 0;
-    for (const out of psbt.txOutputs) {
-        let decomp;
-        try { decomp = bitcoin.script.decompile(out.script); } catch (e) { continue; }
-        if (isHiddenDecoderCarrier(decomp, firstInputTxid)) return fail('MIXED_CARRIER');
-        if (isCanonicalOpReturnCarrier(decomp)) {
-            opReturnCount++;
-            payload = decomp[1];
-        }
-    }
-    if (opReturnCount === 0) return fail('NO_OP_RETURN');
-    if (opReturnCount > 1)  return fail('MULTI_OP_RETURN');
-
-    let plain;
-    try { plain = deobfuscate(payload, firstInputTxid); }
-    catch (e) { return fail('DEOBFUSCATION_FAILED', e.message); }
-
-    if (plain.length < MAGIC_WORD.length || !plain.subarray(0, MAGIC_WORD.length).equals(MAGIC_WORD))
-        return fail('NO_MAGIC_WORD');
-
-    const body = plain.subarray(MAGIC_WORD.length);
-
-    // P2SH/P2WSH reveal tx: the OP_RETURN carries only the tag; the action
-    // params live in the redeem or witness scripts of this tx's inputs, which
-    // this output-only decode does not read.
-    if (body.equals(P2SH_TAG) || body.equals(P2WSH_TAG)) return fail('P2SH_P2WSH_UNSUPPORTED');
-    if (body.length > MAX_ACTION_DATA_LENGTH) return fail('OVERSIZED');
-
-    // The inline payload is a compiled script push of the action-string bytes.
-    let decompiled;
-    try { decompiled = bitcoin.script.decompile(body); }
-    catch (e) { return fail('INNER_DECOMPILE_FAILED', e.message); }
-    if (!decompiled || decompiled.length === 0 || !isBytes(decompiled[0]))
-        return fail('INNER_DECOMPILE_FAILED');
-
-    let actionString;
-    try { actionString = new TextDecoder('utf-8', { fatal: true }).decode(decompiled[0]); }
-    catch (e) { return fail('NOT_UTF8'); }
-
-    return { ok: true, actionString, pushes: decompiled };
+    const scanned = scanLegacyCarriers(psbt, firstInputTxid);
+    if (!scanned.ok) return scanned;
+    const decoded = decodeLegacyBody(scanned.body, scanned.carrier);
+    return decoded.ok ? Object.assign(decoded, {
+        carrier: scanned.carrier,
+        carrierOutputs: scanned.carrierOutputs,
+    }) : decoded;
 }
 
 /*
@@ -220,4 +255,4 @@ function extractEnvelopeActionString(psbt) {
 }
 
 module.exports = { fail, MAGIC_WORD, P2SH_TAG, P2WSH_TAG, OBFUSCATION,
-                   deobfuscate, extractInlineActionString, extractEnvelopeActionString };
+                   deobfuscate, extractLegacyActionString, extractEnvelopeActionString };

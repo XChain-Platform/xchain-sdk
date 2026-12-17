@@ -55,14 +55,19 @@ const CHUNK_ENCODINGS = ['P2SH', 'P2WSH'];
 const NO_INLINE_CARRIER_REASONS = new Set(['NO_OP_RETURN', 'NO_MAGIC_WORD']);
 const REVEAL_TAG_REASON = 'P2SH_P2WSH_UNSUPPORTED';
 
-// The encoder answers in PSBT HEX, so every entry point here takes either form.
+// The encoder answers in PSBT hex, while wallet boundaries may provide base64.
 // A string that will not parse yields null, and each caller decides what that
 // means rather than this helper guessing.
 function asPsbt(psbtOrHex, network) {
     if (!psbtOrHex) return null;
     if (typeof psbtOrHex !== 'string') return psbtOrHex;
     const opts = (network && typeof network === 'object') ? { network } : undefined;
-    try { return bitcoin.Psbt.fromHex(psbtOrHex, opts); } catch (e) { return null; }
+    const value = psbtOrHex.trim();
+    try {
+        return /^[0-9a-fA-F]+$/.test(value)
+            ? bitcoin.Psbt.fromHex(value, opts)
+            : bitcoin.Psbt.fromBase64(value, opts);
+    } catch (e) { return null; }
 }
 
 // Does this transaction actually contain a chunk carrier output? The check binds
@@ -86,16 +91,13 @@ function hasChunkOutput(psbt, encoding) {
     });
 }
 
-// Does this transaction contain an output the decoder reads as a MULTISIGN carrier? Same
-// test as the decoder's: six elements ending OP_CHECKMULTISIG with data pushes in both data
-// slots, whatever the m-of-n opcodes say. Read off the PSBT itself, never the reported encoding.
-function hasMultisigCarrierOutput(psbt) {
-    if (!psbt || !Array.isArray(psbt.txOutputs)) return false;
-    return psbt.txOutputs.some((out) => {
-        let decomp;
-        try { decomp = bitcoin.script.decompile(out.script); } catch (e) { return false; }
-        return isDecoderMultisigCarrierShape(decomp);
-    });
+function countMultisigCarrierOutputs(psbt) {
+    if (!psbt || !Array.isArray(psbt.txOutputs)) return 0;
+    return psbt.txOutputs.reduce((count, out) => {
+        let decompiled;
+        try { decompiled = bitcoin.script.decompile(out.script); } catch (e) { return count; }
+        return count + (isDecoderMultisigCarrierShape(decompiled) ? 1 : 0);
+    }, 0);
 }
 
 /*
@@ -151,8 +153,8 @@ function mismatch(code, label, details) {
  * the SEND. The rule is therefore derived from the PSBT's shape instead, and
  * the reported encoding is used only where it makes the check STRICTER.
  *
- * Exactly one lane legitimately emits an inline action carrier (Encoding.OP_RETURN),
- * and exactly one other output in the whole encoder is an OP_RETURN at all: the
+ * The OP_RETURN and MULTISIGN lanes emit readable legacy action carriers. The
+ * only other output in the whole encoder that is an OP_RETURN is the
  * P2SH/P2WSH reveal's tag marker, which carries "XCHNp2sh"/"XCHNp2wsh" and no
  * params. MULTISIGN, the chunk funding transaction and the envelope commit emit
  * no OP_RETURN whatsoever. So a decode that recovers an action string must
@@ -160,13 +162,23 @@ function mismatch(code, label, details) {
  * reveal, whose caller opts in with allowRevealTag and then binds the reveal's
  * inputs with assertRevealInputsBound; anywhere else it is refused, because the
  * decoder would read an action out of that transaction's inputs, which nothing
- * here has bound. MULTISIGN does
- * emit bare-multisig carrier outputs the decoder reads; with no read-back for
- * them here, assertCarrierBinding refuses any such output before this rule runs.
+ * here has bound.
  */
 function assertInlineCarrier({ psbt, actionString, rawData, network, label, allowRevealTag }) {
     const decoded = decodeActionStringFromPsbt(psbt, network ? { network } : {});
+    const multisigOutputs = countMultisigCarrierOutputs(asPsbt(psbt, network));
+    const readableMultisign = decoded.ok && decoded.carrier === 'MULTISIGN'
+        && decoded.carrierOutputs === multisigOutputs;
+    if (multisigOutputs > 0 && !readableMultisign)
+        throw mismatch('CARRIER_UNREADABLE', label,
+            { submitted: actionString, reason: 'MULTISIG_CARRIER_UNSUPPORTED' });
     if (decoded.ok) {
+        if (decoded.carrier === 'MIXED')
+            throw mismatch('CARRIER_UNREADABLE', label,
+                { submitted: actionString, reason: 'MIXED_CARRIER' });
+        if (decoded.carrier === 'OP_RETURN' && decoded.carrierOutputs > 1)
+            throw mismatch('CARRIER_UNREADABLE', label,
+                { submitted: actionString, reason: 'MULTI_OP_RETURN' });
         if (!carriedActionMatches(decoded.actionString, actionString))
             throw mismatch('CARRIER_ACTION_MISMATCH', label,
                 { submitted: actionString, carried: decoded.actionString });
@@ -203,20 +215,13 @@ function assertInlineCarrier({ psbt, actionString, rawData, network, label, allo
  * @param {string}   [args.label]         which transaction this is, for the error
  * @param {boolean}  [args.allowRevealTag] accept the P2SH/P2WSH reveal tag; only the
  *   phase-2 reveal passes true, and it must then call assertRevealInputsBound
- * @throws {SDKActionError} CARRIER_ACTION_MISMATCH / CARRIER_UNREADABLE (a bare-multisig
- *   carrier output is always CARRIER_UNREADABLE, reason MULTISIG_CARRIER_UNSUPPORTED)
+ * @throws {SDKActionError} CARRIER_ACTION_MISMATCH / CARRIER_UNREADABLE
  */
 function assertCarrierBinding({ psbt, actionString, encoding, carrierScripts, rawData, network,
                                 callerIdentities, label = 'transaction', allowRevealTag = false }) {
     if (typeof actionString !== 'string' || actionString.length === 0)
         throw new SDKActionError('CARRIER_BIND_MISSING_ACTION',
             `${label}: cannot bind a carrier without the caller's action string`);
-
-    // Refuse a MULTISIGN carrier this module cannot read back, so a substituted command
-    // there fails here on its own instead of only because reconcile refused it first.
-    if (hasMultisigCarrierOutput(asPsbt(psbt, network)))
-        throw mismatch('CARRIER_UNREADABLE', label,
-            { submitted: actionString, reason: 'MULTISIG_CARRIER_UNSUPPORTED' });
 
     assertInlineCarrier({ psbt, actionString, rawData, network, label, allowRevealTag });
 
