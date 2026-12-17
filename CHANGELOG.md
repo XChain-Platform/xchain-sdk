@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-17
+
+### Added
+
+- Carrier binding reads canonical multisign action carriers from a PSBT and refuses ambiguous or mixed ones.
+- Carrier binding accepts PSBTs in base64 as well as hex.
+
+### Changed
+
+- Bitcoin chain-era attestation responses are unarmed on mainnet in the shared gate registry.
+
 ## [1.0.4] - 2026-12-15
 
 ### Changed
