@@ -95,7 +95,9 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
             + row(AIRDROP_LEG_CAP) + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING);
         expect(checkActivationMirrors(indexerRoot(rows))).to.equal(1);
     });
+});
 
+describe('pre-flight drift gate: mirrored interval and list rows', function () {
     it('fails when a touched-key interval boundary moves', function () {
         const activation = allRows();
         activation['gates_7.js'] = row(TOUCHED_KEY_CAP, { 'BTC:testnet': 166301 })
