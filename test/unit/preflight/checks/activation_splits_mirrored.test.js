@@ -9,7 +9,8 @@
 const { expect } = require('chai');
 const fs = require('fs');
 const path = require('path');
-const { ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS, MAX_TOUCHED_KEYS_PER_TX,
+const { ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS,
+    MAX_TOUCHED_KEYS_PER_TX,
     describeActivation }
     = require('../../../../src/preflight/activation.js');
 const { checkCommandCap } = require('../../../../src/preflight/checks/batch.js');
@@ -86,11 +87,12 @@ function registerIndexerConstantRowsTests() {
         expect(Number(hit[1])).to.equal(AIRDROP_MAX_LEGS);
     });
 
-    it('the touched-key cap matches its constant row', function () {
+    it('the touched-key cap matches its retained constant row', function () {
         const hit = /MAX_TOUCHED_KEYS_PER_TX', 'constant', (\d+)\)/.exec(read('gates_7.js'));
         expect(hit, 'MAX_TOUCHED_KEYS_PER_TX constant row in gates_7.js').to.not.equal(null);
         expect(Number(hit[1])).to.equal(MAX_TOUCHED_KEYS_PER_TX);
     });
+
 }
 
 // Fail under XCHAIN_REQUIRE_SIBLINGS=1 and refuse a symlink into a live main checkout, like every sibling guard.

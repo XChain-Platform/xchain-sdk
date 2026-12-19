@@ -300,7 +300,7 @@ async function checkBatch(ctx) {
         'Batch commands execute sequentially and are NOT atomic: if one fails, earlier commands still apply.',
         { commandCount: commands.length });
     checkCommandCap(ctx, commands, await ctx.targetHeight);
-    // Over the touched-key cap the indexer refuses the whole BATCH and runs no sub-command
+    // Stop after a historical cap refusal because the indexer runs no sub-command.
     if (await checkBatchSendLegCap(ctx, commands)) return;
 
     const baseDeltas = ctx.localDeltas.slice();

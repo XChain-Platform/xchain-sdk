@@ -85,6 +85,9 @@ commit, not a re-pin back.
 
 **Pins taken at indexer commit:** `34b92689b`
 
+(The touched-key interval tables and SEND handler pin mirror indexer commit `37f3a644d`. The
+interval rows are also independently compared by value by the activation drift gate.)
+
 (Not re-anchored 2026-12-11. The `price` pin moves to the hash of indexer develop with the PRICE
 batch hub push admission row on top of `9fa59db94`. It lands on indexer develop with that row, and
 the pin matches only a tree holding it, so until it lands a run against indexer develop reports the
@@ -697,7 +700,7 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `39cddc4ebb81fa3a95e164e17291208971a4c41e0dc03dce06a0a1c9b03c0548` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `b678b6a177a799a8fe30b0e275a5859018d7025c769d543f306db9b87e3fe411` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43` |
 | `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
 | `checks/issue.js` | `src/actions/issue/` | `0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e` |
@@ -791,6 +794,25 @@ hashes the directory to `1368966c`, so it is not a pin of its own.
 
 **Direction: TIGHTENS.** The empty-DESTINATION refusal is ungated; the required-fields refusal is behind
 a gate armed only on regtest. One row re-pins and the anchor stays.
+
+### 2026-12-18 - pre-flight retires the fan-out cap with the indexer
+
+Indexer commit `37f3a644d` unpins the touched-key activation on every mainnet and LTC testnet,
+keeps BTC testnet active from 166300 through 167499 and DOGE testnet active from 68166900 through
+68199699, and deactivates regtest from block 1. The SDK mirrors both rows and applies the cap only
+when activation is active and deactivation is not.
+
+The `send` pin moves from `39cddc4e` to `b678b6a1`, hashed from the committed indexer tree at
+`2c3ce62b1` by `node bin/preflight_handler_dirs.js <indexer> src/actions/send/` and read against
+the anchor `34b92689b`. The mapped change makes the handler use the same activation and
+deactivation predicate mirrored here.
+
+SEND and BATCH retain their exact wire-leg count. AIRDROP, DIVIDEND and SWEEP disclose their
+server-resolved recipient limit only inside a historical cap window. The separate 10-wire-leg
+AIRDROP limit remains because the indexer still enforces it in `src/actions/airdrop/index.js`.
+
+**Direction: WIDENS pre-flight acceptance.** Mainnet, LTC testnet, retired BTC and DOGE testnet
+windows, and regtest from block 1 no longer receive a touched-key refusal or disclosure.
 
 ### 2026-12-09 - the touched-key cap refuses an over-wide fan-out transaction whole
 

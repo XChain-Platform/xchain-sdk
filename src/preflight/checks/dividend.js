@@ -54,9 +54,10 @@ async function checkDividend(ctx) {
         ctx.addFinding(FINDING_CODES.AMOUNT_NOT_POSITIVE, 'warning',
             'Per-unit dividend amount is not positive.', { amount });
     }
+    const targetHeight = await ctx.targetHeight;
     ctx.addUnverified('DIVIDEND_DEBIT_TOTAL',
         'the effective recipient set and total debit resolve server-side (Tier 1); zero holders is a valid no-op'
-        + recipientCapNote('DIVIDEND'));
+        + recipientCapNote(ctx, 'DIVIDEND', targetHeight));
 }
 
 module.exports = { checkDividend };
