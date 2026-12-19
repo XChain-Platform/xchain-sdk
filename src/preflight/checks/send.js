@@ -215,7 +215,7 @@ function declareLegAmountRule(ctx, verb) {
 }
 
 async function checkSend(ctx) {
-    // Over the touched-key cap the indexer refuses the whole SEND before any per-leg rule
+    // Stop after a historical cap refusal because the indexer refuses the whole SEND first.
     if (await checkSendLegCap(ctx)) return;
     await checkSendRequiredFields(ctx);
     await checkBalanceCovers(ctx, 'Send');

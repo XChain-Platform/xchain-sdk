@@ -128,7 +128,7 @@ function batchMatchFeeReview() {
 function sendBulkLegReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('39cddc4ebb81fa3a95e164e17291208971a4c41e0dc03dce06a0a1c9b03c0548');
+        .to.equal('b678b6a177a799a8fe30b0e275a5859018d7025c769d543f306db9b87e3fe411');
     const heading = '### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');

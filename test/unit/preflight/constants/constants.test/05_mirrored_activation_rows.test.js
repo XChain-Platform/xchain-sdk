@@ -27,6 +27,7 @@ const {
     BRIDGE_TICK_HARDENING,
     SAME_TOKEN_OFFER_REFUSAL: SAME_TOKEN,
     TOUCHED_KEY_CAP,
+    TOUCHED_KEY_CAP_DEACTIVATION,
     SEND_REQUIRED_FIELDS,
     DISPENSE_CANCELLING_MATCH: CANCEL
 } = constants.ACTIVATION_MIRRORS;
@@ -56,7 +57,7 @@ const allRows = (listOver, unit, nsOver = {}, bridgeOver = {}, gates1 = row(REPR
         + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING),
     'gates_3.js': unarmed(TICK_NS, nsOver),
     'shared_rows_4.js': unarmed(BRIDGE, bridgeOver),
-    'gates_7.js': row(TOUCHED_KEY_CAP) + row(SEND_REQUIRED_FIELDS)
+    'gates_7.js': row(TOUCHED_KEY_CAP) + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS)
 });
 
 describe('pre-flight drift gate: mirrored activation rows', function () {
@@ -70,7 +71,8 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
             'shared_rows_7.js': row(DISP) + row(LIST_TICK_COIN) + row(LIST_META) + unarmed(TICK_NS) + unarmed(BRIDGE)
                 + row(REPR) + row(AIRDROP_WEIGHT) + row(AIRDROP_LEG_CAP)
                 + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING)
-                + row(CANCEL) + row(SAME_TOKEN) + row(TOUCHED_KEY_CAP) + row(SEND_REQUIRED_FIELDS)
+                + row(CANCEL) + row(SAME_TOKEN) + row(TOUCHED_KEY_CAP)
+                + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS)
         }))).to.equal(0);
     });
 
@@ -93,10 +95,24 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
             + row(AIRDROP_LEG_CAP) + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING);
         expect(checkActivationMirrors(indexerRoot(rows))).to.equal(1);
     });
+});
 
-    it('fails when a touched-key cap height moves', function () {
+describe('pre-flight drift gate: mirrored activation rows', function () {
+    it('fails when a touched-key interval boundary moves', function () {
+        const activation = allRows();
+        activation['gates_7.js'] = row(TOUCHED_KEY_CAP, { 'BTC:testnet': 166301 })
+            + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS);
+        const deactivation = allRows();
+        deactivation['gates_7.js'] = row(TOUCHED_KEY_CAP)
+            + row(TOUCHED_KEY_CAP_DEACTIVATION, { 'DOGE:testnet': 68199701 }) + row(SEND_REQUIRED_FIELDS);
+        expect(checkActivationMirrors(indexerRoot(activation))).to.equal(1);
+        expect(checkActivationMirrors(indexerRoot(deactivation))).to.equal(1);
+    });
+
+    it('fails when a touched-key plane is pinned again', function () {
         const rows = allRows();
-        rows['gates_7.js'] = row(TOUCHED_KEY_CAP, { 'LTC:mainnet': 3235501 }) + row(SEND_REQUIRED_FIELDS);
+        rows['gates_7.js'] = row(TOUCHED_KEY_CAP, { 'BTC:mainnet': 981500 })
+            + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS);
         expect(checkActivationMirrors(indexerRoot(rows))).to.equal(1);
     });
 
@@ -128,7 +144,7 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
     });
 
     it('throws on a value it does not understand', function () {
-        expect(() => checkActivationMirrors(indexerRoot(allRows({ testnet: 'UNPINNED' })))).to.throw(/cannot read/);
+        expect(() => checkActivationMirrors(indexerRoot(allRows({ testnet: 'NEVER' })))).to.throw(/cannot read/);
     });
 });
 

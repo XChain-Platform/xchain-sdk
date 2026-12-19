@@ -12,24 +12,21 @@
  *
  **********************************************************************
  *
- * Pre-flight Tier-2: the touched-key cap (mirrors xchain-indexer
- * src/consensus/gates/touched_key_cap.js). Above the gate a SEND with more
- * wire legs than the cap, or a BATCH whose SEND sub-commands carry more
- * wire legs together, is refused whole. Both counts read only the wire, so
- * they are mirrored as errors. AIRDROP and DIVIDEND count resolved
- * recipients, which are server-side, so their checks declare the cap.
+ * Pre-flight Tier-2: the historical touched-key cap (mirrors
+ * xchain-indexer src/consensus/gates/touched_key_cap.js). Apply it only
+ * inside the released testnet activation-to-deactivation intervals.
  *
  ********************************************************************/
 
 'use strict';
 
 const {
-    FINDING_CODES, MAX_TOUCHED_KEYS_PER_TX, activationThreshold, activeAtHeight, describeActivation,
+    FINDING_CODES, MAX_TOUCHED_KEYS_PER_TX, activeAtHeight, describeActivation,
 } = require('../constants.js');
 const { formatVersion } = require('../../protocol/batch_limits/command_classification.js');
 const { isLegacyActionFormat, expandAlias } = require('../../protocol/batch_limits/limit_tables.js');
 
-// Legs the indexer's pushSendLegs (send/legs.js) reads from SEND params led by VERSION.
+// Count legs the indexer's pushSendLegs reads from SEND params led by VERSION.
 function sendWireLegCount(params) {
     const format = formatVersion(params[0]);
     const last = params.length - 1;
@@ -43,8 +40,7 @@ function sendWireLegCount(params) {
     return legs;
 }
 
-// SEND wire legs in one raw command, read as batch/validate.js sendLegCapError reads it:
-// upper-cased, alias-expanded, with the legacy VERSION 0 injected; any other action counts 0.
+// Count SEND wire legs after applying the indexer's action normalization.
 function commandSendLegs(command) {
     const params = String(command).split('|');
     const action = expandAlias(String(params.shift()).toUpperCase());
@@ -53,36 +49,45 @@ function commandSendLegs(command) {
     return sendWireLegCount(params);
 }
 
-// Report a count over the cap: an error where the gate is active at the target height or
-// from genesis, a declaration where that height or plane is unknown. A denylisted BATCH
-// gets no Tier-1 quote, so it has no target height. True when the action is refused.
+// Apply the cap after activation and before deactivation at the target height.
+function touchedKeyCapActive(sdk, targetHeight) {
+    const activated = activeAtHeight('TOUCHED_KEY_CAP', sdk, targetHeight);
+    if (activated !== true) return activated;
+    const deactivated = activeAtHeight('TOUCHED_KEY_CAP_DEACTIVATION', sdk, targetHeight);
+    return deactivated === undefined ? undefined : !deactivated;
+}
+
+function intervalDescription() {
+    return describeActivation('TOUCHED_KEY_CAP') + '; deactivation is '
+        + describeActivation('TOUCHED_KEY_CAP_DEACTIVATION');
+}
+
+// Report an over-cap wire count only while the historical interval is active.
 async function reportOverCap(ctx, verb, count) {
     if (count <= MAX_TOUCHED_KEYS_PER_TX) return false;
     const targetHeight = await ctx.targetHeight;
-    const capActive = activationThreshold('TOUCHED_KEY_CAP', ctx.sdk) === 0
-        || activeAtHeight('TOUCHED_KEY_CAP', ctx.sdk, targetHeight);
+    const capActive = touchedKeyCapActive(ctx.sdk, targetHeight);
     const verdict = `invalid: ${verb} (too many legs)`;
     if (capActive === undefined) {
         ctx.addUnverified('TOUCHED_KEY_CAP',
             `this ${verb} carries ${count} SEND legs, over the ${MAX_TOUCHED_KEYS_PER_TX} cap, but the indexer `
-            + 'target height is unavailable; the cap is ' + describeActivation('TOUCHED_KEY_CAP'));
+            + 'target height is unavailable; the historical cap activation is ' + intervalDescription());
         return false;
     }
     if (!capActive) return false;
     ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
-        `This ${verb} carries ${count} SEND legs; the armed limit is ${MAX_TOUCHED_KEYS_PER_TX} touched keys `
-        + `per transaction, so the indexer rejects it as ${verdict}.`,
+        `This ${verb} carries ${count} SEND legs; the active historical limit is `
+        + `${MAX_TOUCHED_KEYS_PER_TX} touched keys per transaction, so the indexer rejects it as ${verdict}.`,
         { count, limit: MAX_TOUCHED_KEYS_PER_TX, targetHeight, verdict });
     return true;
 }
 
-// A top-level SEND, counted from its composed wire string.
+// Check a top-level SEND from its composed wire string.
 function checkSendLegCap(ctx) {
     return reportOverCap(ctx, 'SEND', commandSendLegs((ctx.parsed && ctx.parsed.actionString) || ''));
 }
 
-// Every SEND sub-command of a BATCH together, from the raw ';'-split COMMAND list when present.
-// The indexer runs the command cap first, so a BATCH it refuses never reaches this count.
+// Check every SEND sub-command in one BATCH together.
 function checkBatchSendLegCap(ctx, commands) {
     if (ctx.findings.some((f) => f.code === FINDING_CODES.BATCH_LIMIT_EXCEEDED && f.data && f.data.action === 'COMMAND'))
         return false;
@@ -92,10 +97,16 @@ function checkBatchSendLegCap(ctx, commands) {
     return reportOverCap(ctx, 'BATCH', raw.reduce((sum, command) => sum + commandSendLegs(command), 0));
 }
 
-// The declaration AIRDROP and DIVIDEND append: their count is of resolved recipients.
-function recipientCapNote(verb) {
-    return `; above the touched-key gate (${describeActivation('TOUCHED_KEY_CAP')}) more than `
-        + `${MAX_TOUCHED_KEYS_PER_TX} resolved recipients refuse the whole action as invalid: ${verb} (too many recipients)`;
+// Declare server-resolved recipient counts only while the historical interval may apply.
+function recipientCapNote(ctx, verb, targetHeight) {
+    const active = touchedKeyCapActive(ctx.sdk, targetHeight);
+    if (active === false) return '';
+    const timing = active === true ? 'at this target height' : 'if the target height is inside the historical window';
+    return `; ${timing}, more than ${MAX_TOUCHED_KEYS_PER_TX} resolved recipients refuse the whole action as `
+        + `invalid: ${verb} (too many recipients)`;
 }
 
-module.exports = { sendWireLegCount, commandSendLegs, checkSendLegCap, checkBatchSendLegCap, recipientCapNote };
+module.exports = {
+    sendWireLegCount, commandSendLegs, touchedKeyCapActive, checkSendLegCap,
+    checkBatchSendLegCap, recipientCapNote,
+};

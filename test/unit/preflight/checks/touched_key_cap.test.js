@@ -5,11 +5,16 @@
 
 const { expect } = require('chai');
 const { mockSdk } = require('../helpers/mock.js');
-const { commandSendLegs } = require('../../../../src/preflight/checks/touched_key_cap.js');
+const {
+    commandSendLegs, checkBatchSendLegCap, touchedKeyCapActive,
+} = require('../../../../src/preflight/checks/touched_key_cap.js');
 
-const MAINNET_HEIGHTS = Object.freeze({ BTC: 981500, LTC: 3235500, DOGE: 6512500 });
-const TESTNET_HEIGHTS = Object.freeze({ BTC: 166300, LTC: 5162100, DOGE: 68166900 });
+const WINDOWS = Object.freeze({
+    BTC: Object.freeze({ activation: 166300, deactivation: 167500 }),
+    DOGE: Object.freeze({ activation: 68166900, deactivation: 68199700 }),
+});
 const NETWORK_NAMES = Object.freeze({ BTC: 'bitcoin', LTC: 'litecoin', DOGE: 'dogecoin' });
+const LARGE_COUNTS = Object.freeze([1001, 16343]);
 const TOKEN = { getToken: () => ({ tick: 'JDOG', decimals: 8 }) };
 
 function chainCode(coin, network) {
@@ -18,16 +23,23 @@ function chainCode(coin, network) {
     return coin;
 }
 
-async function reportFor(wire, { coin = 'BTC', network = 'mainnet', height = 0, quote } = {}) {
+function sdkFor({ coin = 'BTC', network = 'mainnet', height = 0, quote, recipientCount = 0 } = {}) {
+    const recipients = Array.from({ length: recipientCount }, (_, i) => 'member' + i);
     const sdk = mockSdk({
         network: NETWORK_NAMES[coin] + '-' + network,
         explorerSpec: {
             getFeeQuote: quote || (() => ({ feeExempt: true, blockIndex: height })),
-            ...TOKEN,
+            getToken: () => ({ ...TOKEN.getToken(), holders: recipients }),
+            getAction: () => ({ action: 'LIST', action_index: '55', type: 2,
+                status: 'valid', state: { current_list: recipients } }),
         },
     });
     sdk.explorer.coin = chainCode(coin, network);
-    return sdk.preflight(wire, { source: 'me', preflight: 'report', bypassCache: true });
+    return sdk;
+}
+
+async function reportFor(wire, opts = {}) {
+    return sdkFor(opts).preflight(wire, { source: 'me', preflight: 'report', bypassCache: true });
 }
 
 function refusal(report, verdict) {
@@ -35,50 +47,112 @@ function refusal(report, verdict) {
         && finding.data && finding.data.verdict === verdict);
 }
 
-// SEND v2 legs, each TICK|AMOUNT|DESTINATION
+function capDeclared(report) {
+    return (report.unverified || []).some((u) => u.check === 'TOUCHED_KEY_CAP'
+        || /touched-key|1000 resolved recipients/.test(String(u.reason)));
+}
+
 function fullLegs(count) {
     return Array.from({ length: count }, (_, i) => 'JDOG|1|dest' + i).join('|');
 }
 
-async function expectArmedBoundary(wire, verdict) {
-    for (const [network, heights] of [['mainnet', MAINNET_HEIGHTS], ['testnet', TESTNET_HEIGHTS]]) {
-        for (const [coin, height] of Object.entries(heights)) {
-            const below = await reportFor(wire, { coin, network, height: height - 1 });
-            expect(refusal(below, verdict), `${coin} ${network} below`).to.equal(undefined);
-            const at = await reportFor(wire, { coin, network, height });
-            expect(refusal(at, verdict), `${coin} ${network} at`).to.not.equal(undefined);
+async function expectSendVerdict(opts, count, expected) {
+    const report = await reportFor('SEND|2|' + fullLegs(count), opts);
+    const found = refusal(report, 'invalid: SEND (too many legs)');
+    expect(Boolean(found), JSON.stringify(opts)).to.equal(expected);
+    return report;
+}
+
+function batchContext(opts, height, wire) {
+    const findings = [];
+    const unverified = [];
+    return {
+        sdk: sdkFor(opts),
+        targetHeight: Promise.resolve(height),
+        findings,
+        unverified,
+        parsed: { params: { COMMAND: wire } },
+        addFinding: (code, severity, message, data) => findings.push({ code, severity, message, data }),
+        addUnverified: (check, reason) => unverified.push({ check, reason }),
+    };
+}
+
+async function expectBatchVerdict(opts, height, count, expected) {
+    const command = 'SEND|2|' + fullLegs(count);
+    const ctx = batchContext(opts, height, command);
+    await checkBatchSendLegCap(ctx, [{ actionString: command }]);
+    expect(Boolean(refusal(ctx, 'invalid: BATCH (too many legs)')), JSON.stringify(opts)).to.equal(expected);
+}
+
+async function mainnetNeverCaps() {
+    for (const coin of Object.keys(NETWORK_NAMES)) {
+        for (const count of LARGE_COUNTS) {
+            const opts = { coin, network: 'mainnet', height: 999999999 };
+            const report = await expectSendVerdict(opts, count, false);
+            expect(capDeclared(report), `${coin} mainnet declaration`).to.equal(false);
+            await expectBatchVerdict(opts, opts.height, count, false);
+            const batch = await reportFor('BATCH|0|SEND|2|' + fullLegs(count), opts);
+            expect(refusal(batch, 'invalid: BATCH (too many legs)'), `${coin} mainnet BATCH`).to.equal(undefined);
+            expect(capDeclared(batch), `${coin} mainnet BATCH declaration`).to.equal(false);
         }
     }
-    expect(refusal(await reportFor(wire, { network: 'regtest' }), verdict), 'regtest').to.not.equal(undefined);
 }
 
-async function refusesSendOverCap() {
-    await expectArmedBoundary('SEND|2|' + fullLegs(1001), 'invalid: SEND (too many legs)');
+async function mainnetResolvedActionsNeverDeclareCap() {
+    const wires = Object.freeze({
+        AIRDROP: 'AIRDROP|0|JDOG|1|55',
+        DIVIDEND: 'DIVIDEND|0|JDOG|JDOG|1',
+        SWEEP: 'SWEEP|0|destination',
+    });
+    for (const count of LARGE_COUNTS) {
+        for (const [action, wire] of Object.entries(wires)) {
+            const report = await reportFor(wire,
+                { coin: 'BTC', network: 'mainnet', height: 999999999, recipientCount: count });
+            expect(capDeclared(report), `${action} mainnet ${count}`).to.equal(false);
+        }
+    }
 }
 
-async function refusesBriefSendOverCap() {
-    const pairs = Array.from({ length: 1001 }, (_, i) => '1|dest' + i).join('|');
-    await expectArmedBoundary('SEND|1|JDOG|' + pairs, 'invalid: SEND (too many legs)');
+async function testnetWindowsMatch() {
+    for (const [coin, window] of Object.entries(WINDOWS)) {
+        for (const count of LARGE_COUNTS) {
+            await expectSendVerdict({ coin, network: 'testnet', height: window.activation - 1 }, count, false);
+            await expectSendVerdict({ coin, network: 'testnet', height: window.activation }, count, true);
+            await expectSendVerdict({ coin, network: 'testnet', height: window.deactivation - 1 }, count, true);
+            const after = await expectSendVerdict(
+                { coin, network: 'testnet', height: window.deactivation }, count, false);
+            expect(capDeclared(after), `${coin} after deactivation declaration`).to.equal(false);
+            await expectBatchVerdict({ coin, network: 'testnet' }, window.deactivation - 1, count, true);
+            await expectBatchVerdict({ coin, network: 'testnet' }, window.deactivation, count, false);
+        }
+    }
 }
 
-function capDeclared(report) {
-    return (report.unverified || []).some((u) => u.check === 'TOUCHED_KEY_CAP');
+async function uncappedPlanesStayClear() {
+    for (const count of LARGE_COUNTS) {
+        const ltc = await expectSendVerdict(
+            { coin: 'LTC', network: 'testnet', height: 999999999 }, count, false);
+        expect(capDeclared(ltc), 'LTC testnet declaration').to.equal(false);
+        await expectSendVerdict({ network: 'regtest', height: 0 }, count, true);
+        const regtest = await expectSendVerdict({ network: 'regtest', height: 1 }, count, false);
+        expect(capDeclared(regtest), 'regtest block 1 declaration').to.equal(false);
+    }
 }
 
-// A BATCH is Tier-1 denylisted, so no quote gives it a target height: refused where the
-// gate is active from genesis, declared on a plane armed at a height
-async function refusesBatchSendLegsTogether() {
-    const wire = 'BATCH|0|SEND|2|' + fullLegs(501) + ';SEND|2|' + fullLegs(500);
-    const verdict = 'invalid: BATCH (too many legs)';
-    const regtest = await reportFor(wire, { network: 'regtest' });
-    expect(refusal(regtest, verdict), 'regtest').to.not.equal(undefined);
-    expect(refusal(regtest, 'invalid: SEND (too many legs)'), 'no sub-command runs').to.equal(undefined);
-    const mainnet = await reportFor(wire, { height: MAINNET_HEIGHTS.BTC });
-    expect(refusal(mainnet, verdict), 'mainnet').to.equal(undefined);
-    expect(capDeclared(mainnet), 'mainnet declares').to.equal(true);
-    const overCommands = 'BATCH|0|' + Array.from({ length: 1001 }, (_, i) => 'SEND|JDOG|1|dest' + i).join(';');
-    expect(refusal(await reportFor(overCommands, { network: 'regtest' }), verdict), 'command cap first')
-        .to.equal(undefined);
+async function recipientDisclosuresFollowWindow() {
+    const wires = Object.freeze({
+        AIRDROP: 'AIRDROP|0|JDOG|1|55',
+        DIVIDEND: 'DIVIDEND|0|JDOG|JDOG|1',
+        SWEEP: 'SWEEP|0|destination',
+    });
+    for (const [action, wire] of Object.entries(wires)) {
+        const inside = await reportFor(wire, { coin: 'BTC', network: 'testnet', height: 167499 });
+        expect(capDeclared(inside), `${action} inside BTC testnet window`).to.equal(true);
+        const mainnet = await reportFor(wire, { coin: 'BTC', network: 'mainnet', height: 999999999 });
+        expect(capDeclared(mainnet), `${action} mainnet`).to.equal(false);
+        const after = await reportFor(wire, { coin: 'BTC', network: 'testnet', height: 167500 });
+        expect(capDeclared(after), `${action} after BTC testnet window`).to.equal(false);
+    }
 }
 
 function countsLegsAsTheIndexerReads() {
@@ -88,38 +162,25 @@ function countsLegsAsTheIndexerReads() {
     expect(commandSendLegs('SEND|2|' + fullLegs(3) + '|memo'), 'trailing MEMO').to.equal(3);
     expect(commandSendLegs('SEND|3|JDOG|1|a|m1|JDOG|1|b|m2'), 'memo per leg').to.equal(2);
     expect(commandSendLegs('SEND|9|' + fullLegs(3)), 'unknown VERSION').to.equal(0);
-    expect(commandSendLegs('MINT|0|JDOG|1'), 'not a SEND').to.equal(0);
+    expect(commandSendLegs('MINT|0|JDOG|1|dest'), 'not a SEND').to.equal(0);
 }
 
-async function keepsExactCapClear() {
-    const height = MAINNET_HEIGHTS.BTC;
-    const send = await reportFor('SEND|2|' + fullLegs(1000), { height });
-    expect(refusal(send, 'invalid: SEND (too many legs)')).to.equal(undefined);
-    expect(capDeclared(send)).to.equal(false);
-    const batch = await reportFor('BATCH|0|SEND|2|' + fullLegs(500) + ';SEND|2|' + fullLegs(500),
-        { network: 'regtest' });
-    expect(refusal(batch, 'invalid: BATCH (too many legs)')).to.equal(undefined);
-}
-
-async function declaresWhenHeightUnknown() {
-    const report = await reportFor('SEND|2|' + fullLegs(1001), { quote: () => { throw new Error('down'); } });
-    expect(refusal(report, 'invalid: SEND (too many legs)')).to.equal(undefined);
-    expect((report.unverified || []).some((u) => u.check === 'TOUCHED_KEY_CAP')).to.equal(true);
-}
-
-async function declaresRecipientCap() {
-    const report = await reportFor('DIVIDEND|0|JDOG|JDOG|1');
-    const note = (report.unverified || []).find((u) => u.check === 'DIVIDEND_DEBIT_TOTAL');
-    expect(note && note.reason).to.match(/more than 1000 resolved recipients refuse the whole action/);
-}
-
-describe('pre-flight touched-key cap', function () {
-    this.timeout(20000);
-    it('refuses a SEND over the 1000-leg cap at each armed height', refusesSendOverCap);
-    it('counts brief SEND legs as the indexer reads them', refusesBriefSendOverCap);
-    it('refuses a BATCH whose SEND legs together pass the cap', refusesBatchSendLegsTogether);
-    it('keeps exactly 1000 legs clear on armed mainnet', keepsExactCapClear);
-    it('declares the cap when the target height is unknown', declaresWhenHeightUnknown);
-    it('declares the resolved-recipient cap on a DIVIDEND', declaresRecipientCap);
+describe('pre-flight touched-key cap interval', function () {
+    this.timeout(60000);
+    it('never caps 1001 or 16343 SEND and BATCH recipients on any mainnet', mainnetNeverCaps);
+    it('never declares 1001 or 16343 AIRDROP, DIVIDEND and SWEEP recipients on mainnet',
+        mainnetResolvedActionsNeverDeclareCap);
+    it('keeps the exact BTC and DOGE testnet activation-to-deactivation windows', testnetWindowsMatch);
+    it('leaves LTC testnet and regtest from block 1 uncapped', uncappedPlanesStayClear);
+    it('limits resolved-recipient disclosures to the historical testnet windows', recipientDisclosuresFollowWindow);
     it('counts SEND wire legs as the indexer leg reader does', countsLegsAsTheIndexerReads);
+    it('evaluates the gate predicate directly at every interval edge', function () {
+        for (const [coin, window] of Object.entries(WINDOWS)) {
+            const sdk = sdkFor({ coin, network: 'testnet' });
+            expect(touchedKeyCapActive(sdk, window.activation - 1)).to.equal(false);
+            expect(touchedKeyCapActive(sdk, window.activation)).to.equal(true);
+            expect(touchedKeyCapActive(sdk, window.deactivation - 1)).to.equal(true);
+            expect(touchedKeyCapActive(sdk, window.deactivation)).to.equal(false);
+        }
+    });
 });

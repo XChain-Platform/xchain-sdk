@@ -111,13 +111,20 @@ const ACTIVATION_MIRRORS = Object.freeze({
         table: Object.freeze({ mainnet: 0, 'BTC:testnet': 158557, 'LTC:testnet': 4949697,
             'DOGE:testnet': 68035864, testnet: 'UNARMED', regtest: 0 }),
     }),
-    // checks/touched_key_cap.js reads this row for SEND legs and a BATCH's SEND legs together.
+    // Apply the historical touched-key cap only until its paired deactivation row arms.
     TOUCHED_KEY_CAP: Object.freeze({
         key: 'touched_key_cap_activation.TOUCHED_KEY_CAP_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 981500, 'BTC:mainnet': 981500, 'LTC:mainnet': 3235500,
-            'DOGE:mainnet': 6512500, 'BTC:testnet': 166300, 'LTC:testnet': 5162100,
-            'DOGE:testnet': 68166900, testnet: 'UNARMED', regtest: 0 }),
+        table: Object.freeze({ mainnet: 'UNPINNED', 'BTC:mainnet': 'UNPINNED',
+            'LTC:mainnet': 'UNPINNED', 'DOGE:mainnet': 'UNPINNED', 'BTC:testnet': 166300,
+            'LTC:testnet': 'UNPINNED', 'DOGE:testnet': 68166900, testnet: 'UNARMED', regtest: 0 }),
+    }),
+    TOUCHED_KEY_CAP_DEACTIVATION: Object.freeze({
+        key: 'touched_key_cap_deactivation.TOUCHED_KEY_CAP_DEACTIVATION',
+        unit: 'height',
+        table: Object.freeze({ mainnet: 'UNPINNED', 'BTC:mainnet': 'UNPINNED',
+            'LTC:mainnet': 'UNPINNED', 'DOGE:mainnet': 'UNPINNED', 'BTC:testnet': 167500,
+            'LTC:testnet': 'UNPINNED', 'DOGE:testnet': 68199700, testnet: 'UNARMED', regtest: 1 }),
     }),
     // checks/send_required_fields.js reads this row for SEND legs with an absent or empty field.
     SEND_REQUIRED_FIELDS: Object.freeze({
@@ -144,8 +151,7 @@ const AMOUNT_MAX_INTEGER_DIGITS = 42;
 // src/protocol_changes/gates_6.js addGate('...AIRDROP_MAX_LEGS', 'constant', 10)).
 const AIRDROP_MAX_LEGS = 10;
 
-// Mirror the touched-key cap per fan-out transaction (xchain-indexer
-// src/protocol_changes/gates_7.js addGate('...MAX_TOUCHED_KEYS_PER_TX', 'constant', 1000)).
+// Mirror the historical touched-key cap constant retained by the indexer.
 const MAX_TOUCHED_KEYS_PER_TX = 1000;
 
 // Pin the activations pre-flight reads that no drift-gated row covers: protocol_changes time
@@ -220,7 +226,7 @@ function activeAtHeight(name, sdk, targetHeight) {
     if (mirrorFor(name).unit !== 'height') throw new Error(name + ' is not a height-unit activation');
     const at = activationThreshold(name, sdk);
     if (at === undefined) return undefined;
-    if (at === 'UNARMED') return false;
+    if (at === 'UNARMED' || at === 'UNPINNED') return false;
     if (!Number.isSafeInteger(targetHeight) || targetHeight < 0) return undefined;
     return targetHeight >= at;
 }
@@ -233,7 +239,7 @@ function activeByWallClock(name, sdk, nowMs = Date.now()) {
     if (mirrorFor(name).unit !== 'time') throw new Error(name + ' is not a time-unit activation');
     const at = activationThreshold(name, sdk);
     if (at === undefined) return undefined;
-    if (at === 'UNARMED') return false;
+    if (at === 'UNARMED' || at === 'UNPINNED') return false;
     return Math.floor(nowMs / 1000) >= at;
 }
 
@@ -251,7 +257,9 @@ function describeActivation(name) {
     const groups = {};
     for (const k of Object.keys(table)) {
         if (shadowedFallback(table, k)) continue;
-        const state = table[k] === 'UNARMED' ? 'unarmed' : table[k] === 0 ? 'active from genesis' : 'armed at ' + unit + ' ' + table[k];
+        const state = table[k] === 'UNARMED' ? 'unarmed'
+            : table[k] === 'UNPINNED' ? 'not pinned'
+                : table[k] === 0 ? 'active from genesis' : 'armed at ' + unit + ' ' + table[k];
         (groups[state] = groups[state] || []).push(k);
     }
     return Object.keys(groups).map((state) => state + ' on ' + groups[state].join(', ')).join('; ');
@@ -274,7 +282,7 @@ function describeActivationHere(name, sdk) {
     const { unit } = mirrorFor(name);
     const at = activationThreshold(name, sdk);
     if (at === undefined) return 'the activation for this chain is unknown';
-    if (at === 'UNARMED') return 'it does not apply on this chain';
+    if (at === 'UNARMED' || at === 'UNPINNED') return 'it does not apply on this chain';
     let here = at === 0 ? 'it applies on this chain from genesis'
         : 'it applies on this chain from ' + (unit === 'height' ? 'block ' : 'time ') + at;
     const tip = unit === 'height' ? currentTip(sdk) : null;

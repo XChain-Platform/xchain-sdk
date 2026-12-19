@@ -151,7 +151,8 @@ async function checkAirdrop(ctx) {
     await checkAirdropLists(ctx, listIdxs, capActive, targetHeight);
 
     ctx.addUnverified('AIRDROP_TOTAL_VS_BALANCE',
-        'effective recipient set (and thus the debit total) resolves server-side' + recipientCapNote('AIRDROP'));
+        'effective recipient set (and thus the debit total) resolves server-side'
+        + recipientCapNote(ctx, 'AIRDROP', targetHeight));
 }
 
 module.exports = { checkAirdrop };

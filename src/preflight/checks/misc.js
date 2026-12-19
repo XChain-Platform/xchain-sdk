@@ -29,6 +29,8 @@
 
 'use strict';
 
+const { recipientCapNote } = require('./touched_key_cap.js');
+
 const { FINDING_CODES } = require('../constants.js');
 const numeric = require('../numeric.js');
 const { GAS_TICK } = require('../../protocol/constants.js');
@@ -154,7 +156,8 @@ async function checkMisc(ctx) {
         addVoteStateNote(ctx);
         return;
     }
-    const note = ASPECT_NOTES[action];
+    let note = ASPECT_NOTES[action];
+    if (action === 'SWEEP') note += recipientCapNote(ctx, 'SWEEP', await ctx.targetHeight);
     if (note) ctx.addUnverified(action + '_STATE', note);
     else ctx.addUnverified(action + '_STATE', GENERIC_STATE_NOTE);
     if (action === 'LIST' && String(ctx.parsed.version) === '5') {

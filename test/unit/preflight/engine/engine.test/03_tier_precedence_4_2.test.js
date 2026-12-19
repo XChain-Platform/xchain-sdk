@@ -41,6 +41,22 @@ function registerAuthoritativeDryRunCases() {
             expect(dry.source).to.equal('dryrun');
             expect(r.verdict).to.equal('fail');
         });
+
+        it('hard-stops a destination-format refusal only for a written-out destination', async function () {
+            for (const [destination, overridable] of [[A1, false], ['^123', true]]) {
+                const sdk = mockSdk({ explorerSpec: {
+                    getToken: () => ({ tick: 'JDOG' }),
+                    getBalances: () => [{ tick: 'JDOG', amount: '100' }],
+                    getPreflight: () => ({ supported: true, valid: false,
+                        status: 'invalid: DESTINATION (format)' }),
+                } });
+                const r = await sdk.preflight(`SEND|0|JDOG|1|${destination}`,
+                    { source: 's', preflight: 'report' });
+                const dry = r.findings.find(f => f.code === 'DRYRUN_INVALID');
+                expect(dry.overridable, destination).to.equal(overridable);
+                expect(dry.data.permanent, destination).to.equal(overridable ? undefined : true);
+            }
+        });
     });
 }
 

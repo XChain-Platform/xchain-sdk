@@ -26,7 +26,7 @@ const {
     pushSubCommandFindings,
 } = tier1Findings;
 const TIER1_SOURCE = path.join(__dirname, '..', '..', '..', '..', 'src', 'preflight', 'index', 'tier1_findings.js');
-const TIER1_CODE_DIGEST = '555de10be8a3c3c75443d0ce89ec059b49199273585ead312ed837c0cd31db09';
+const TIER1_CODE_DIGEST = '77240d477e1b0791ea46edafc3e0bdcd2edc1e95564e9ae32dfa6aca1263acba';
 
 function commentBlocks(source) {
     const comments = [];
@@ -184,6 +184,24 @@ describe('pre-flight Tier-1 findings: an invalid verdict', function () {
         expect(invalid[0].data).to.not.have.property('permanent');
     });
 
+    it('hard-blocks a destination-format verdict for a written-out address', function () {
+        const status = 'invalid: DESTINATION (format)';
+        const parsed = { params: { DESTINATION: 'tb1qwrittenaddress' } };
+        const invalid = byCode(applyTier1([], { kind: 'verdict', valid: false, status }, parsed),
+            FC.DRYRUN_INVALID);
+        expect(invalid[0]).to.include({ overridable: false });
+        expect(invalid[0].data).to.include({ status, permanent: true });
+    });
+
+    it('keeps a destination-format verdict overridable for a caret reference', function () {
+        const status = 'invalid: DESTINATION (format)';
+        const parsed = { params: { DESTINATION: '^123' } };
+        const invalid = byCode(applyTier1([], { kind: 'verdict', valid: false, status }, parsed),
+            FC.DRYRUN_INVALID);
+        expect(invalid[0]).to.include({ overridable: true });
+        expect(invalid[0].data).to.not.have.property('permanent');
+    });
+
     it('adds an overridable DRYRUN_INVALID error carrying the status', function () {
         const status = 'invalid: TICK (unknown)';
         const invalid = byCode(applyTier1([], { kind: 'verdict', valid: false, status, error: null }),
@@ -272,5 +290,22 @@ describe('pre-flight Tier-1 findings: sub-command buckets', function () {
             overridable: false,
         });
         expect(findings[0].data).to.include({ permanent: true });
+    });
+
+    it('classifies destination-format batch refusals from each parsed command', function () {
+        const findings = [];
+        const subs = [
+            { position: 0, action: 'SEND', status: 'invalid: DESTINATION (format)', refused: null },
+            { position: 1, action: 'SEND', status: 'invalid: DESTINATION (format)', refused: null },
+        ];
+        const parsed = { commands: [
+            { params: { DESTINATION: ['address1', 'address2'] } },
+            { params: { DESTINATION: ['address3', '^123'] } },
+        ] };
+        pushSubCommandFindings(findings, subs, parsed);
+        expect(findings[0]).to.include({ overridable: false });
+        expect(findings[0].data).to.include({ permanent: true });
+        expect(findings[1]).to.include({ overridable: true });
+        expect(findings[1].data).to.not.have.property('permanent');
     });
 });
