@@ -18,8 +18,16 @@ const TIME_INVARIANT_INDEXER_VERDICTS = Object.freeze([
     'invalid: TICK (BTC-only)',   /* xchain-indexer/src/actions/issue/tick_rules.js:225 */
 ]);
 
-function isTimeInvariantIndexerVerdict(status) {
-    return TIME_INVARIANT_INDEXER_VERDICTS.includes(status);
+function destinationsAreWrittenOut(parsed) {
+    const destination = parsed && parsed.params && parsed.params.DESTINATION;
+    const destinations = Array.isArray(destination) ? destination : [destination];
+    return destinations.length > 0 && destinations.every((value) =>
+        typeof value === 'string' && value.length > 0 && value.charAt(0) !== '^');
+}
+
+function isTimeInvariantIndexerVerdict(status, parsed) {
+    return TIME_INVARIANT_INDEXER_VERDICTS.includes(status) ||
+        (status === 'invalid: DESTINATION (format)' && destinationsAreWrittenOut(parsed));
 }
 
 /* Only `valid` accepts; other nonempty statuses reject; null or empty is unjudged.
@@ -39,10 +47,11 @@ function classifySubCommands(subs) {
 
 // Invalid sub-commands are network errors; only time-invariant refusals hard-block.
 // Unjudged ones are disclosures, so network silence cannot make a batch pass or fail.
-function pushSubCommandFindings(findings, subs) {
+function pushSubCommandFindings(findings, subs, parsed) {
     const cls = classifySubCommands(subs);
     for (const s of cls.invalid) {
-        const permanent = isTimeInvariantIndexerVerdict(s.status);
+        const command = parsed && Array.isArray(parsed.commands) ? parsed.commands[s.position] : null;
+        const permanent = isTimeInvariantIndexerVerdict(s.status, command);
         findings.push({ code: FINDING_CODES.DRYRUN_SUBCOMMAND_INVALID, severity: 'error',
             source: 'dryrun', overridable: !permanent,
             message: `The network reports batch command ${s.position + 1}`
@@ -77,13 +86,13 @@ function capStaleMirrorShortfalls(findings) {
 /* Tier 1 valid demotes conflicting Tier 2 errors; invalid adds an authoritative error.
  * No verdict leaves Tier 2 standing and is disclosed so silence never appears as approval.
  * Valid only demotes `localDeltas` to warning because dry-run cannot see reserved funds. */
-function applyTier1(findings, tier1) {
+function applyTier1(findings, tier1, parsed) {
     if (!tier1 || tier1.kind !== 'verdict') capStaleMirrorShortfalls(findings);
     if (!tier1) return findings;
     if (tier1.kind === 'verdict' && tier1.valid === true) {
-        applyValidVerdict(findings, tier1);
+        applyValidVerdict(findings, tier1, parsed);
     } else if (tier1.kind === 'verdict' && tier1.valid === false) {
-        applyInvalidVerdict(findings, tier1);
+        applyInvalidVerdict(findings, tier1, parsed);
     } else if (tier1.kind === 'unavailable') {
         findings.push({ code: FINDING_CODES.DRYRUN_UNAVAILABLE, severity: 'info', source: 'dryrun',
             message: 'The network dry-run was unavailable (' + tier1.reason + '); relying on client checks.', data: {} });
@@ -95,11 +104,11 @@ function applyTier1(findings, tier1) {
 
 // The valid-verdict branch of applyTier1: disclose the approval, then demote
 // the Tier-2 client errors it outranks.
-function applyValidVerdict(findings, tier1) {
+function applyValidVerdict(findings, tier1, parsed) {
     // A batch answers at two levels and the outer one is not a verdict on the
     // inner ones (indexer actions/batch/index.js restores the BATCH's own status
     // after the dispatch loop). Report both, and say which is which.
-    const cls = tier1.subCommands ? pushSubCommandFindings(findings, tier1.subCommands) : null;
+    const cls = tier1.subCommands ? pushSubCommandFindings(findings, tier1.subCommands, parsed) : null;
     findings.push({ code: FINDING_CODES.DRYRUN_VALID, severity: 'info', source: 'dryrun',
         message: cls
             ? (cls.allValid
@@ -136,11 +145,11 @@ function applyValidVerdict(findings, tier1) {
 }
 
 // The invalid-verdict branch of applyTier1.
-function applyInvalidVerdict(findings, tier1) {
+function applyInvalidVerdict(findings, tier1, parsed) {
     // Invalid batch headers normally run no commands, but preserve any reported
     // sub-command findings before the outer error.
-    if (tier1.subCommands) pushSubCommandFindings(findings, tier1.subCommands);
-    const permanent = isTimeInvariantIndexerVerdict(tier1.status);
+    if (tier1.subCommands) pushSubCommandFindings(findings, tier1.subCommands, parsed);
+    const permanent = isTimeInvariantIndexerVerdict(tier1.status, parsed);
     findings.push({ code: FINDING_CODES.DRYRUN_INVALID, severity: 'error', source: 'dryrun',
         overridable: !permanent,
         message: 'The network reports this will fail: ' + (tier1.status || tier1.error || 'rejected'),

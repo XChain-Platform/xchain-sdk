@@ -298,7 +298,7 @@ async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
 
     const [tier1] = await Promise.all([tier1Promise, tier2Promise]);
 
-    const findings = applyTier1(ctx.findings, tier1);
+    const findings = applyTier1(ctx.findings, tier1, parsed);
     const verdict = computeVerdict(findings);
     const quote = (tier1 && tier1.quote) || null;
     const stateHeight = (tier1 && typeof tier1.blockIndex === 'number') ? tier1.blockIndex : null;
