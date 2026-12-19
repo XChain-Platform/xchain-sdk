@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-19
+
+### Changed
+
+- Mirror the indexer recipient-limit removal in preflight checks.
+
+### Fixed
+
+- Hard-stop preflight when a SEND destination has an invalid format.
+
 ## [1.0.5] - 2026-12-17
 
 ### Added
