@@ -745,7 +745,7 @@ read, and what it changed on the client side, goes here.
 ### 2026-12-20 - prototype-named TICK and DESTINATION keys are own keys
 
 The `send` pin moves from `b678b6a1` to `e64942bd` and the `batch` pin from `a814c087` to
-`5f4d0b3a`, hashed from the committed indexer tree at `577e53ac3` by
+`5f4d0b3a`, hashed from the committed indexer tree at `5f1518d87` by
 `node bin/preflight_handler_dirs.js <indexer> src/actions/<name>/` and read against the anchor
 `34b92689b`. The mapped diff is `send/legs.js`, `send/prefetch.js`, the new part
 `send/tick_own_key.js` and `batch/fees.js`.
@@ -758,11 +758,14 @@ The `send` pin moves from `b678b6a1` to `e64942bd` and the `batch` pin from `a81
   block back on every retry, so no such block ever committed. Emitted SENDs and the names that
   committed `valid` with the handoff rule skipped keep their answers. NO CLIENT CHECK MOVES.
 - **send, gated totals.** `legs.js` `gatedTotalsByTickId` keys its per-recipient totals by own key at
-  every height. A SEND to DESTINATION `__proto__` used to write its total onto Object.prototype and
-  then throw on the inherited entry in the leg loop, so a top-level or BATCH one rolled its block
-  back and never committed; it is now refused as `invalid: DESTINATION (format)`, the refusal the
-  client already raises as `DEST_ADDRESS_INVALID`. Below the activation an emitted SEND to it still
-  fails its emission with the same TypeError. NO CLIENT CHECK MOVES.
+  every height. A SEND to DESTINATION `__proto__` used to write its total onto Object.prototype.
+  When its TICK_ID was at or above the wire leg count, the leg loop then threw on the inherited
+  entry, so a top-level or BATCH one rolled its block back and never committed; below that count
+  the inherited entry became an extra leg refused as `invalid: TICK (required)` or
+  `invalid: TICK (unknown)`. Either way the `__proto__` leg is now refused as
+  `invalid: DESTINATION (format)` and no extra leg appears. Below the activation an emitted SEND
+  to it still fails its emission with the same TypeError. The client's DESTINATION checks do not
+  change. NO CLIENT CHECK MOVES.
 - **batch, ISSUE price memo.** `fees.js` memoizes the nominal ISSUE fee per TICK in an own-keyed
   table from the same activation. NO CLIENT CHECK MOVES.
 
