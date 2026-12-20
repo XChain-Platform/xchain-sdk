@@ -13,6 +13,7 @@ const assert = require('assert');
 const crypto = require('crypto');
 const checkpoint = require('../../../../src/checkpoint.js');
 const M = require('../../../../src/merkle.js');
+const vectors = require('../../../fixtures/anchor_row_root.json');
 const { verifyAnchorRow, proveAnchorRow } = require('../../../../src/protocol/light_client/anchor_row_proof.js');
 
 const signer = (() => {
@@ -21,21 +22,23 @@ const signer = (() => {
     return { privateKey, pubkey: spki.subarray(spki.length - 32).toString('hex') };
 })();
 
-function rowLeaf(kind, rowJson){
-    return M.leafHash(M.joinFields(['XCAROW', '1', kind, rowJson]));
+// Rows, roots and proofs come from the seam's frozen vectors and Merkle helpers.
+function bodyOf(count){
+    const body = {};
+    for (const [kind, row] of vectors.rows.slice(0, count)){
+        if (!body[kind]) body[kind] = [];
+        body[kind].push(row);
+    }
+    return body;
 }
 
-function fixture(){
-    const rows = [
-        { kind: 'matches', rowJson: '{"id":1,"amount":"2"}' },
-        { kind: 'calls', rowJson: '{"id":2,"method":"settle"}' },
-        { kind: 'rewards', rowJson: '{"id":3,"amount":"1"}' }
-    ];
-    const leaves = rows.map((row) => rowLeaf(row.kind, row.rowJson));
-    const root = M.toHex(M.fixedMerkleRoot(leaves));
-    const path = M.fixedMerkleProof(leaves, 1);
-    return Object.assign({}, rows[1], { leafIndex: 1, siblings: path.siblings,
-        rowCount: rows.length, rowRoot: root });
+function fixture(count, leafIndex){
+    count = count || 3;
+    leafIndex = leafIndex === undefined ? count - 1 : leafIndex;
+    const [kind, row] = vectors.rows[leafIndex];
+    const proof = M.archiveRowProof(bodyOf(count), leafIndex);
+    return { kind, rowJson: JSON.stringify(row), leafIndex: proof.index,
+        siblings: proof.siblings, rowCount: count, rowRoot: M.archiveRowRoot(bodyOf(count)) };
 }
 
 function signedCheckpoint(fields){
@@ -61,16 +64,55 @@ function response(body){
     });
 }
 
-describe('anchor row proofs', function () {
+// Runs the explorer-backed proof for a fixture against a one-validator quorum.
+function proveFixture(fields, cp){
+    return proveAnchorRow({ explorerUrl: 'https://fixture.invalid',
+        network: 'mainnet', rowRoot: fields.rowRoot, leafIndex: fields.leafIndex,
+        validators: [{ pubkey: signer.pubkey, source: signer.pubkey, weight: '100' }],
+        fetchImpl: async () => response({ proof: fields, checkpoint: cp }) });
+}
+
+describe('anchor row proofs: wrapper quorum', function () {
     it('accepts a row whose inclusion root has a signed wrapper quorum', async function () {
         const fields = fixture();
-        const cp = signedCheckpoint(fields);
-        const result = await proveAnchorRow({ explorerUrl: 'https://fixture.invalid',
-            network: 'mainnet', rowRoot: fields.rowRoot, leafIndex: fields.leafIndex,
-            validators: [{ pubkey: signer.pubkey, source: signer.pubkey, weight: '100' }],
-            fetchImpl: async () => response({ proof: fields, checkpoint: cp }) });
+        const result = await proveFixture(fields, signedCheckpoint(fields));
         assert.strictEqual(result.verified, true);
         assert.strictEqual(result.reason, null);
+    });
+
+    it('rejects a valid proof whose wrapper signature does not come from the quorum', async function () {
+        const fields = fixture();
+        const cp = signedCheckpoint(fields);
+        cp.validator_signatures[0].pubkey = 'ab'.repeat(32);
+        const result = await proveFixture(fields, cp);
+        assert.strictEqual(result.verified, false);
+        assert.strictEqual(result.reason, 'CHECKPOINT_QUORUM_FAILED');
+    });
+
+    it('rejects a valid inclusion path when the wrapper did not sign the row root', async function () {
+        const fields = fixture();
+        const cp = signedCheckpoint(fields);
+        delete cp.fold_archive;
+        const result = await proveFixture(fields, cp);
+        assert.strictEqual(result.verified, false);
+        assert.strictEqual(result.reason, 'ROW_ROOT_NOT_SIGNED');
+    });
+});
+
+describe('anchor row proofs: inclusion path', function () {
+    it('accepts the last row at every frozen row count and matches the seam roots', function () {
+        for (const count of [1, 2, 3, 5, 8]){
+            const fields = fixture(count);
+            assert.strictEqual(fields.rowRoot, vectors.roots[count]);
+            assert.deepStrictEqual(fields.siblings, vectors.proofs[count].siblings);
+            assert.strictEqual(verifyAnchorRow(fields), true);
+        }
+    });
+
+    it('rejects a proof checked against another batch root', function () {
+        const fields = fixture(5);
+        fields.rowRoot = vectors.roots[8];
+        assert.strictEqual(verifyAnchorRow(fields), false);
     });
 
     it('rejects a forged leaf', function () {
@@ -89,17 +131,5 @@ describe('anchor row proofs', function () {
         const fields = fixture();
         fields.siblings = fields.siblings.slice(1);
         assert.strictEqual(verifyAnchorRow(fields), false);
-    });
-
-    it('rejects a valid inclusion path when the wrapper did not sign the row root', async function () {
-        const fields = fixture();
-        const cp = signedCheckpoint(fields);
-        delete cp.fold_archive;
-        const result = await proveAnchorRow({ explorerUrl: 'https://fixture.invalid',
-            network: 'mainnet', rowRoot: fields.rowRoot, leafIndex: fields.leafIndex,
-            validators: [{ pubkey: signer.pubkey, source: signer.pubkey, weight: '100' }],
-            fetchImpl: async () => response({ proof: fields, checkpoint: cp }) });
-        assert.strictEqual(result.verified, false);
-        assert.strictEqual(result.reason, 'ROW_ROOT_NOT_SIGNED');
     });
 });
