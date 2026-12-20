@@ -611,8 +611,11 @@
       "inline PSBT decode: shapes the decoder ignores stay ignored reports NO_OP_RETURN for a plain payment plus a three-element OP_RETURN output": "inline PSBT decode: shapes the decoder ignores stay ignored ignores a plain payment plus a three-element OP_RETURN output",
       "inline PSBT decode: shapes the decoder ignores stay ignored reports NO_OP_RETURN for a plain payment plus a two-push OP_RETURN output": "inline PSBT decode: shapes the decoder ignores stay ignored ignores a plain payment plus a two-push OP_RETURN output"
     },
+    "test/unit/protocol/light/light_anchor_v3.test.js": {
+      "light client ANCHOR v3 parser refuses ARCHIVE_COUNT above 1 with the protocol error": "light client ANCHOR v3 parser refuses ARCHIVE_COUNT 2 below the gate"
+    },
     "test/regression/cosigner_decoder_parity.test.js": {
-      "co-signer decode parity with the authoritative decoder @regression the co-signer refuses the bare-multisig carrier the arbiter accepts": "co-signer decode parity with the authoritative decoder @regression the co-signer accepts the canonical bare-multisig carrier the arbiter accepts"
+      "co-signer decode parity with the authoritative decoder @regression the co-signer refuses the bare-multisig carrier the arbiter accepts":"co-signer decode parity with the authoritative decoder @regression the co-signer accepts the canonical bare-multisig carrier the arbiter accepts"
     }
   }
 }
