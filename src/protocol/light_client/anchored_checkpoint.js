@@ -45,7 +45,7 @@ const ANCHOR_BUNDLE_ORDER_KEY = 'anchor_bundle_order_activation.ANCHOR_BUNDLE_OR
 const ANCHOR_FOLD_KEY = 'anchor_fold_activation.ANCHOR_FOLD_ACTIVATION';
 const { lowerHex, resolveFetch, networkContextCoin, baseUrl, fetchJson } = require('./fetch_helpers.js');
 const { resolveValidatorSet } = require('./quorum_resolution.js');
-const { attachFoldArchiveFromExplorer } = require('./fold_archive_attach.js');
+const { foldArchiveFromRow, attachFoldArchiveFromExplorer } = require('./fold_archive_attach.js');
 const { supersessionFields, refuseSuperseded } = require('./checkpoint_supersession.js');
 
 // Default DOGE confirmation depth a cold-start anchor must be buried under before
@@ -234,14 +234,8 @@ function anchorToCheckpoint(a){
         supersedes_from: supersession.supersedes_from, rules_digest: supersession.rules_digest,
         validator_signatures: sigs
     };
-    const foldFields = ['match_batch_seq', 'match_count', 'batch_crc32', 'total_chunks'];
-    if (Number(a.version) === ANCHOR_FOLD_VERSION && foldFields.every((field) => a[field] != null)){
-        cp.fold_archive = {
-            match_batch_seq: a.match_batch_seq, match_count: a.match_count,
-            batch_crc32: lowerHex(a.batch_crc32), total_chunks: a.total_chunks
-        };
-        if (a.body_sha256 != null) cp.fold_archive.body_sha256 = lowerHex(a.body_sha256);
-    }
+    if (Number(a.version) === ANCHOR_FOLD_VERSION)
+        cp.fold_archive = foldArchiveFromRow(a) || undefined;
     return cp;
 }
 

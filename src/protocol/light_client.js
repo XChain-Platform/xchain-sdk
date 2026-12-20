@@ -46,6 +46,10 @@ const { lowerHex } = require('./light_client/fetch_helpers.js');
 const { verifyValidatorSet, verifyCheckpointWithProvenSet,
     followForward } = require('./light_client/validator_set_follow.js');
 const { clearValidatorSetCache } = require('./light_client/quorum_resolution.js');
+const { verifyAnchorRow, proveAnchorRow } = require('./light_client/anchor_row_proof.js');
+const gateRegistry = require('../consensus/gate_registry');
+
+const ANCHOR_ROW_ROOT_KEY = 'anchor_row_root_activation.ANCHOR_ROW_ROOT_ACTIVATION';
 
 function parseAnchorV3Section(parts, start, network, sectionIndex){
     if (start + 12 >= parts.length)
@@ -96,6 +100,40 @@ function parseAnchorV3Tail(parts, start){
     return { publisher, publisherAttestations };
 }
 
+function parseWrapperSectionIndex(parts, next, sections){
+    const wrapperToken = parts[next];
+    if (!/^\d+$/.test(String(wrapperToken == null ? '' : wrapperToken)))
+        throw new Error('LightClient: invalid: WRAPPER_SECTION_INDEX');
+    const wrapperSectionIndex = Number(wrapperToken);
+    if (wrapperSectionIndex < 0 || wrapperSectionIndex >= sections.length)
+        throw new Error('LightClient: invalid: WRAPPER_SECTION_INDEX');
+    return wrapperSectionIndex;
+}
+
+function wholeNumber(token){
+    if (!/^\d+$/.test(String(token == null ? '' : token))) return null;
+    const value = Number(token);
+    return Number.isSafeInteger(value) ? value : null;
+}
+
+function parseRootArchive(parts, next, sections){
+    const wrapperSectionIndex = parseWrapperSectionIndex(parts, next, sections);
+    if (next + 4 >= parts.length) throw new Error('LightClient: invalid: ARCHIVE_COUNT');
+    const matchBatchSeq = wholeNumber(parts[next + 1]);
+    const rowCount = wholeNumber(parts[next + 2]);
+    const matchCount = wholeNumber(parts[next + 3]);
+    const rowRoot = String(parts[next + 4] || '');
+    if (matchBatchSeq === null || rowCount === null || rowCount < 1 || matchCount === null
+        || matchCount > rowCount || !/^[0-9a-f]{64}$/.test(rowRoot))
+        throw new Error('LightClient: invalid: ARCHIVE_COUNT');
+    const archive = { wrapper_section_index: wrapperSectionIndex,
+        match_batch_seq: matchBatchSeq, row_count: rowCount, match_count: matchCount,
+        row_root: rowRoot };
+    sections[wrapperSectionIndex].fold_archive = { match_batch_seq: matchBatchSeq,
+        row_count: rowCount, match_count: matchCount, row_root: rowRoot };
+    return archive;
+}
+
 function parseAnchorV3(wire, { blockIndex } = {}){
     let parts = String(wire || '').split('|');
     if (parts.length && /^anchor$/i.test(parts[0])) parts = parts.slice(1);
@@ -115,17 +153,14 @@ function parseAnchorV3(wire, { blockIndex } = {}){
     }
     enforceAnchorBundleOrder(network, blockIndex, sections);
     const archiveCountToken = parts[next++];
-    if (!/^(0|1)$/.test(String(archiveCountToken == null ? '' : archiveCountToken)))
+    if (!/^(0|1|2)$/.test(String(archiveCountToken == null ? '' : archiveCountToken)))
         throw new Error('LightClient: invalid: ARCHIVE_COUNT');
     const archiveCount = Number(archiveCountToken);
+    if (archiveCount === 2 && !gateRegistry.activeAt(ANCHOR_ROW_ROOT_KEY, network, 'BTC', snapshotBlock, null))
+        throw new Error('LightClient: invalid: ARCHIVE_COUNT');
     let archive = null;
     if (archiveCount === 1){
-        const wrapperToken = parts[next++];
-        if (!/^\d+$/.test(String(wrapperToken == null ? '' : wrapperToken)))
-            throw new Error('LightClient: invalid: WRAPPER_SECTION_INDEX');
-        const wrapperSectionIndex = Number(wrapperToken);
-        if (wrapperSectionIndex < 0 || wrapperSectionIndex >= sections.length)
-            throw new Error('LightClient: invalid: WRAPPER_SECTION_INDEX');
+        const wrapperSectionIndex = parseWrapperSectionIndex(parts, next++, sections);
         if (next + 4 >= parts.length) throw new Error('LightClient: invalid: ARCHIVE_COUNT');
         const hasBodyDigest = /^[0-9a-f]{64}$/.test(parts[next + 4]);
         archive = {
@@ -140,6 +175,9 @@ function parseAnchorV3(wire, { blockIndex } = {}){
         sections[wrapperSectionIndex].fold_archive = { match_batch_seq: archive.match_batch_seq,
             match_count: archive.match_count, batch_crc32: archive.batch_crc32, total_chunks: archive.total_chunks };
         if (hasBodyDigest) sections[wrapperSectionIndex].fold_archive.body_sha256 = archive.body_sha256;
+    } else if (archiveCount === 2){
+        archive = parseRootArchive(parts, next, sections);
+        next += 5;
     }
     const tail = parseAnchorV3Tail(parts, next);
     return {
@@ -181,6 +219,8 @@ module.exports = {
     verifyValidatorSet,
     verifyCheckpointWithProvenSet,
     followForward,
+    verifyAnchorRow,
+    proveAnchorRow,
     getPinnedCheckpoint: pinned.getPinnedCheckpoint,
     getPinnedValidators: pinned.getPinnedValidators,
     clearValidatorSetCache

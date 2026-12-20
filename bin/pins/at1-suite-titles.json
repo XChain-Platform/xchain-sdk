@@ -815,8 +815,9 @@
       "Regression: the golden suite blames the sibling load, not the fixtures never fails the hook itself, so mocha cannot mis-name it",
       "Regression: the golden suite blames the sibling load, not the fixtures reports the failure against the sibling-load test"
     ],
-    "17d4121b8213b71a": [
+    "abcac75ca266f042": [
       "ANCHOR v3 fold: attachFoldArchive matches exactly one archive row attaches from the one chain-less row whose signature list equals the section list",
+      "ANCHOR v3 fold: attachFoldArchive matches exactly one archive row attaches row-root fields without changing legacy fold fields",
       "ANCHOR v3 fold: attachFoldArchive matches exactly one archive row leaves the checkpoint unchanged on no match or on two matches",
       "ANCHOR v3 fold: fetchAnchoredCheckpoint admits fold sections only past the gate excludes a v3 row with no chain or no state root",
       "ANCHOR v3 fold: fetchAnchoredCheckpoint admits fold sections only past the gate picks the newest checkpoint across the flag day whichever version carries it",
@@ -2748,6 +2749,13 @@
       "cross-repo sibling coverage (what this run could NOT verify) makes every reader of a multi-name override read all its names in roster order",
       "cross-repo sibling coverage (what this run could NOT verify) reports every sibling it looked for, so the list itself cannot rot silently",
       "cross-repo sibling coverage (what this run could NOT verify) resolves every sibling checkout the cross-repo guards depend on"
+    ],
+    "48d2e677ced2e8f1": [
+      "anchor row proofs accepts a row whose inclusion root has a signed wrapper quorum",
+      "anchor row proofs rejects a forged leaf",
+      "anchor row proofs rejects a proof with the wrong tree depth",
+      "anchor row proofs rejects a valid inclusion path when the wrapper did not sign the row root",
+      "anchor row proofs rejects an index at or above the signed row count"
     ],
     "48e251906ec456f6": [
       "ExplorerClient transaction & history methods getAction returns result",
@@ -5296,11 +5304,12 @@
       "WebSocketClient reconnect catch-up: which frames move the cursor a replay notes NEW_ACTION and CATCH_UP_COMPLETE but not entity ids",
       "WebSocketClient reconnect catch-up: which frames move the cursor an idle client ignores entity ids and still advances on NEW_ACTION"
     ],
-    "8746fd5d70e8b944": [
+    "bf31206600690939": [
+      "light client ANCHOR v3 parser accepts ARCHIVE_COUNT 2 above the gate and binds its root fields",
       "light client ANCHOR v3 parser leaves the shipped v0 parser and version boundary unchanged",
       "light client ANCHOR v3 parser parses ARCHIVE_COUNT 0 without consuming archive fields",
       "light client ANCHOR v3 parser parses chain sections and binds the archive through WRAPPER_SECTION_INDEX",
-      "light client ANCHOR v3 parser refuses ARCHIVE_COUNT above 1 with the protocol error",
+      "light client ANCHOR v3 parser refuses ARCHIVE_COUNT 2 below the gate",
       "light client ANCHOR v3 parser refuses a wrapper index outside the parsed section list"
     ],
     "8753e001c453f353": [
@@ -10269,6 +10278,7 @@
         "test/unit/protocol/format_selector/format_selector.test/08_format_selector_select_pinned_version_never_silently_drops_field.test.js": "020365551f310273",
         "test/unit/protocol/format_selector/format_selector.test/09_format_selector_select_explicit_version_must_be_canonical_integer.test.js": "e730b0aab417de8b",
         "test/unit/protocol/format_selector/format_selector_pin_only.test.js": "e499f52e96c36301",
+        "test/unit/protocol/light/anchor_row_proof.test.js": "48d2e677ced2e8f1",
         "test/unit/protocol/light/archive_body_digest.test.js": "f386e3e56d815ec5",
         "test/unit/protocol/light/light.test.js": "ad62852bd68c816a",
         "test/unit/protocol/light/light.test/01_spv_phase_4_sdk_light_pure_verifiers.test.js": "8753e001c453f353",
@@ -10280,7 +10290,7 @@
         "test/unit/protocol/light/light.test/07_spv_d4_pinned_launch_trust_root.test.js": "41a70f324b529a62",
         "test/unit/protocol/light/light.test/08_spv_7_3_rotation_aware_pinned_path_follow_forward.test.js": "2193b1ac40603d80",
         "test/unit/protocol/light/light.test/09_spv_phase_4_doge_anchor_cold_start_trust.test.js": "40a83a2607fb2c50",
-        "test/unit/protocol/light/light.test/10_anchor_fold_v3_cold_start_trust.test.js": "17d4121b8213b71a",
+        "test/unit/protocol/light/light.test/10_anchor_fold_v3_cold_start_trust.test.js": "abcac75ca266f042",
         "test/unit/protocol/light/light.test/11_spv_7_3_follow_forward_signed_field_binding.test.js": "60fef4183eb776bf",
         "test/unit/protocol/light/light.test/12_spv_phase_4_locked_balance_refusal_envelope.test.js": "95dc7d50624b5995",
         "test/unit/protocol/light/light.test/12_validator_set_exact_total.test.js": "7a3deedf53015c84",
@@ -10292,7 +10302,7 @@
         "test/unit/protocol/light/light.test/anchor_v3_bundle_order.test.js": "567b49dd3d5eae61",
         "test/unit/protocol/light/light.test/chain_qualified_anchor_gates.test.js": "65600772cc17f92e",
         "test/unit/protocol/light/light.test/checkpoint_coin_binding/16_checkpoint_coin_binding.test.js": "9887bbf8eaff3ea7",
-        "test/unit/protocol/light/light_anchor_v3.test.js": "8746fd5d70e8b944",
+        "test/unit/protocol/light/light_anchor_v3.test.js": "bf31206600690939",
         "test/unit/protocol/light/light_client/checkpoint_supersession.test.js": "3142329f13f44982",
         "test/unit/protocol/light/light_client/fetch_helpers_basics.test.js": "7527234cd9171eda",
         "test/unit/protocol/light/light_client/fetch_helpers_io_and_identity.test.js": "9812b383ddfda228",
@@ -11072,6 +11082,7 @@
         "test/unit/protocol/format_selector/format_selector.test/08_format_selector_select_pinned_version_never_silently_drops_field.test.js": "020365551f310273",
         "test/unit/protocol/format_selector/format_selector.test/09_format_selector_select_explicit_version_must_be_canonical_integer.test.js": "e730b0aab417de8b",
         "test/unit/protocol/format_selector/format_selector_pin_only.test.js": "e499f52e96c36301",
+        "test/unit/protocol/light/anchor_row_proof.test.js": "48d2e677ced2e8f1",
         "test/unit/protocol/light/archive_body_digest.test.js": "f386e3e56d815ec5",
         "test/unit/protocol/light/light.test.js": "ad62852bd68c816a",
         "test/unit/protocol/light/light.test/01_spv_phase_4_sdk_light_pure_verifiers.test.js": "8753e001c453f353",
@@ -11083,7 +11094,7 @@
         "test/unit/protocol/light/light.test/07_spv_d4_pinned_launch_trust_root.test.js": "41a70f324b529a62",
         "test/unit/protocol/light/light.test/08_spv_7_3_rotation_aware_pinned_path_follow_forward.test.js": "2193b1ac40603d80",
         "test/unit/protocol/light/light.test/09_spv_phase_4_doge_anchor_cold_start_trust.test.js": "40a83a2607fb2c50",
-        "test/unit/protocol/light/light.test/10_anchor_fold_v3_cold_start_trust.test.js": "17d4121b8213b71a",
+        "test/unit/protocol/light/light.test/10_anchor_fold_v3_cold_start_trust.test.js": "abcac75ca266f042",
         "test/unit/protocol/light/light.test/11_spv_7_3_follow_forward_signed_field_binding.test.js": "60fef4183eb776bf",
         "test/unit/protocol/light/light.test/12_spv_phase_4_locked_balance_refusal_envelope.test.js": "95dc7d50624b5995",
         "test/unit/protocol/light/light.test/12_validator_set_exact_total.test.js": "7a3deedf53015c84",
@@ -11095,7 +11106,7 @@
         "test/unit/protocol/light/light.test/anchor_v3_bundle_order.test.js": "567b49dd3d5eae61",
         "test/unit/protocol/light/light.test/chain_qualified_anchor_gates.test.js": "65600772cc17f92e",
         "test/unit/protocol/light/light.test/checkpoint_coin_binding/16_checkpoint_coin_binding.test.js": "9887bbf8eaff3ea7",
-        "test/unit/protocol/light/light_anchor_v3.test.js": "8746fd5d70e8b944",
+        "test/unit/protocol/light/light_anchor_v3.test.js": "bf31206600690939",
         "test/unit/protocol/light/light_client/checkpoint_supersession.test.js": "3142329f13f44982",
         "test/unit/protocol/light/light_client/fetch_helpers_basics.test.js": "7527234cd9171eda",
         "test/unit/protocol/light/light_client/fetch_helpers_io_and_identity.test.js": "9812b383ddfda228",

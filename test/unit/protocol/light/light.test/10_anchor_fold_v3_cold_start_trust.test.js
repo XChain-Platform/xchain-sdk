@@ -292,6 +292,17 @@ describe('ANCHOR v3 fold: attachFoldArchive matches exactly one archive row', fu
         assert.deepStrictEqual(cp.fold_archive, { match_batch_seq: 42, match_count: 17, batch_crc32: '9c4e1b22', total_chunks: 1 });
     });
 
+    it('attaches row-root fields without changing legacy fold fields', function () {
+        const rootRow = { chain: null, validator_signatures: sigs, match_batch_seq: 43,
+            match_count: 3, row_count: 5, row_root: 'AB'.repeat(32),
+            batch_crc32: null, total_chunks: null };
+        const cp = attachFoldArchive({ validator_signatures: sigs }, [rootRow]);
+        assert.deepStrictEqual(cp.fold_archive, { match_batch_seq: 43, row_count: 5,
+            match_count: 3, row_root: 'ab'.repeat(32) });
+        const mapped = light.anchorToCheckpoint(Object.assign({ version: 3 }, rootRow));
+        assert.deepStrictEqual(mapped.fold_archive, cp.fold_archive);
+    });
+
     it('leaves the checkpoint unchanged on no match or on two matches', function () {
         const other = [{ pubkey: 'cc'.repeat(32), sig: 'dd'.repeat(64) }];
         assert.strictEqual(attachFoldArchive({ validator_signatures: sigs }, [archive({ validator_signatures: other })]).fold_archive, undefined);
