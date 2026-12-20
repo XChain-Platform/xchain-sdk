@@ -72,7 +72,7 @@ function valueAt(obj, snake, camel){
 function normalizeReply(body){
     let payload = body && (body.data || body.result || body);
     if (Array.isArray(payload)) payload = payload[0];
-    const proof = payload && (payload.proof || payload.row_proof || payload);
+    const proof = payload && (payload.proof || payload);
     const path = proof && (proof.merkle_proof || proof.path || proof);
     return { payload, proof, path };
 }
@@ -92,8 +92,7 @@ function proofFields(reply){
 }
 
 function wrapperCheckpoint(payload){
-    const row = payload && (payload.checkpoint || payload.wrapper_checkpoint
-        || payload.wrapper || payload.anchor);
+    const row = payload && (payload.checkpoint || payload.wrapper || payload.anchor);
     if (!row) return null;
     return row.fold_archive ? row : anchorToCheckpoint(row);
 }

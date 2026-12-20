@@ -99,6 +99,37 @@ describe('anchor row proofs: wrapper quorum', function () {
     });
 });
 
+describe('anchor row proofs: reply shape', function () {
+    function proveReply(fields, reply){
+        return proveAnchorRow({ explorerUrl: 'https://fixture.invalid',
+            network: 'mainnet', rowRoot: fields.rowRoot, leafIndex: fields.leafIndex,
+            validators: [{ pubkey: signer.pubkey, source: signer.pubkey, weight: '100' }],
+            fetchImpl: async () => response(reply) });
+    }
+
+    it('accepts the flat reply and the wrapper key spelling', async function () {
+        const fields = fixture();
+        const flat = { row_json: fields.rowJson, kind: fields.kind, leaf_index: fields.leafIndex,
+            siblings: fields.siblings, row_count: fields.rowCount, row_root: fields.rowRoot,
+            wrapper: signedCheckpoint(fields) };
+        const result = await proveReply(fields, flat);
+        assert.strictEqual(result.verified, true);
+    });
+
+    it('does not read the proof from a second spelling', async function () {
+        const fields = fixture();
+        const result = await proveReply(fields, { row_proof: fields, checkpoint: signedCheckpoint(fields) });
+        assert.strictEqual(result.verified, false);
+    });
+
+    it('does not read the wrapper from a second spelling', async function () {
+        const fields = fixture();
+        const result = await proveReply(fields, { proof: fields, wrapper_checkpoint: signedCheckpoint(fields) });
+        assert.strictEqual(result.verified, false);
+        assert.strictEqual(result.reason, 'NO_WRAPPER_CHECKPOINT');
+    });
+});
+
 describe('anchor row proofs: inclusion path', function () {
     it('accepts the last row at every frozen row count and matches the seam roots', function () {
         for (const count of [1, 2, 3, 5, 8]){
