@@ -920,6 +920,22 @@ export interface ExplorerStatus {
      * Typed as string because the explorer passes the decoder's own word through; treat an unlisted value as unknown
      */
     decoder_health?: { [coin: string]: string };
+    /**
+     * Checkpoint-source freshness per coin with a configured decoder: 'ok', 'empty' (no checkpoint
+     * row for that chain and network), 'stale' (newest row older than the explorer's source age bound)
+     * or 'unavailable' (the read failed)
+     */
+    hub_source?: { [coin: string]: 'ok' | 'empty' | 'stale' | 'unavailable' };
+    /**
+     * Finalized hub-price freshness per coin with a configured decoder: 'ok', 'stale', 'none' (no round
+     * has finalized; always so on testnet and regtest) or 'unavailable' (the read failed)
+     */
+    hub_price?: { [coin: string]: 'ok' | 'stale' | 'none' | 'unavailable' };
+    /**
+     * Overall hub-source verdict: 'degraded' when a coin's hub_source is not 'ok' or its mainnet
+     * hub_price is 'stale' or 'unavailable'; a never-finalized price does not degrade it
+     */
+    health?: 'ok' | 'degraded';
     /** Server-side render time */
     runtime?: string;
     freshness?: ExplorerFreshnessMarker;

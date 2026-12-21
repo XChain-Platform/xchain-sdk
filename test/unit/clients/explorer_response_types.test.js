@@ -55,6 +55,9 @@ const STATUS_FIELDS = {
     chain_tip:                 { map: true,  nullable: true  },
     chain_lag_blocks:          { map: true,  nullable: true  },
     decoder_health:            { map: true,  nullable: false },
+    hub_source:                { map: true,  nullable: false },
+    hub_price:                 { map: true,  nullable: false },
+    health:                    { map: false, nullable: false },
 };
 
 // The /status fields assertFresh() reads; each must stay declared.
