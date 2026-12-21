@@ -42,13 +42,13 @@ describe('anchor row root activation registry row', function () {
     it('pins the public heights and leaves regtest unpinned', function () {
         withEnv(undefined, () => {
             assert.deepStrictEqual(gates.get(KEY), {
-                'BTC:mainnet': 981600,
-                'LTC:mainnet': 3235800,
-                'DOGE:mainnet': 6512600,
+                'BTC:mainnet': 981406,
+                'LTC:mainnet': 3235009,
+                'DOGE:mainnet': 6510118,
                 mainnet: 9999999999,
-                'BTC:testnet': 167900,
-                'LTC:testnet': 5160800,
-                'DOGE:testnet': 68208600,
+                'BTC:testnet': 167982,
+                'LTC:testnet': 5205393,
+                'DOGE:testnet': 68206700,
                 testnet: 9999999999,
                 regtest: null,
             });
@@ -66,8 +66,8 @@ describe('anchor row root activation registry row', function () {
 
     it('activates mainnet at the BTC height and not one block before', function () {
         withEnv(undefined, () => {
-            assert.strictEqual(gates.activeAt(KEY, 'mainnet', 'BTC', 981599, null), false);
-            assert.strictEqual(gates.activeAt(KEY, 'mainnet', 'BTC', 981600, null), true);
+            assert.strictEqual(gates.activeAt(KEY, 'mainnet', 'BTC', 981405, null), false);
+            assert.strictEqual(gates.activeAt(KEY, 'mainnet', 'BTC', 981406, null), true);
         });
     });
 });

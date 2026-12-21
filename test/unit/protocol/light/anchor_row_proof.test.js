@@ -43,10 +43,10 @@ function fixture(count, leafIndex){
 
 function signedCheckpoint(fields){
     const cp = {
-        chain: 'BTC', network: 'mainnet', block_index: 981600,
+        chain: 'BTC', network: 'mainnet', block_index: 981406,
         block_hash: '11'.repeat(32), ledger_hash: '22'.repeat(32),
         actions_hash: '33'.repeat(32), contract_hash: '44'.repeat(32),
-        checkpoint_seq: 9, snapshot_block: 981600,
+        checkpoint_seq: 9, snapshot_block: 981406,
         state_root: '55'.repeat(32), state_root_version: 1,
         block_merkle_root: '66'.repeat(32), block_merkle_version: 1,
         fold_archive: { match_batch_seq: 7, row_count: fields.rowCount,
