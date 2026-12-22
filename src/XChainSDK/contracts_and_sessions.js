@@ -30,6 +30,8 @@ const { getLogger } = require('../observability/logger.js');
 const log = getLogger('xchain-sdk');
 const { SDKContractError } = require('../utils/errors.js');
 const { lintSource } = require('../contract/lint-core.js');
+const { allocationSyntaxFinding, ALLOCATION_SYNTAX_RULE, ALLOCATION_SYNTAX_REFUSAL } = require('../contract/allocation_syntax_preflight.js');
+const { activationThreshold } = require('../preflight/activation.js');
 const CONTRACT_SOURCES = require('../contract/templates.js');
 const chunkHelper = require('../contract/chunk_helper.js');
 
@@ -41,10 +43,25 @@ module.exports = {
     // check via the vendored lint_core. The isolated-vm V8 syntax compile runs
     // only at deploy/CLI, so authoritative is always false; the CLI / on-chain
     // deploy has the final word.
+    // opts.enforceAllocationSyntax === true adds the allocation meter's syntax refusal,
+    // judged as the VM judges it: only once every other rule passes. Any other value
+    // keeps the verdict this method always gave.
     // @returns {{ valid:boolean, errors:Rule[], warnings:Rule[], authoritative:false }}
-    validateContract(code) {
+    validateContract(code, opts) {
         const { errors, warnings } = lintSource(code);
+        if (errors.length === 0 && opts && opts.enforceAllocationSyntax === true) {
+            const finding = allocationSyntaxFinding(code);
+            if (finding) errors.push(finding);
+        }
         return { valid: errors.length === 0, errors, warnings, authoritative: false };
+    },
+
+    // Whether this SDK's chain refuses, at every height, the syntax the allocation meter
+    // does not price. Only a row active from genesis is known without a block height; a
+    // later height is left to the chain, so the pre-flight never refuses a deploy the
+    // chain would accept.
+    allocationSyntaxEnforced() {
+        try { return activationThreshold('VM_ALLOCATION_METER', this) === 0; } catch (e) { return false; }
     },
 
     // Return the source of a contract template or pattern by name, ready to
@@ -119,7 +136,7 @@ module.exports = {
             return;
         }
 
-        const result = this.validateContract(code);
+        const result = this.validateContract(code, { enforceAllocationSyntax: this.allocationSyntaxEnforced() });
         for (const w of result.warnings)
             log.warn('DEPLOY lint warning: ' + w.message);
 
@@ -153,6 +170,12 @@ module.exports = {
         }
         // 'block'
         const first = result.errors[0];
+        if (first.rule === ALLOCATION_SYNTAX_RULE)
+            throw new SDKContractError('CONTRACT_LINT_FAILED',
+                'Contract failed pre-flight validation: ' + first.message + ' (' + first.form + '). ' +
+                'This chain charges contracts for memory and refuses any syntax its allocation meter does not price. ' +
+                "Rewrite that form or pass { lint: 'off' } to skip (it would still be rejected at deploy).",
+                { rule: first.rule, form: first.form, verdict: 'invalid: CODE_ENCODING (' + ALLOCATION_SYNTAX_REFUSAL + ')' });
         const more = result.errors.length > 1 ? ' (+' + (result.errors.length - 1) + ' more)' : '';
         throw new SDKContractError('CONTRACT_LINT_FAILED',
             'Contract failed pre-flight validation: ' + first.message + more +

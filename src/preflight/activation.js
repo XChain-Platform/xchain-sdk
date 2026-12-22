@@ -150,6 +150,15 @@ const ACTIVATION_MIRRORS = Object.freeze({
             'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
             'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
     }),
+    // The deploy lint refuses syntax outside the VM allocation meter's closed table where this
+    // is armed (XChainSDK/contracts_and_sessions.js preflightContractLint).
+    VM_ALLOCATION_METER: Object.freeze({
+        key: 'vm_allocation_meter_activation.VM_ALLOCATION_METER_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
+            'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
+    }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
     // (xchain-indexer src/db/dispensers/dispense_matching.js findMatchingDispensers).
     DISPENSE_CANCELLING_MATCH: Object.freeze({

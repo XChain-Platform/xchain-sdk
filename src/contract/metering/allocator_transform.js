@@ -18,6 +18,11 @@
 const walk = require('acorn-walk');
 const { astLiteral, astArray, astCall, cloneNode, astVoid0, arrowThunk, memberKeyExpr } = require('./ast_builders.js');
 const { transformToNumber } = require('./tonumber_transform.js');
+const { CLOSURE_GAS } = require('./allocation_costs.js');
+const staticAllocation = require('./static_allocation_transform.js');
+const { allocationUnits, markPreservedClosures, meterDeclarations, chargeExpression,
+    chargeInferredClosure, meterScopes } = staticAllocation;
+const { meterAllocationWrites } = require('./static_allocation_writes.js');
 
 // The rest-destructuring kind of a BINDING PATTERN, or null when the pattern carries
 // no TOP-LEVEL rest. Only a rest that sits directly in the pattern being destructured
@@ -235,6 +240,7 @@ function convertRestPattern(node, meterRestPattern) {
 }
 
 function convert(node, opts) {
+    const original = node;
     const converted =
         convertConcat(node, opts.specEvalOrder) ||
         convertTaggedTemplate(node) ||
@@ -244,7 +250,24 @@ function convert(node, opts) {
         convertCallSpread(node, opts.meterCallSpread, opts) ||
         convertRestPattern(node, opts.meterRestPattern) ||
         transformToNumber(node, opts.meterToNumber);
-    return converted || node;
+    if (opts.meterAllocations && original.type === 'VariableDeclarator' &&
+        original.id.type === 'Identifier' && opts.preservedClosures.has(original.init))
+        original.init = chargeInferredClosure(original.init, original.id.name);
+    if (opts.meterAllocations && original.type === 'AssignmentPattern' &&
+        original.left.type === 'Identifier' && opts.preservedClosures.has(original.right))
+        original.right = chargeInferredClosure(original.right, original.left.name);
+    const result = converted || node;
+    if (!opts.meterAllocations) return result;
+    if (opts.preservedClosures.has(original)) return result;
+    let units = opts.taggedQuasis.has(original) ? 0 : allocationUnits(original);
+    if (original.type === 'AssignmentExpression' && original.operator === '+=' &&
+        original.left.type === 'MemberExpression' && opts.specEvalOrder)
+        units += CLOSURE_GAS;
+    // Each thunk the ToNumber rewrite passes its helper is a closure made on every
+    // evaluation, priced like the += thunk above.
+    if (converted && converted.type === 'CallExpression' && converted.callee.name === '__setconcatL')
+        units += CLOSURE_GAS * converted.arguments.filter(function(a) { return a && a.meteringSynthetic; }).length;
+    return units > 0 ? chargeExpression(result, units) : result;
 }
 
 function recur(node, opts) {
@@ -295,7 +318,8 @@ function recur(node, opts) {
  * pattern, catch-clause rest, for-of/for-in heads) cannot be reached by wrapping and
  * are rejected at deploy on the same flag day instead (lint_core findBannedRest).
  */
-function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPattern, meterToNumber, holdCallSpread) {
+function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPattern,
+    meterToNumber, holdCallSpread, meterAllocations) {
     // An untagged template literal is rewritten to __tmpl(...). A TAGGED template's
     // quasi must NOT be (the tag receives the raw template strings object); we
     // collect those quasis up front, skip converting them here, and instead rewrite
@@ -303,8 +327,15 @@ function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPatte
     // the strings object and invokes the tag with the correct `this`.
     const taggedQuasis = new WeakSet();
     walk.simple(ast, { TaggedTemplateExpression: function (n) { taggedQuasis.add(n.quasi); } });
+    if (meterAllocations) meterAllocationWrites(ast, { looseCompound: !!meterToNumber });
+    const preservedClosures = meterAllocations ? markPreservedClosures(ast) : new WeakSet();
     recur(ast, { specEvalOrder, meterCallSpread, meterRestPattern, meterToNumber, taggedQuasis,
-        holdCallSpread: !!holdCallSpread, spreadSites: 0, chainDepth: 0 });
+        holdCallSpread: !!holdCallSpread, meterAllocations: !!meterAllocations, preservedClosures,
+        spreadSites: 0, chainDepth: 0 });
+    if (meterAllocations) {
+        meterDeclarations(ast);
+        meterScopes(ast);
+    }
 }
 
 module.exports = { transformAllocators };

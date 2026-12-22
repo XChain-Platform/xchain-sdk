@@ -16,19 +16,19 @@
 // @ts-nocheck
 
 // AST node for: __gas(1)
-function gasCallStatement() {
+function gasCallStatement(units) {
     return {
         type: 'ExpressionStatement',
-        expression: gasCallExpr()
+        expression: gasCallExpr(units)
     };
 }
 
 // AST node for: __gas(1) as an expression (for sequence expressions)
-function gasCallExpr() {
+function gasCallExpr(units) {
     return {
         type: 'CallExpression',
         callee: { type: 'Identifier', name: '__gas' },
-        arguments: [{ type: 'Literal', value: 1 }],
+        arguments: [{ type: 'Literal', value: units == null ? 1 : units }],
         optional: false
     };
 }
