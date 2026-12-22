@@ -53,6 +53,22 @@ describe('pre-flight VOTE early-close length refusal', function () {
         expect(refusals(await report((HEIGHT + 12960) + '.5'))).to.have.length(1);
     });
 
+    it('reports the check as unverified when the indexer height is unknown', async function () {
+        const result = await report(HEIGHT * 100, { noHeight: true });
+        expect(refusals(result)).to.deep.equal([]);
+        expect(result.unverified.some((entry) => /early-close length check/.test(entry.reason))).to.equal(true);
+    });
+
+    it('carries the indexer limits by value', function () {
+        if (!fs.existsSync(LIMITS_SOURCE)) this.skip();
+        const config = {};
+        require(LIMITS_SOURCE).applyMessageAndPollLimits(config);
+        expect(require('../../../../src/preflight/constants.js').MAX_DECIDE_POLL_BLOCKS)
+            .to.deep.equal(config.MAX_DECIDE_POLL_BLOCKS);
+    });
+});
+
+describe('pre-flight VOTE early-close length refusal', function () {
     const OVER = HEIGHT + CHAINS.BTC.limit + 1;
     const spellings = [['a plus sign', (n) => '+' + n], ['a trailing dot', (n) => n + '.'],
         ['a zero exponent', (n) => n + 'e0'], ['a negative exponent', (n) => n + '0e-1'],
@@ -74,19 +90,5 @@ describe('pre-flight VOTE early-close length refusal', function () {
         const result = await report('soon');
         expect(refusals(result)).to.deep.equal([]);
         expect(result.findings.some((finding) => finding.message.includes('END_BLOCK must be a block number'))).to.equal(true);
-    });
-
-    it('reports the check as unverified when the indexer height is unknown', async function () {
-        const result = await report(HEIGHT * 100, { noHeight: true });
-        expect(refusals(result)).to.deep.equal([]);
-        expect(result.unverified.some((entry) => /early-close length check/.test(entry.reason))).to.equal(true);
-    });
-
-    it('carries the indexer limits by value', function () {
-        if (!fs.existsSync(LIMITS_SOURCE)) this.skip();
-        const config = {};
-        require(LIMITS_SOURCE).applyMessageAndPollLimits(config);
-        expect(require('../../../../src/preflight/constants.js').MAX_DECIDE_POLL_BLOCKS)
-            .to.deep.equal(config.MAX_DECIDE_POLL_BLOCKS);
     });
 });

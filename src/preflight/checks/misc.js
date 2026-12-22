@@ -150,10 +150,8 @@ function addVoteStateNote(ctx) {
     else ctx.addUnverified('VOTE_UNKNOWN_STATE', GENERIC_STATE_NOTE);
 }
 
-// A VOTE v0 poll that sets DECIDE_THRESHOLD ends at most MAX_DECIDE_POLL_BLOCKS after its
-// creation block (xchain-indexer src/actions/vote/validate.js validateCreateDecideHorizon).
-// Judged at the height the indexer evaluated, on the integer its end_block column stores.
-// A value its future-block rule or column refuses first is left to that rule.
+// Refuse a DECIDE_THRESHOLD poll ending past MAX_DECIDE_POLL_BLOCKS (indexer validateCreateDecideHorizon),
+// judged on the stored integer; a value the future-block rule or column refuses first is left to it.
 async function checkVoteDecideHorizon(ctx) {
     if (String(ctx.parsed.version) !== '0' || ctx.field('DECIDE_THRESHOLD') === '') return;
     const endBlock = ctx.field('END_BLOCK');
