@@ -16,11 +16,11 @@
 'use strict';
 
 const assert = require('assert');
-const contracts = require('../../../src/XChainSDK/contracts_and_sessions.js');
-const { allocationSyntaxFinding, ALLOCATION_SYNTAX_REFUSAL } = require('../../../src/contract/allocation_syntax_preflight.js');
-const { ALLOCATION_SYNTAX_REFUSAL: TABLE_REFUSAL } = require('../../../src/contract/metering/allocation_syntax.js');
-const { ACTIVATION_MIRRORS } = require('../../../src/preflight/activation.js');
-const CONTRACT_SOURCES = require('../../../src/contract/templates.js');
+const contracts = require('../../../../src/XChainSDK/contracts_and_sessions.js');
+const { allocationSyntaxFinding, ALLOCATION_SYNTAX_REFUSAL } = require('../../../../src/contract/allocation_syntax_preflight.js');
+const { ALLOCATION_SYNTAX_REFUSAL: TABLE_REFUSAL } = require('../../../../src/contract/metering/allocation_syntax.js');
+const { ACTIVATION_MIRRORS } = require('../../../../src/preflight/activation.js');
+const CONTRACT_SOURCES = require('../../../../src/contract/templates.js');
 
 const META = 'meta:{name:"probe",description:"allocation syntax probe",version:"1.0.0"}';
 const wrap = (body) => 'module.exports={' + META + ',run:function(){' + body + '}};';
@@ -53,7 +53,7 @@ function sdkOn(network) {
     return sdk;
 }
 
-describe('deploy pre-flight: allocation meter syntax table', function () {
+function tableVerdictCases() {
     it('uses the refusal text of the vendored table', function () {
         assert.strictEqual(ALLOCATION_SYNTAX_REFUSAL, TABLE_REFUSAL);
         assert.strictEqual(ALLOCATION_SYNTAX_REFUSAL, 'unsupported syntax under the allocation meter');
@@ -103,7 +103,9 @@ describe('deploy pre-flight: allocation meter syntax table', function () {
             assert.strictEqual(allocationSyntaxFinding(code), null, name);
         }
     });
+}
 
+function activationGateCases() {
     it('mirrors the indexer gate row: unarmed on mainnet and testnet, active from regtest genesis', function () {
         const row = ACTIVATION_MIRRORS.VM_ALLOCATION_METER;
         assert.strictEqual(row.key, 'vm_allocation_meter_activation.VM_ALLOCATION_METER_ACTIVATION');
@@ -141,4 +143,9 @@ describe('deploy pre-flight: allocation meter syntax table', function () {
         assert.doesNotThrow(() => sdk.preflightContractLint({ CODE: code }, 'warn'));
         assert.doesNotThrow(() => sdk.preflightContractLint({ CODE: code }, 'off'));
     });
+}
+
+describe('deploy pre-flight: allocation meter syntax table', function () {
+    tableVerdictCases();
+    activationGateCases();
 });
