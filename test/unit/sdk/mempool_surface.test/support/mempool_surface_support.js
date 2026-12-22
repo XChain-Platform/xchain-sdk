@@ -177,6 +177,22 @@ function mempoolRemoved(source, destinations) {
     return { type: 'MEMPOOL_REMOVED', chain: 'BTC', network: 'regtest', timestamp: Date.now(), data };
 }
 
+function txConfirmed(source, destinations) {
+    return {
+        type: 'TX_CONFIRMED', chain: 'BTC', network: 'regtest', timestamp: Date.now(),
+        data: { tx_hash: 'aa11', source, action: 'SEND', data: 'SEND|3|XCHAIN|100000000|^350',
+            block_index: '101', block_time: '1800000000', destinations,
+            indexer: { last_block: '100', state: 'behind', wait_clears_at: null } }
+    };
+}
+
+function txIndexed(source, destinations) {
+    return {
+        type: 'TX_INDEXED', chain: 'BTC', network: 'regtest', timestamp: Date.now(),
+        data: { tx_hash: 'aa11', source, action: 'SEND', block_index: '101', destinations }
+    };
+}
+
 const SENDER    = '1sender';
 const RECIPIENT = '1recipient';
 const STRANGER  = '1stranger';
@@ -189,6 +205,8 @@ module.exports = {
     bindMempoolSuite,
     mempoolAction,
     mempoolRemoved,
+    txConfirmed,
+    txIndexed,
     waitAtBarrier,
     waitForCalls
 };

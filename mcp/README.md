@@ -25,6 +25,8 @@ The server starts read-only. Write tools are listed only when BOTH are set:
 
 Every submitted action is evaluated against the policy; out-of-policy actions are refused unsigned. Policies requiring human confirmation (`confirmAbove`) are rejected outright, since a stdio server has no human in the loop.
 
+Spend-window state is stored separately for each coin. The default file is `~/.xchain/agent-usage-<COIN>-<address>.json`; an operator `stateFile` such as `usage.json` becomes `usage.<COIN>.json`. On first use, each coin file is seeded from the former shared file when that file exists, and the shared halt file remains per address.
+
 The server also refuses to start unless every allowed action has a spend ceiling that binds every token: a `'*'` entry in its `maxPerAction` table, or one in `maxPerWindow.perTick`. A cap that names only some ticks leaves every other token unbounded, because the evaluator treats a tick with no entry as uncapped. To allow only the ticks you name, add `'*': '0'` beside them, for example `{ "allowedActions": ["SEND"], "maxPerAction": { "SEND": { "TOK": "5", "*": "0" } } }`.
 
 Actions whose spend cannot be derived from every supported format are refused at startup while an amount ceiling is required. This includes `BATCH`, `EXECUTE`, `CALLBACK`, `SWEEP`, `AIRDROP`, `DIVIDEND`, `ORDER`, `SWAP`, `DISPENSER`, `ISSUE`, `BET`, and `COINPAY`; writing a cap for one of them does not make that cap binding. The server evaluates requests without a selected format version and has no co-signer output gate, so existing policies that allow any of these actions must remove them before the server will start.

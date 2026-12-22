@@ -24,7 +24,7 @@ function entryOf(text, heading) {
 function batchFeeQuoteReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/batch/').hash)
-        .to.equal('5f4d0b3ad9fbe41d8a645d3ae0e44ede4ac3aaf23f6bd8bd4e69da218b8a8b1d');
+        .to.equal('fd04c651fa2bf0b722ca4f8d0eab609a955c325af2a5239834324ff930050366');
     const heading = '### 2026-11-22 - a mandatory-native BATCH fee quote dispatches EXECUTE';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -93,7 +93,7 @@ function stakeKeyProofArmingReview() {
 function mainnetArmingReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('fc86986c8341c4f53fb1735f41407a4a6c5211462dff89a291c8bff303502c61');
+        .to.equal('f5ddcd31e96706ca1dba75db6c5a73811207691b3f99faf0fed138abf9935662');
     const heading = '### 2026-12-01 - the MR-61 mainnet arming moves CHILD_TOKEN_INDEPENDENT_EDITS and the mirrored rows';
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
     expect(entry).to.include('The `issue` pin moves from `259d0055` to `3651b42a`');

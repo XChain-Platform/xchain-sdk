@@ -162,20 +162,23 @@ module.exports = {
         });
     },
 
-    // Listen for the UNCONFIRMED (pre-validation) transactions involving an
-    // address: MEMPOOL_ACTION when the decoder first sees one, MEMPOOL_REMOVED
-    // when it leaves the mempool. Returns an unsubscribe function.
+    // Listen for transaction-state changes involving an address: decoder
+    // observation/removal, block confirmation and final indexer admission.
+    // Returns an unsubscribe function.
     //
-    // Frames are PRE-VALIDATION. The indexer can still reject the action at
-    // confirmation, and MEMPOOL_REMOVED cannot distinguish "confirmed" from
-    // "evicted", so a consumer reconciles against the confirmed NEW_ACTION feed
-    // rather than treating a removal as a result.
+    // MEMPOOL_ACTION is pre-validation, so the indexer can still reject it.
+    // MEMPOOL_REMOVED cannot distinguish "confirmed" from "evicted" by itself;
+    // TX_CONFIRMED and TX_INDEXED close that gap when confirmation succeeds.
     //
     // Frame data:
     //   MEMPOOL_ACTION  { tx_hash, source, action, data, first_seen, destinations[] }
     //   MEMPOOL_REMOVED { tx_hash, source, destinations[] }
-    // `first_seen` is unix SECONDS and may be null. `destinations` is present on
-    // address-channel frames only; the global `mempool` channel omits it.
+    //   TX_CONFIRMED    { tx_hash, source, action, data, block_index, block_time,
+    //                     destinations[], indexer }
+    //   TX_INDEXED      { tx_hash, source, action, block_index, destinations[] }
+    // `first_seen` is unix SECONDS and may be null. Treat `destinations` as
+    // address-channel routing metadata; global-channel consumers must not rely
+    // on either its presence or its contents.
     //
     // This SHARES onAddress's subscription rather than opening a second one. Both
     // subscribe ['address'] with the same `{ address }` params, so the refcount in

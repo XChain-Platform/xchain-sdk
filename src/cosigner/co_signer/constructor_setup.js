@@ -22,6 +22,7 @@ const bitcoin = require('bitcoinjs-lib');
 const ecc = require('@bitcoinerlab/secp256k1');
 const { deriveMuSig2P2TR2of3, assertSegwitNetwork } = require('../account.js');
 const { isCapInert } = require('../policy/value_derivability.js');
+const { invalidCapEntries, describeInvalidCapEntries } = require('../policy_evaluator/value_resolution.js');
 const { exactU64 } = require('./output_policy.js');
 const { toBytes } = require('./sign_request.js');
 const { toBuffer } = require('../../utils/bytes');
@@ -72,6 +73,9 @@ function setIdentity(self, config) {
 // action name can be written into an amount limit.
 // Reject unenforceable action caps during construction so policy intent stays binding.
 function validateActionCaps(config) {
+    const badCaps = invalidCapEntries(config.policy);
+    if (badCaps.length)
+        throw new Error(`policy cap values must be canonical non-negative decimals: ${describeInvalidCapEntries(badCaps)}`);
     if (config.policy.maxPerAction) {
         for (const action of Object.keys(config.policy.maxPerAction))
             if (isCapInert(action))

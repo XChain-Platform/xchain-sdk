@@ -202,8 +202,8 @@ function registerSupplyBoundReviewTest() {
         const issue = rows.find((r) => r.handler === 'src/actions/issue/');
         expect(mint, 'mint directory row').to.exist;
         expect(issue, 'issue directory row').to.exist;
-        expect(mint.hash).to.equal('d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82');
-        expect(issue.hash).to.equal('fc86986c8341c4f53fb1735f41407a4a6c5211462dff89a291c8bff303502c61');
+        expect(mint.hash).to.equal('f82964a84ee0f113841037485378072b7051f1215fd6f5c12dafd8458a6db979');
+        expect(issue.hash).to.equal('f5ddcd31e96706ca1dba75db6c5a73811207691b3f99faf0fed138abf9935662');
         const heading = '### 2026-10-14 - MINT and ISSUE total supply bound behind an activation';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -223,7 +223,7 @@ function registerFiatPricingReviewTest() {
         const dispense = rows.find((r) => r.handler === 'src/actions/dispense/');
         expect(dispenser, 'dispenser directory row').to.exist;
         expect(dispense, 'dispense directory row').to.exist;
-        expect(dispense.hash).to.equal('117f45b4be72f33f10f700cff307cccb52b2d338ccc108699b25b81bd774a61d');
+        expect(dispense.hash).to.equal('7fbd821e9a73033e28aca0e8b34351a80b2408024c8c454871d3b0c20f1a6271');
         const heading = '### 2026-10-14 - DISPENSER and DISPENSE fiat pricing behind an activation';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -244,8 +244,8 @@ function registerTextAmountRefusalReviewTest() {
         expect(destroy, 'destroy directory row').to.exist;
         expect(dividend, 'dividend directory row').to.exist;
         expect(send.hash).to.equal('40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7');
-        expect(destroy.hash).to.equal('22f232170178fe65882da05bfce0987d32c72b15a61b921ad0baec58bad1a809');
-        expect(dividend.hash).to.equal('77676efba94e6056c6636f1a5501d6646d5fc48eb226f4f92025a1d4cfea0cc2');
+        expect(destroy.hash).to.equal('405fa73107a217e3a264100fb644b8ddd89d250c5b6e537def927596a63535d7');
+        expect(dividend.hash).to.equal('59833cf58bff6517b669df0cd47e1a5046f241e4f53aa6109c016dc44e161b25');
         const heading = '### 2026-10-15 - SEND, DESTROY and DIVIDEND refuse text amounts and unknown-tick legs';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -262,8 +262,8 @@ function registerSupplyPrefetchReviewTest() {
         const rows = parseMap(REAL_MAP);
         expect(rows.find((r) => r.handler === 'src/actions/dispenser/'), 'dispenser directory row').to.exist;
         const expected = {
-            'src/actions/order/': 'c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734',
-            'src/actions/swap/': '8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7',
+            'src/actions/order/': 'ede75545f3dd33e5102d7be4419cd850d9291903f97022c383e58dbba113e51e',
+            'src/actions/swap/': '102e93e879aca9018ad47055459d766a562a5e065d70e4364acab79a7b2748df',
         };
         for (const [handler, hash] of Object.entries(expected)) {
             const row = rows.find((r) => r.handler === handler);
@@ -299,7 +299,7 @@ function registerConsolidationLegGateReviewTest() {
         const text = fs.readFileSync(REAL_MAP, 'utf8');
         const rows = parseMap(REAL_MAP);
         expect(rows.find((r) => r.handler === 'src/actions/send/').hash).to.equal('40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7');
-        expect(rows.find((r) => r.handler === 'src/actions/destroy/').hash).to.equal('22f232170178fe65882da05bfce0987d32c72b15a61b921ad0baec58bad1a809');
+        expect(rows.find((r) => r.handler === 'src/actions/destroy/').hash).to.equal('405fa73107a217e3a264100fb644b8ddd89d250c5b6e537def927596a63535d7');
         const heading = '### 2026-10-18 - CONSOLIDATION_LEG_AMOUNT gate is retired';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -314,8 +314,8 @@ function registerNotNullRowKeyReviewTest() {
         const rows = parseMap(REAL_MAP);
         expect(rows.find((r) => r.handler === 'src/actions/dispenser/'), 'dispenser directory row').to.exist;
         const expected = {
-            'src/actions/order/': 'c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734',
-            'src/actions/swap/': '8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7',
+            'src/actions/order/': 'ede75545f3dd33e5102d7be4419cd850d9291903f97022c383e58dbba113e51e',
+            'src/actions/swap/': '102e93e879aca9018ad47055459d766a562a5e065d70e4364acab79a7b2748df',
             'src/actions/deposit.js': '0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1',
             'src/actions/withdraw.js': 'cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f',
         };

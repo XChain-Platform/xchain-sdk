@@ -43,6 +43,7 @@ const EXPLORER_DIR = process.env.XCHAIN_EXPLORER_DIR
     || path.join(__dirname, '../..', '..', '..', 'xchain-explorer');
 const CHANGE_DETECTOR = path.join(EXPLORER_DIR, 'src', 'ws', 'change_detector.js');
 const CHANNEL_MANAGER = path.join(EXPLORER_DIR, 'src', 'ws', 'channel_manager.js');
+const BROADCASTER_FRAME_TYPES = path.join(EXPLORER_DIR, 'src', 'ws', 'broadcaster', 'frame_types.js');
 
 const SIBLING_PRESENT  = fs.existsSync(path.join(EXPLORER_DIR, 'package.json'));
 const REQUIRE_SIBLINGS = process.env.XCHAIN_REQUIRE_SIBLINGS === '1';
@@ -51,7 +52,7 @@ function verifyExplorerFiles() {
     if (!SIBLING_PRESENT && REQUIRE_SIBLINGS)
         throw new Error('XCHAIN_REQUIRE_SIBLINGS=1 but no xchain-explorer checkout at ' + EXPLORER_DIR);
     if (!SIBLING_PRESENT) return;
-    for (const file of [CHANGE_DETECTOR, CHANNEL_MANAGER]) {
+    for (const file of [CHANGE_DETECTOR, CHANNEL_MANAGER, BROADCASTER_FRAME_TYPES]) {
         if (!fs.existsSync(file))
             throw new Error(path.relative(EXPLORER_DIR, file) + ' is gone from xchain-explorer; '
                 + 'repoint this contract at the file the producer moved to');
@@ -72,7 +73,8 @@ describe('address-channel event coverage vs the explorer producer @regression', 
         const produced = new Set([
             ...Object.values(detector.LIFECYCLE_MAP).flat(),
             ...detector.NON_ACTION_LIFECYCLE_TYPES,
-            ...detector.INLINE_LIFECYCLE_TYPES
+            ...detector.INLINE_LIFECYCLE_TYPES,
+            ...require(BROADCASTER_FRAME_TYPES).ADDRESS_CHANNEL_FRAME_TYPES
         ]);
         assert.ok(produced.size > 0, 'read no lifecycle types out of the explorer ChangeDetector');
 
@@ -105,15 +107,17 @@ describe('address-channel event coverage vs the explorer producer @regression', 
         // diff, not from the lifecycle map, and the explorer's `types` filter
         // narrows mempool frames by the row's ACTION name (SEND, ISSUE, ...), so
         // naming the frame type as a subscribe filter would be rejected.
-        const BROADCASTER_FRAMES = new Set([
-            'NEW_ACTION', 'ADDRESS_UPDATE',
-            'MEMPOOL_ACTION', 'MEMPOOL_REMOVED'
-        ]);
+        const frameTypes = require(BROADCASTER_FRAME_TYPES);
+        const BROADCASTER_FRAMES = new Set(frameTypes.ADDRESS_CHANNEL_FRAME_TYPES);
+        assert.ok(BROADCASTER_FRAMES.size > 0, 'read no address frame types from the explorer Broadcaster');
         const phantom = XChainSDK.ADDRESS_EVENT_TYPES
             .filter(t => !BROADCASTER_FRAMES.has(t) && !valid.has(t)).sort();
         assert.deepStrictEqual(phantom, [],
             'ADDRESS_EVENT_TYPES names ' + phantom.join(', ') + ', which the explorer '
             + 'ChannelManager does not accept as a type.');
+        assert.deepStrictEqual([...XChainSDK.MEMPOOL_EVENT_TYPES].sort(),
+            [...frameTypes.MEMPOOL_CHANNEL_FRAME_TYPES].sort(),
+            'MEMPOOL_EVENT_TYPES must equal the explorer mempool-channel roster');
     });
 
     it('wraps every entity channel the explorer serves', function () {

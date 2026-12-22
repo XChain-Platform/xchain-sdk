@@ -2472,21 +2472,20 @@ export declare class XChainSDK {
     /** Subscribe to new actions with optional type/status/tick filters. */
     onAction(callback: (msg: WsNewActionFrame) => void, opts?: { types?: string[]; ticks?: string[] }): () => void;
 
-    /** Subscribe to all events touching an address: NEW_ACTION, ADDRESS_UPDATE, MEMPOOL_ACTION, MEMPOOL_REMOVED, ORDER_MATCH, ORDER_EXPIRED, COINPAY_REQUIRED/FULFILLED/EXPIRED, SWAP_MATCH, SWAP_EXPIRED, CROSS_SETTLE, DISPENSE, DISPENSER_CLOSED, DISPENSER_EXPIRED, DISPENSER_EDIT, DISPENSER_CANCEL, BET, BET_EXPIRED, BET_CLOSED, BET_EDIT, XCALL_COMPLETED, XCALL_EXPIRED, ATTESTATION_REQUEST, ATTESTATION_RESPONSE. */
+    /** Subscribe to all events touching an address: NEW_ACTION, ADDRESS_UPDATE, MEMPOOL_ACTION, MEMPOOL_REMOVED, TX_CONFIRMED, TX_INDEXED, ORDER_MATCH, ORDER_EXPIRED, COINPAY_REQUIRED/FULFILLED/EXPIRED, SWAP_MATCH, SWAP_EXPIRED, CROSS_SETTLE, DISPENSE, DISPENSER_CLOSED, DISPENSER_EXPIRED, DISPENSER_EDIT, DISPENSER_CANCEL, BET, BET_EXPIRED, BET_CLOSED, BET_EDIT, XCALL_COMPLETED, XCALL_EXPIRED, ATTESTATION_REQUEST, ATTESTATION_RESPONSE. */
     onAddress(address: string, callback: (msg: any) => void, opts?: { types?: string[]; snapshot?: boolean }): () => void;
 
     /**
-     * Subscribe to the UNCONFIRMED (pre-validation) transactions involving an
-     * address: MEMPOOL_ACTION when the decoder first sees one, MEMPOOL_REMOVED
-     * when it leaves the mempool (confirmed and evicted are indistinguishable,
-     * so reconcile against the confirmed NEW_ACTION feed). Returns an
+     * Subscribe to transaction-state changes involving an address:
+     * MEMPOOL_ACTION, MEMPOOL_REMOVED, TX_CONFIRMED and TX_INDEXED. Returns an
      * unsubscribe function.
      *
      * Frame data is `{ tx_hash, source, action, data, first_seen,
      * destinations }` for MEMPOOL_ACTION and `{ tx_hash, source, destinations }`
-     * for MEMPOOL_REMOVED. `first_seen` is unix SECONDS and may be null.
-     * `destinations` is present on address-channel frames only; frames on the
-     * global `mempool` channel omit it, so never assume it is there.
+     * for MEMPOOL_REMOVED. TX_CONFIRMED adds block_index, block_time and indexer;
+     * TX_INDEXED carries block_index. `first_seen` is unix SECONDS and may be null.
+     * Treat `destinations` as address-channel routing metadata. Global-channel
+     * consumers must not rely on either its presence or its contents.
      *
      * This shares onAddress's address-channel subscription (same channel, same
      * `{ address }` params, refcounted in the WebSocket client), so watching an

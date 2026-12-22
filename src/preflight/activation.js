@@ -134,6 +134,14 @@ const ACTIVATION_MIRRORS = Object.freeze({
             'DOGE:mainnet': 'UNARMED', 'BTC:testnet': 'UNARMED', 'LTC:testnet': 'UNARMED',
             'DOGE:testnet': 'UNARMED', testnet: 'UNARMED', regtest: 0 }),
     }),
+    // checks/trading.js reads this row for a same-chain SWAP create with an empty or zero ask.
+    SWAP_POSITIVE_BALANCE_AMOUNTS: Object.freeze({
+        key: 'swap_positive_balance_amounts_activation.SWAP_POSITIVE_BALANCE_AMOUNTS_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
+            'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
+    }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
     // (xchain-indexer src/db/dispensers/dispense_matching.js findMatchingDispensers).
     DISPENSE_CANCELLING_MATCH: Object.freeze({

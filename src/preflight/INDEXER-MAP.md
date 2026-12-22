@@ -701,21 +701,21 @@ behind by a move is a finding instead of the value that happens to be read.
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
 | `checks/send.js` (SEND) | `src/actions/send/` | `40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7` |
-| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `22f232170178fe65882da05bfce0987d32c72b15a61b921ad0baec58bad1a809` |
-| `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
-| `checks/issue.js` | `src/actions/issue/` | `fc86986c8341c4f53fb1735f41407a4a6c5211462dff89a291c8bff303502c61` |
-| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4` |
-| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `117f45b4be72f33f10f700cff307cccb52b2d338ccc108699b25b81bd774a61d` |
-| `checks/trading.js` (ORDER) | `src/actions/order/` | `c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734` |
-| `checks/trading.js` (SWAP) | `src/actions/swap/` | `8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7` |
-| `checks/airdrop.js` | `src/actions/airdrop/` | `ac503ce72457e0397267e74c2033eaca3d730e7c556f08c91dc15ae8ec3a0f00` |
-| `checks/dividend.js` | `src/actions/dividend/` | `77676efba94e6056c6636f1a5501d6646d5fc48eb226f4f92025a1d4cfea0cc2` |
-| `checks/batch.js` | `src/actions/batch/` | `5f4d0b3ad9fbe41d8a645d3ae0e44ede4ac3aaf23f6bd8bd4e69da218b8a8b1d` |
+| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `405fa73107a217e3a264100fb644b8ddd89d250c5b6e537def927596a63535d7` |
+| `checks/mint.js` | `src/actions/mint/` | `f82964a84ee0f113841037485378072b7051f1215fd6f5c12dafd8458a6db979` |
+| `checks/issue.js` | `src/actions/issue/` | `f5ddcd31e96706ca1dba75db6c5a73811207691b3f99faf0fed138abf9935662` |
+| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `8f0ae2348f7de14cea6d193562e9c64b90b466b6b2a098ecc7bc3dc4d485d882` |
+| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `7fbd821e9a73033e28aca0e8b34351a80b2408024c8c454871d3b0c20f1a6271` |
+| `checks/trading.js` (ORDER) | `src/actions/order/` | `ede75545f3dd33e5102d7be4419cd850d9291903f97022c383e58dbba113e51e` |
+| `checks/trading.js` (SWAP) | `src/actions/swap/` | `102e93e879aca9018ad47055459d766a562a5e065d70e4364acab79a7b2748df` |
+| `checks/airdrop.js` | `src/actions/airdrop/` | `41398b43f775a177ab4a27684d5f0f1907c945aae76acd76673873087d9c8533` |
+| `checks/dividend.js` | `src/actions/dividend/` | `59833cf58bff6517b669df0cd47e1a5046f241e4f53aa6109c016dc44e161b25` |
+| `checks/batch.js` | `src/actions/batch/` | `fd04c651fa2bf0b722ca4f8d0eab609a955c325af2a5239834324ff930050366` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0162059265a5f08398e36eff69500becefecd32ca1a65588d5289a73e7bcf51d` |
-| `checks/misc.js` (STAKE) | `src/actions/stake/` | `9d5ddf7b0a700cb72e2dd76b76fe5c82fbe56ea1d36696b6beed537607a9b0e1` |
-| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `5c84e8b94a813fbe20a61602fc5e4ea9bb1860f7e0e093093aeecc3455297c2b` |
+| `checks/misc.js` (STAKE) | `src/actions/stake/` | `56f09b8edbb6ef3a7de8b636772d7385865e75bb48bc45265f2263d1567d7d5c` |
+| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `8cca0cb6c962b0a0e3510ebc7ab1816ef1eac0a287937e5e459a43819898a0b7` |
 
 The mapped custody disclosures are checks/misc.js (DEPOSIT) and
 checks/misc.js (WITHDRAW). The STAKE row covers the capability-stake balance check in
@@ -4607,3 +4607,71 @@ validator already refuses `.1` through `.9` as non-integers. It still accepts `.
 numeric value is zero, so the authoritative probe supplies that one verdict. No `checks/`
 module changes. **Direction: the client may pass `.0`, never the reverse.** The `issue` pin
 moves from `0cb0661e` to `fc86986c`.
+
+### 2026-12-21 - DIVIDEND and CALLBACK payout-source list policy
+
+At `source_payout_list_policy_activation.SOURCE_PAYOUT_LIST_POLICY_ACTIVATION`, the indexer
+applies the payout token's allow and block lists to the source it debits. DIVIDEND checks
+`DIVIDEND_TICK`, and CALLBACK checks `CALLBACK_TICK`; either action records
+`invalid: SOURCE (not authorized)` when the source is disallowed. The gate is unarmed on
+mainnet and testnet and active from regtest genesis, so no public-network client verdict moves.
+The SDK has no indexed list-membership state and leaves this rule to server preflight.
+
+### 2026-12-21 - SWAP refuses an empty or zero same-chain ask
+
+At `swap_positive_balance_amounts_activation.SWAP_POSITIVE_BALANCE_AMOUNTS_ACTIVATION`
+(gates_8.js; every mainnet and testnet key UNARMED, regtest 0), `swap/validate.js`
+`validateFormats` refuses a same-chain create whose balance GET_AMOUNT is empty or zero as
+`invalid: GET_AMOUNT (must be positive)`. Ownership GET sides and cross-chain creates are not
+judged. The row is mirrored as `ACTIVATION_MIRRORS.SWAP_POSITIVE_BALANCE_AMOUNTS`, so this gate
+binds it by value, and `checks/trading.js` raises the refusal as an error where it is active. The
+matching half of the rule sits in `swap_match/`, outside every mapped row, and judges offers
+already stored, so it has no client check. CLIENT CHECK MOVES.
+
+**Direction: TIGHTENS** on regtest only; no mainnet or testnet verdict moves.
+
+### 2026-12-21 - SOURCE's own address controller approves every outflow
+
+At `ADDRESS_CONTROLLER_FULL_CONTROL` (mainnet and testnet UNARMED, regtest 0), the `destroy`,
+`mint`, `issue`, `dispenser`, `order`, `swap`, `airdrop`, `dividend`, `stake` and `bet` handlers
+ask the controller bound to SOURCE after the token's own controller. A denial records
+`invalid: ` plus the guard's reason, an unfunded guard records `invalid: insufficient funds
+(guard gas)`, and an approval bills the metered gas beside the token guard's fee. The verdict comes
+from a contract run over indexed state, which the SDK does not hold, so the authoritative probe
+reports it. No `checks/` module changes, and below the gate every handler runs as before.
+
+### 2026-12-21 - one offer holds a token's ownership escrow
+
+At `ownership_escrow_holder_activation.OWNERSHIP_ESCROW_HOLDER_ACTIVATION` (every mainnet and
+testnet key UNARMED, regtest 0), an `order` or `swap` cancel releases the ownership escrow only
+when that offer holds it, and `dispense` refuses a dispenser that does not hold it as
+`invalid: ownership escrow holder`. Holder state is indexed state, so there is no client check.
+
+### 2026-12-21 - a BATCH dry-run judges a multipart FILE by the batch rule
+
+`batch/probe.js` asks the batch multipart validator for the next verdict when a FILE part arrives
+without bytes, and otherwise reports the payload as not judged. It changes the dry-run report only,
+never a settled BATCH. No `checks/` module changes.
+
+### 2026-12-22 - DESTROY refuses an unparseable GAS amount before its guards
+
+`destroy/controller_guard.js` tests a GAS leg's AMOUNT with `bcparses` before the single-view debit
+and the address guard's sums, and records `invalid: AMOUNT (format)` where the raw helpers would
+have thrown. Both branches sit behind gates that are UNARMED on mainnet and testnet, and every
+amount that parses keeps its verdict and fee. `checks/send.js` already refuses such an amount.
+NO CLIENT CHECK MOVES.
+
+Pin moves:
+
+- the `destroy` pin moves from `22f23217` to `405fa731`
+- the `mint` pin moves from `d2814219` to `f82964a8`
+- the `issue` pin moves from `fc86986c` to `f5ddcd31`
+- the `dispenser` pin moves from `6d6f8474` to `8f0ae234`
+- the `dispense` pin moves from `117f45b4` to `7fbd821e`
+- the `order` pin moves from `c80b3760` to `ede75545`
+- the `swap` pin moves from `8ec89e36` to `102e93e8`
+- the `airdrop` pin moves from `ac503ce7` to `41398b43`
+- the `dividend` pin moves from `77676efb` to `59833cf5`
+- the `batch` pin moves from `5f4d0b3a` to `fd04c651`
+- the `stake` pin moves from `9d5ddf7b` to `56f09b8e`
+- the `bet` pin moves from `5c84e8b9` to `8cca0cb6`

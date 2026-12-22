@@ -16,15 +16,17 @@
  * src/actions/order.js + swap.js:143-392). Balance-mode give checks
  * only: native-GIVE and GIVE_OWNERSHIP skip the balance check (info).
  * Same-chain creates refuse resolved GIVE and GET tick ids that match
- * once SAME_TOKEN_OFFER_REFUSAL is active. SWAP lacks GET_AMOUNT>0 hardening, so ≤0
- * renders as warning there (ORDER-side it is also warning: the
- * handler check is server-side).
+ * once SAME_TOKEN_OFFER_REFUSAL is active. A non-positive GET_AMOUNT is a warning
+ * here for both actions; a same-chain SWAP create is also refused as an error
+ * where SWAP_POSITIVE_BALANCE_AMOUNTS is active.
  *
  ********************************************************************/
 
 'use strict';
 
-const { FINDING_CODES, EXPIRATION_MAX, activeAtHeight, activeByWallClock, describeActivationHere } = require('../constants.js');
+const {
+    FINDING_CODES, EXPIRATION_MAX, activationThreshold, activeAtHeight, activeByWallClock, describeActivationHere,
+} = require('../constants.js');
 const numeric = require('../numeric.js');
 const { declareRepresentability, tokenDecimals, checkAmountField } = require('./amount_format.js');
 const { checkDurationFee } = require('./duration_fee.js');
@@ -91,6 +93,39 @@ async function checkSameTokenOffer(ctx, noun) {
         `${noun} resolves GIVE_TICK and GET_TICK to token id ${giveId}; `
         + 'the indexer rejects this action as invalid: cannot trade a token for itself.',
         { giveTick, getTick, tickId: giveId, targetHeight });
+}
+
+/*
+ * Refuse a same-chain SWAP create that asks for an empty or zero balance GET_AMOUNT,
+ * matching swap/validate.js validateFormats. An ownership GET side carries no amount and a
+ * cross-chain GET amount is judged by the federation, so neither is judged here. A negative
+ * or malformed amount is left to the amount-format check, which the handler runs first.
+ */
+async function checkSwapPositiveAsk(ctx) {
+    if (String(ctx.parsed.version) !== '0' || Number(ctx.field('GET_OWNERSHIP') || 0) === 1) return;
+    const plane = parseCoinCode(ctx.sdk && ctx.sdk.explorer && ctx.sdk.explorer.coin);
+    const getCoin = ctx.field('GET_COIN');
+    if (!plane || (getCoin && getCoin !== plane.coin)) return;
+    const getAmount = ctx.field('GET_AMOUNT');
+    if (Array.isArray(getAmount)) return;
+    if (getAmount !== '' && !(numeric.isPlainDecimalAmount(getAmount) && !numeric.isPositive(getAmount))) return;
+
+    // A gate active from genesis needs no height to be judged.
+    const targetHeight = await ctx.targetHeight;
+    const active = activationThreshold('SWAP_POSITIVE_BALANCE_AMOUNTS', ctx.sdk) === 0
+        || activeAtHeight('SWAP_POSITIVE_BALANCE_AMOUNTS', ctx.sdk, targetHeight);
+    if (active === undefined) {
+        ctx.addUnverified(FINDING_CODES.VALIDATOR_SEMANTICS,
+            'SWAP positive GET_AMOUNT check needs the indexer target height; '
+            + describeActivationHere('SWAP_POSITIVE_BALANCE_AMOUNTS', ctx.sdk));
+        return;
+    }
+    if (!active) return;
+    ctx.markRun(FINDING_CODES.VALIDATOR_SEMANTICS);
+    ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+        `SWAP asks for ${getAmount === '' ? 'no GET_AMOUNT' : 'a GET_AMOUNT of ' + getAmount}; `
+        + 'the indexer rejects this action as invalid: GET_AMOUNT (must be positive).',
+        { field: 'GET_AMOUNT', getAmount, targetHeight });
 }
 
 /*
@@ -279,6 +314,9 @@ async function checkOrder(ctx) {
     await checkTrade(ctx, 'ORDER');
     checkOrderGetAddressCoin(ctx);
 }
-async function checkSwap(ctx)  { await checkTrade(ctx, 'SWAP'); }
+async function checkSwap(ctx) {
+    await checkTrade(ctx, 'SWAP');
+    await checkSwapPositiveAsk(ctx);
+}
 
 module.exports = { checkOrder, checkSwap };
