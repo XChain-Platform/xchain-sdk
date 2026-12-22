@@ -14,6 +14,19 @@ const light = require('../../../../src/protocol/light_client.js');
 
 const hash = (char) => char.repeat(64);
 const signature = (char) => char.repeat(128);
+const ROW_ROOT_ENV = 'XC_ANCHOR_ROW_ROOT_REGTEST_ACTIVATION';
+
+function withRowRootGate(value, fn){
+    const saved = process.env[ROW_ROOT_ENV];
+    try {
+        if (value === undefined) delete process.env[ROW_ROOT_ENV];
+        else process.env[ROW_ROOT_ENV] = value;
+        return fn();
+    } finally {
+        if (saved === undefined) delete process.env[ROW_ROOT_ENV];
+        else process.env[ROW_ROOT_ENV] = saved;
+    }
+}
 
 function section(chain, height, char){
     return [
@@ -32,6 +45,8 @@ function v3Wire(archiveCount, wrapperSectionIndex){
     ];
     if (Number(archiveCount) === 1)
         parts.push(wrapperSectionIndex, 42, 17, '9C4E1B22', 1, 'H4sIAAAAAAAAAw==');
+    if (Number(archiveCount) === 2)
+        parts.push(wrapperSectionIndex, 42, 23, 17, hash('f'));
     parts.push(hash('d'), 1, hash('e'), signature('e'));
     return parts.join('|');
 }
@@ -68,8 +83,23 @@ describe('light client ANCHOR v3 parser', function () {
         assert.strictEqual(parsed.publisher_attestations.length, 1);
     });
 
-    it('refuses ARCHIVE_COUNT above 1 with the protocol error', function () {
-        assert.throws(() => light.parseAnchorV3(v3Wire(2)), /invalid: ARCHIVE_COUNT/);
+    it('refuses ARCHIVE_COUNT 2 below the gate', function () {
+        withRowRootGate(undefined, () => {
+            assert.throws(() => light.parseAnchorV3(v3Wire(2, 0)), /invalid: ARCHIVE_COUNT/);
+        });
+    });
+
+    it('accepts ARCHIVE_COUNT 2 above the gate and binds its root fields', function () {
+        withRowRootGate('0', () => {
+            const parsed = light.parseAnchorV3(v3Wire(2, 0));
+            assert.deepStrictEqual(parsed.archive, {
+                wrapper_section_index: 0, match_batch_seq: 42, row_count: 23,
+                match_count: 17, row_root: hash('f')
+            });
+            assert.deepStrictEqual(parsed.sections[0].fold_archive, {
+                match_batch_seq: 42, row_count: 23, match_count: 17, row_root: hash('f')
+            });
+        });
     });
 
     it('refuses a wrapper index outside the parsed section list', function () {

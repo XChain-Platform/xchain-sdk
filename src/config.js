@@ -213,6 +213,7 @@ var Config = {
         rollcallGatesRegtestActivation:   () => process.env.XC_ROLLCALL_GATES_REGTEST_ACTIVATION,
         mirrorAdmissionRegtestActivation: () => process.env.XC_MIRROR_ADMISSION_ACTIVATION,
         anchorFoldRegtestActivation:      () => process.env.XC_ANCHOR_FOLD_REGTEST_ACTIVATION,
+        anchorRowRootRegtestActivation:   () => process.env.XC_ANCHOR_ROW_ROOT_REGTEST_ACTIVATION,
         anchorStakeRegtestActivation:     () => process.env.XC_ANCHOR_STAKE_REGTEST_ACTIVATION,
         anchorSlashRegtestActivation:     () => process.env.XC_ANCHOR_SLASH_REGTEST_ACTIVATION,
         amountsPriceRegtestActivation:    () => process.env.XC_AMOUNTS_PRICE_REGTEST_ACTIVATION,

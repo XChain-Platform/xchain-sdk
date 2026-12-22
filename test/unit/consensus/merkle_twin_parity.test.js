@@ -51,7 +51,7 @@ const EXPLORER_ROOT = process.env.XCHAIN_EXPLORER_DIR || path.join(SIBLING_ROOT,
 // Each file names this repo's flat path, its golden hash, and every sibling spelling.
 const TWINS = [
     { file: 'merkle.js',
-      golden: 'c25699119c01be4ea3a94c7193372fd3ba61b279e0c406a792df48cf1206f977',
+      golden: '1a2fd463a17f105c8c16d3aa429213219d4bac73a01eaf322f8a61644492cd73',
       siblings: [
           ['xchain-indexer',  [path.join(INDEXER_ROOT, 'src', 'consensus', 'merkle.js')]],
           ['xchain-sync',     [path.join(SYNC_ROOT, 'src', 'merkle.js')]],

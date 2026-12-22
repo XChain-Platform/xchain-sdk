@@ -25,7 +25,26 @@
 
 const { lowerHex, baseUrl, fetchJson } = require('./fetch_helpers.js');
 
-const FOLD_FIELDS = ['match_batch_seq', 'match_count', 'batch_crc32', 'total_chunks'];
+const LEGACY_FOLD_FIELDS = ['match_batch_seq', 'match_count', 'batch_crc32', 'total_chunks'];
+const ROOT_FOLD_FIELDS = ['match_batch_seq', 'match_count', 'row_root', 'row_count'];
+
+function foldForm(row){
+    const has = (fields) => fields.every((field) => row[field] != null);
+    if (has(ROOT_FOLD_FIELDS) && row.batch_crc32 == null && row.total_chunks == null) return 2;
+    if (has(LEGACY_FOLD_FIELDS) && row.row_root == null && row.row_count == null) return 1;
+    return 0;
+}
+
+function foldArchiveFromRow(row){
+    const form = foldForm(row || {});
+    if (form === 2) return { match_batch_seq: row.match_batch_seq, row_count: row.row_count,
+        match_count: row.match_count, row_root: lowerHex(row.row_root) };
+    if (form !== 1) return null;
+    const fold = { match_batch_seq: row.match_batch_seq, match_count: row.match_count,
+        batch_crc32: lowerHex(row.batch_crc32), total_chunks: row.total_chunks };
+    if (row.body_sha256 != null) fold.body_sha256 = lowerHex(row.body_sha256);
+    return fold;
+}
 
 // Read a signature list in either explorer shape (a JSON string on a list row, an
 // array on a detail section) as one ordered, lowercased key; null when empty or junk.
@@ -44,12 +63,10 @@ function attachFoldArchive(cp, sections){
     const want = signatureKey(cp.validator_signatures);
     if (want === null) return cp;
     const matches = sections.filter((s) => s && (s.chain == null || String(s.chain) === '') &&
-        FOLD_FIELDS.every((field) => s[field] != null) && signatureKey(s.validator_signatures) === want);
+        foldForm(s) !== 0 && signatureKey(s.validator_signatures) === want);
     if (matches.length !== 1) return cp;
     const a = matches[0];
-    cp.fold_archive = { match_batch_seq: a.match_batch_seq, match_count: a.match_count,
-        batch_crc32: lowerHex(a.batch_crc32), total_chunks: a.total_chunks };
-    if (a.body_sha256 != null) cp.fold_archive.body_sha256 = lowerHex(a.body_sha256);
+    cp.fold_archive = foldArchiveFromRow(a);
     return cp;
 }
 
@@ -72,4 +89,4 @@ async function attachFoldArchiveFromExplorer(f, opts, dogeCoin, rec, cp){
     }
 }
 
-module.exports = { attachFoldArchive, attachFoldArchiveFromExplorer };
+module.exports = { foldArchiveFromRow, attachFoldArchive, attachFoldArchiveFromExplorer };

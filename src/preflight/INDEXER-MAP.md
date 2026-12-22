@@ -700,7 +700,7 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `b678b6a177a799a8fe30b0e275a5859018d7025c769d543f306db9b87e3fe411` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43` |
 | `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
 | `checks/issue.js` | `src/actions/issue/` | `0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e` |
@@ -710,7 +710,7 @@ behind by a move is a finding instead of the value that happens to be read.
 | `checks/trading.js` (SWAP) | `src/actions/swap/` | `8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7` |
 | `checks/airdrop.js` | `src/actions/airdrop/` | `ac503ce72457e0397267e74c2033eaca3d730e7c556f08c91dc15ae8ec3a0f00` |
 | `checks/dividend.js` | `src/actions/dividend/` | `77676efba94e6056c6636f1a5501d6646d5fc48eb226f4f92025a1d4cfea0cc2` |
-| `checks/batch.js` | `src/actions/batch/` | `a814c08754d778ec0a5a2ce1b61e0dd546a205f71a52d811dfbf1917efff9996` |
+| `checks/batch.js` | `src/actions/batch/` | `5f4d0b3ad9fbe41d8a645d3ae0e44ede4ac3aaf23f6bd8bd4e69da218b8a8b1d` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0162059265a5f08398e36eff69500becefecd32ca1a65588d5289a73e7bcf51d` |
@@ -741,6 +741,36 @@ agrees with it.
 
 A hash refresh is only honest if someone actually read the diff. What was
 read, and what it changed on the client side, goes here.
+
+### 2026-12-20 - prototype-named TICK and DESTINATION keys are own keys
+
+The `send` pin moves from `b678b6a1` to `e64942bd` and the `batch` pin from `a814c087` to
+`5f4d0b3a`, hashed from the committed indexer tree at `5f1518d87` by
+`node bin/preflight_handler_dirs.js <indexer> src/actions/<name>/` and read against the anchor
+`34b92689b`. The mapped diff is `send/legs.js`, `send/prefetch.js`, the new part
+`send/tick_own_key.js` and `batch/fees.js`.
+
+- **send, per-tick tables.** From `anchor_row_root_activation.ANCHOR_ROW_ROOT_ACTIVATION` the TICK
+  sleeping, SOURCE allow/block and gated-pack tables are null-prototype, so a TICK spelled like an
+  Object.prototype member is looked up like any other. Below it, a top-level or BATCH SEND of a
+  member name whose inherited value is a callable (`constructor`, `hasOwnProperty` and six more) now
+  takes the ordinary gated-pack lookup instead of throwing in the pack loop; that throw rolled its
+  block back on every retry, so no such block ever committed. Emitted SENDs and the names that
+  committed `valid` with the handoff rule skipped keep their answers. NO CLIENT CHECK MOVES.
+- **send, gated totals.** `legs.js` `gatedTotalsByTickId` keys its per-recipient totals by own key at
+  every height. A SEND to DESTINATION `__proto__` used to write its total onto Object.prototype.
+  When its TICK_ID was at or above the wire leg count, the leg loop then threw on the inherited
+  entry, so a top-level or BATCH one rolled its block back and never committed; below that count
+  the inherited entry became an extra leg refused as `invalid: TICK (required)` or
+  `invalid: TICK (unknown)`. Either way the `__proto__` leg is now refused as
+  `invalid: DESTINATION (format)` and no extra leg appears. Below the activation an emitted SEND
+  to it still fails its emission with the same TypeError. The client's DESTINATION checks do not
+  change. NO CLIENT CHECK MOVES.
+- **batch, ISSUE price memo.** `fees.js` memoizes the nominal ISSUE fee per TICK in an own-keyed
+  table from the same activation. NO CLIENT CHECK MOVES.
+
+No prototype-named token exists on any live chain, so refusals can only appear above the
+activation. **Direction: NEITHER for the client.** Two rows re-pin and the anchor stays.
 
 ### 2026-12-11 - a PRICE batch reaches the hub only from an admitted coin
 

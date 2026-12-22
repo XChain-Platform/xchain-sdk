@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-21
+
+### Added
+
+- Verifies anchored archive row proofs against the row-root commitment.
+- Declares the explorer status hub_source, hub_price and health fields.
+
+### Changed
+
+- Set the anchor row-root activation heights for the 1.0.9 roll.
+- Pre-flight SEND and BATCH handlers read own-keyed TICK and DESTINATION tables.
+
 ## [1.0.6] - 2026-12-19
 
 ### Changed

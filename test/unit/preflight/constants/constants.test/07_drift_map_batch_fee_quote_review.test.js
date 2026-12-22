@@ -24,7 +24,7 @@ function entryOf(text, heading) {
 function batchFeeQuoteReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/batch/').hash)
-        .to.equal('a814c08754d778ec0a5a2ce1b61e0dd546a205f71a52d811dfbf1917efff9996');
+        .to.equal('5f4d0b3ad9fbe41d8a645d3ae0e44ede4ac3aaf23f6bd8bd4e69da218b8a8b1d');
     const heading = '### 2026-11-22 - a mandatory-native BATCH fee quote dispatches EXECUTE';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -43,9 +43,13 @@ function airdropAnchorBookkeeping() {
     expect(text).to.include('(Re-anchored 2026-11-30 to `34b92689b`');
     expect(text).to.include('The review commit `3abcef85b`\nis not reachable from develop');
     const log = text.slice(text.indexOf('## Review log'));
-    const newest = '### 2026-12-11 - a PRICE batch reaches the hub only from an admitted coin';
+    const newest = '### 2026-12-20 - prototype-named TICK and DESTINATION keys are own keys';
     expect(log.match(/^### \d{4}-\d{2}-\d{2}[^\n]*/m)[0]).to.equal(newest);
-    const priceEntry = entryOf(text, newest).replace(/\s+/g, ' ');
+    const ownKeyEntry = entryOf(text, newest).replace(/\s+/g, ' ');
+    expect(ownKeyEntry).to.include('The `send` pin moves from `b678b6a1` to `e64942bd` and the `batch` pin from `a814c087` to `5f4d0b3a`');
+    expect(ownKeyEntry).to.include('NO CLIENT CHECK MOVES');
+    const priceHeading = '### 2026-12-11 - a PRICE batch reaches the hub only from an admitted coin';
+    const priceEntry = entryOf(text, priceHeading).replace(/\s+/g, ' ');
     expect(priceEntry).to.include('The `price` pin moves from `a741b3b3` to `01620592`');
     expect(priceEntry).to.include('NO CLIENT CHECK MOVES');
     const fieldsHeading = '### 2026-12-11 - SEND legs need a TICK, an AMOUNT and a DESTINATION';
@@ -128,7 +132,7 @@ function batchMatchFeeReview() {
 function sendBulkLegReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('b678b6a177a799a8fe30b0e275a5859018d7025c769d543f306db9b87e3fe411');
+        .to.equal('e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e');
     const heading = '### 2026-12-01 - a multi-leg SEND reads and writes its legs in bulk';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
