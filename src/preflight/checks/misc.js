@@ -44,9 +44,6 @@ const { GAS_TICK } = require('../../protocol/constants.js');
 // so a leading-zero padded amount is refused even though its value is small.
 const STAKE_AMOUNT_MAX_CHARS = 250;
 
-// decimal.js rounding mode: a half rounds away from zero, as an integer column stores it.
-const ROUND_HALF_UP = 4;
-
 // Returns true when it raised, so the balance check does not judge an amount already refused.
 function checkAmountWidth(ctx, field, action) {
     ctx.markRun(FINDING_CODES.AMOUNT_FORMAT_INVALID);
@@ -155,12 +152,13 @@ function addVoteStateNote(ctx) {
 
 // A VOTE v0 poll that sets DECIDE_THRESHOLD ends at most MAX_DECIDE_POLL_BLOCKS after its
 // creation block (xchain-indexer src/actions/vote/validate.js validateCreateDecideHorizon).
-// Judged at the height the indexer evaluated, on the integer its end_block column stores;
-// a spelling that is not a plain decimal is left to the indexer's own END_BLOCK rules.
+// Judged at the height the indexer evaluated, on the integer its end_block column stores.
+// A value its future-block rule or column refuses first is left to that rule.
 async function checkVoteDecideHorizon(ctx) {
     if (String(ctx.parsed.version) !== '0' || ctx.field('DECIDE_THRESHOLD') === '') return;
     const endBlock = ctx.field('END_BLOCK');
-    if (!numeric.isPlainDecimalAmount(endBlock)) return;
+    const stored = numeric.storedIntegerOf(endBlock);
+    if (stored === null) return;
     const targetHeight = await ctx.targetHeight;
     const active = activeAtHeight('VOTE_DECIDE_HORIZON', ctx.sdk, targetHeight);
     const plane = activationPlane(ctx.sdk);
@@ -173,7 +171,8 @@ async function checkVoteDecideHorizon(ctx) {
     }
     if (!active) return;
     ctx.markRun(FINDING_CODES.VALIDATOR_SEMANTICS);
-    const stored = numeric.bn(endBlock).toDecimalPlaces(0, ROUND_HALF_UP);
+    // validateCreatePollRules runs first: a finite number whose parseInt is past the block.
+    if (!Number.isFinite(Number(endBlock)) || parseInt(endBlock, 10) <= targetHeight) return;
     if (!stored.gt(targetHeight + limit)) return;
     ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
         `VOTE sets DECIDE_THRESHOLD and ends more than ${limit} blocks after block ${targetHeight}; `

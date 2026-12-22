@@ -53,6 +53,29 @@ describe('pre-flight VOTE early-close length refusal', function () {
         expect(refusals(await report((HEIGHT + 12960) + '.5'))).to.have.length(1);
     });
 
+    const OVER = HEIGHT + CHAINS.BTC.limit + 1;
+    const spellings = [['a plus sign', (n) => '+' + n], ['a trailing dot', (n) => n + '.'],
+        ['a zero exponent', (n) => n + 'e0'], ['a negative exponent', (n) => n + '0e-1'],
+        ['a leading dot', (n) => '.' + n + 'e6']];
+    for (const [label, spell] of spellings) {
+        it(`judges an END_BLOCK written with ${label} on both sides of the limit`, async function () {
+            expect(refusals(await report(spell(OVER - 1)))).to.deep.equal([]);
+            expect(refusals(await report(spell(OVER)))).to.have.length(1);
+        });
+    }
+
+    it('leaves an END_BLOCK the indexer refuses as not a future block to that rule', async function () {
+        // The indexer's parseInt reads '2.12961e5' as 2, and '1e400' is not a finite number.
+        for (const endBlock of ['2.12961e5', '1e400'])
+            expect(refusals(await report(endBlock)), endBlock).to.deep.equal([]);
+    });
+
+    it('leaves a non-number to the END_BLOCK field check', async function () {
+        const result = await report('soon');
+        expect(refusals(result)).to.deep.equal([]);
+        expect(result.findings.some((finding) => finding.message.includes('END_BLOCK must be a block number'))).to.equal(true);
+    });
+
     it('reports the check as unverified when the indexer height is unknown', async function () {
         const result = await report(HEIGHT * 100, { noHeight: true });
         expect(refusals(result)).to.deep.equal([]);
