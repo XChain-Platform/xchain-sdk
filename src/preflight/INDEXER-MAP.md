@@ -700,10 +700,10 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e` |
-| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7` |
+| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `22f232170178fe65882da05bfce0987d32c72b15a61b921ad0baec58bad1a809` |
 | `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
-| `checks/issue.js` | `src/actions/issue/` | `0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e` |
+| `checks/issue.js` | `src/actions/issue/` | `fc86986c8341c4f53fb1735f41407a4a6c5211462dff89a291c8bff303502c61` |
 | `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4` |
 | `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `117f45b4be72f33f10f700cff307cccb52b2d338ccc108699b25b81bd774a61d` |
 | `checks/trading.js` (ORDER) | `src/actions/order/` | `c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734` |
@@ -4586,3 +4586,24 @@ native leg it would owe in `PROBE_NATIVE_FEE_LEGS`, and the tally eligibility te
 into `airdropNativeFeeTallyEligible` with the same `!inBatch && active` rule. No
 validity rule and no verdict moves, so no `checks/` module changes. **Direction:
 NEUTRAL.** The `airdrop` pin moves from `188c409e` to `c3b5f928`.
+
+### 2026-12-21 - Shared guard fee balance accounting
+
+The paired indexer working-tree change adds
+`guard_gas_single_view_activation.GUARD_GAS_SINGLE_VIEW_ACTIVATION` to SEND and
+DESTROY. Amount checks and guard fees share the running balance after activation.
+Mainnet and testnet remain UNARMED; regtest activates at height 0. The client
+does not execute controller guards or predict their gas, so its amount checks
+remain unchanged and the authoritative probe supplies the guard verdict.
+The SEND and DESTROY directory pins above include this paired change.
+
+### 2026-12-21 - ISSUE refuses DECIMALS text with no stored integer
+
+The paired indexer working-tree change adds `validateStoredDecimals` to
+`src/actions/issue/edit_rules.js` as the last ISSUE verdict, on every network and at every
+height. DECIMALS text whose stored conversion is not an integer is refused as
+`invalid: DECIMALS (format)`; every earlier rejection keeps its status. The SDK field
+validator already refuses `.1` through `.9` as non-integers. It still accepts `.0`, whose
+numeric value is zero, so the authoritative probe supplies that one verdict. No `checks/`
+module changes. **Direction: the client may pass `.0`, never the reverse.** The `issue` pin
+moves from `0cb0661e` to `fc86986c`.

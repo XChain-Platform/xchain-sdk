@@ -55,7 +55,7 @@ function airdropFeeTallyReview() {
 function sendHandoffRetirementReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e');
+        .to.equal('40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7');
     const heading = '### 2026-10-18 - GATED_HANDOFF_REF gate is retired';
     expect(text).to.include(heading);
     expect(entryOf(text, heading)).to.include('**Direction: NEUTRAL.**');
@@ -84,8 +84,8 @@ function gasBalanceReadReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const moves = [
-        ['send', '`ee30f903` to `0cbeede9`', 'e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e'],
-        ['destroy', '`597c2728` to `b172b6cc`', '4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43'],
+        ['send', '`ee30f903` to `0cbeede9`', '40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7'],
+        ['destroy', '`597c2728` to `b172b6cc`', '22f232170178fe65882da05bfce0987d32c72b15a61b921ad0baec58bad1a809'],
         ['mint', '`f69fdb91` to `998c2d88`', 'd281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82']
     ];
     const heading = '### 2026-10-20 - SEND, DESTROY and MINT read only the gas token\'s balance';
@@ -134,8 +134,8 @@ function notNullAmountWidthReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const moves = [
-        ['send', '`6bd08ac4` to `82c77168`', 'e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e'],
-        ['destroy', '`56a05750` to `f6423fc8`', '4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43'],
+        ['send', '`6bd08ac4` to `82c77168`', '40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7'],
+        ['destroy', '`56a05750` to `f6423fc8`', '22f232170178fe65882da05bfce0987d32c72b15a61b921ad0baec58bad1a809'],
         ['stake', '`eef1360e` to `b38ea784`', '9d5ddf7b0a700cb72e2dd76b76fe5c82fbe56ea1d36696b6beed537607a9b0e1'],
     ];
     const heading = '### 2026-10-23 - SEND, DESTROY and STAKE refuse amounts their NOT NULL row columns cannot store';
@@ -159,7 +159,7 @@ function notNullAmountWidthReview() {
 function tickNormalizeReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e');
+        .to.equal('fc86986c8341c4f53fb1735f41407a4a6c5211462dff89a291c8bff303502c61');
     const heading = '### 2026-10-23 - ISSUE caret TICK ids must be canonical behind TICK_NORMALIZE';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -242,7 +242,7 @@ function prefixedIntegerReview() {
 function mintWindowReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     expect(parseMap(REAL_MAP).find((r) => r.handler === 'src/actions/issue/').hash)
-        .to.equal('0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e');
+        .to.equal('fc86986c8341c4f53fb1735f41407a4a6c5211462dff89a291c8bff303502c61');
     const heading = '### 2026-11-02 - ISSUE refuses a hexadecimal, binary or octal mint window';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -257,7 +257,7 @@ function batchLegFoldReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     expect(rows.find((r) => r.handler === 'src/actions/send/').hash)
-        .to.equal('e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e');
+        .to.equal('40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7');
     const heading = '### 2026-11-14 - a BATCH probe answers a multi-leg SEND sub-command with its first refused leg';
     expect(text).to.include(heading);
     const entry = entryOf(text, heading).replace(/\s+/g, ' ');
@@ -304,8 +304,8 @@ function airdropLegParseReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const pins = {
-        'src/actions/send/': 'e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e',
-        'src/actions/destroy/': '4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43',
+        'src/actions/send/': '40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7',
+        'src/actions/destroy/': '22f232170178fe65882da05bfce0987d32c72b15a61b921ad0baec58bad1a809',
         'src/actions/dispenser/': '6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4',
         'src/actions/airdrop/': 'ac503ce72457e0397267e74c2033eaca3d730e7c556f08c91dc15ae8ec3a0f00',
     };
@@ -328,8 +328,8 @@ function guardGasBillingReview() {
     const text = fs.readFileSync(REAL_MAP, 'utf8');
     const rows = parseMap(REAL_MAP);
     const pins = {
-        'src/actions/send/': 'e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e',
-        'src/actions/destroy/': '4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43',
+        'src/actions/send/': '40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7',
+        'src/actions/destroy/': '22f232170178fe65882da05bfce0987d32c72b15a61b921ad0baec58bad1a809',
         'src/actions/mint/': 'd281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82',
         'src/actions/dispenser/': '6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4',
         'src/actions/order/': 'c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734',
