@@ -1,0 +1,69 @@
+'use strict';
+
+// Copyright © 2025–2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+const fs = require('fs');
+const path = require('path');
+const { expect } = require('chai');
+const { mockSdk } = require('../helpers/mock.js');
+
+const HEIGHT = 200000;
+const CHAINS = Object.freeze({
+    BTC: Object.freeze({ name: 'bitcoin', limit: 12960 }),
+    LTC: Object.freeze({ name: 'litecoin', limit: 51840 }),
+    DOGE: Object.freeze({ name: 'dogecoin', limit: 129600 }),
+});
+const LIMITS_SOURCE = path.resolve(__dirname, '../../../../../xchain-indexer/src/config/message_limits.js');
+const verdict = (limit) => `invalid: END_BLOCK (more than ${limit} blocks ahead with DECIDE_THRESHOLD)`;
+
+async function report(endBlock, { coin = 'BTC', plane = 'regtest', decide = '0.5', noHeight = false } = {}) {
+    const quote = { feeExempt: true };
+    if (!noHeight) quote.blockIndex = HEIGHT;
+    const sdk = mockSdk({ network: CHAINS[coin].name + '-' + plane, explorerSpec: { getFeeQuote: () => quote } });
+    sdk.explorer.coin = { mainnet: '', testnet: 'T', regtest: 'R' }[plane] + coin;
+    const wire = ['VOTE', 0, 'GOV', endBlock, 'YES,NO', '', '', '', '', '', '', decide].join('|');
+    return sdk.preflight(wire, { source: 'me', preflight: 'report', bypassCache: true });
+}
+
+const refusals = (result) => result.findings.filter((finding) =>
+    finding.severity === 'error' && finding.message.includes('blocks ahead with DECIDE_THRESHOLD'));
+
+describe('pre-flight VOTE early-close length refusal', function () {
+    for (const [coin, { limit }] of Object.entries(CHAINS)) {
+        it(`${coin} accepts exactly ${limit} blocks ahead and refuses one more`, async function () {
+            expect(refusals(await report(HEIGHT + limit, { coin }))).to.deep.equal([]);
+            const found = refusals(await report(HEIGHT + limit + 1, { coin }));
+            expect(found).to.have.length(1);
+            expect(found[0].message).to.include(verdict(limit));
+        });
+
+        it(`${coin} raises no refusal on mainnet or testnet, where the gate is unarmed`, async function () {
+            for (const plane of ['mainnet', 'testnet'])
+                expect(refusals(await report(HEIGHT + limit * 100, { coin, plane })), plane).to.deep.equal([]);
+        });
+    }
+
+    it('leaves a poll without DECIDE_THRESHOLD unlimited', async function () {
+        expect(refusals(await report(HEIGHT * 100, { decide: '' }))).to.deep.equal([]);
+    });
+
+    it('judges the integer the indexer stores', async function () {
+        expect(refusals(await report((HEIGHT + 12960) + '.4'))).to.deep.equal([]);
+        expect(refusals(await report((HEIGHT + 12960) + '.5'))).to.have.length(1);
+    });
+
+    it('reports the check as unverified when the indexer height is unknown', async function () {
+        const result = await report(HEIGHT * 100, { noHeight: true });
+        expect(refusals(result)).to.deep.equal([]);
+        expect(result.unverified.some((entry) => /early-close length check/.test(entry.reason))).to.equal(true);
+    });
+
+    it('carries the indexer limits by value', function () {
+        if (!fs.existsSync(LIMITS_SOURCE)) this.skip();
+        const config = {};
+        require(LIMITS_SOURCE).applyMessageAndPollLimits(config);
+        expect(require('../../../../src/preflight/constants.js').MAX_DECIDE_POLL_BLOCKS)
+            .to.deep.equal(config.MAX_DECIDE_POLL_BLOCKS);
+    });
+});

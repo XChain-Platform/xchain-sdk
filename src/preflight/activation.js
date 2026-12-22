@@ -142,6 +142,14 @@ const ACTIVATION_MIRRORS = Object.freeze({
             'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
             'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
     }),
+    // checks/misc.js reads this row for a VOTE v0 poll that sets DECIDE_THRESHOLD.
+    VOTE_DECIDE_HORIZON: Object.freeze({
+        key: 'vote_decide_horizon_activation.VOTE_DECIDE_HORIZON_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
+            'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
+    }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
     // (xchain-indexer src/db/dispensers/dispense_matching.js findMatchingDispensers).
     DISPENSE_CANCELLING_MATCH: Object.freeze({
@@ -158,6 +166,10 @@ const AMOUNT_MAX_INTEGER_DIGITS = 42;
 // Mirror the AIRDROP leg and tick-list lookup cap (xchain-indexer
 // src/protocol_changes/gates_6.js addGate('...AIRDROP_MAX_LEGS', 'constant', 10)).
 const AIRDROP_MAX_LEGS = 10;
+
+// Mirror the most blocks a VOTE v0 poll with DECIDE_THRESHOLD may run (xchain-indexer
+// src/config/message_limits.js MAX_DECIDE_POLL_BLOCKS): 90 days at each chain's target block time.
+const MAX_DECIDE_POLL_BLOCKS = Object.freeze({ BTC: 12960, LTC: 51840, DOGE: 129600 });
 
 // Mirror the historical touched-key cap constant retained by the indexer.
 const MAX_TOUCHED_KEYS_PER_TX = 1000;
@@ -300,5 +312,6 @@ function describeActivationHere(name, sdk) {
 
 module.exports = {
     ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS, MAX_TOUCHED_KEYS_PER_TX,
+    MAX_DECIDE_POLL_BLOCKS, activationPlane,
     activationThreshold, activeAtHeight, activeByWallClock, describeActivation, describeActivationHere,
 };

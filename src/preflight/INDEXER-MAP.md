@@ -4675,3 +4675,15 @@ Pin moves:
 - the `batch` pin moves from `5f4d0b3a` to `fd04c651`
 - the `stake` pin moves from `9d5ddf7b` to `56f09b8e`
 - the `bet` pin moves from `5c84e8b9` to `8cca0cb6`
+
+### 2026-12-22 - VOTE limits how far ahead an early-closing poll may end
+
+At `vote_decide_horizon_activation.VOTE_DECIDE_HORIZON_ACTIVATION` (gates_8.js; every mainnet and
+testnet key UNARMED, regtest 0), `vote/validate.js` `validateCreateDecideHorizon` refuses a VOTE v0
+that sets DECIDE_THRESHOLD when END_BLOCK is more than `MAX_DECIDE_POLL_BLOCKS` past the creation
+block, as `invalid: END_BLOCK (more than <limit> blocks ahead with DECIDE_THRESHOLD)`. The limits
+are 12960 blocks on BTC, 51840 on LTC and 129600 on DOGE. `vote/` sits outside every mapped row, so
+no pin moves. The row is mirrored as `ACTIVATION_MIRRORS.VOTE_DECIDE_HORIZON`, so this gate binds it
+by value, and `checks/misc.js` raises the refusal as an error where it is active. CLIENT CHECK MOVES.
+
+**Direction: TIGHTENS** on regtest only; no mainnet or testnet verdict moves.

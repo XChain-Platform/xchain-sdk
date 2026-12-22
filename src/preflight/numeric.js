@@ -191,7 +191,7 @@ function bignumberParses(num) {
 }
 
 module.exports = {
-    gte, gt, isPositive, add, sub, mulFloor, isValidAmountFormat, isValidAmountMergeFormat,
+    bn, gte, gt, isPositive, add, sub, mulFloor, isValidAmountFormat, isValidAmountMergeFormat,
     isRepresentableAmount, isValidAmountFormatWhere, isValidAmountMergeFormatWhere,
     exceedsUnsignedColumn, keepsPrefixedSpelling, bignumberParses, isPlainDecimalAmount,
 };
