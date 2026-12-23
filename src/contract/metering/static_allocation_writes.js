@@ -33,6 +33,9 @@
  ********************************************************************/
 // @ts-nocheck
 
+const walk = require('acorn-walk');
+const { astIdent, astLiteral } = require('./ast_builders.js');
+
 function gasOp(op, args) {
     return {
         type: 'CallExpression', callee: { type: 'Identifier', name: '__gas' },
@@ -155,27 +158,79 @@ function hasObjectRest(pattern) {
         pattern.properties.some(function(p) { return p.type === 'RestElement'; });
 }
 
+// With another property beside the rest, a getter, a computed key or a default runs
+// between the source and the copy, and can fill the source.
+function hasLateRest(pattern) { return hasObjectRest(pattern) && pattern.properties.length > 1; }
+
+// Prices the source held in `name` immediately before the rest copies it: a computed key
+// of the pattern, evaluated after every other property. The harness returns a fresh
+// symbol, so reading it finds nothing and the empty pattern takes its default.
+function priceBeforeRest(pattern, name) {
+    pattern.properties.splice(pattern.properties.length - 1, 0, {
+        type: 'Property', kind: 'init', method: false, shorthand: false, computed: true,
+        key: gasOp('z', [astIdent(name)]),
+        value: { type: 'AssignmentPattern', left: { type: 'ObjectPattern', properties: [] }, right: astLiteral(0) },
+    });
+}
+
+// var {a = D, ...r} = x   ->   var S = x, {a = D, [__gas('z', S)]: {} = 0, ...r} = S
+function splitLateRests(declaration, names) {
+    declaration.declarations = declaration.declarations.reduce(function(out, d) {
+        if (d.init && hasLateRest(d.id)) {
+            const name = names.next();
+            out.push({ type: 'VariableDeclarator', id: astIdent(name), init: d.init });
+            priceBeforeRest(d.id, name);
+            d.init = astIdent(name);
+        }
+        out.push(d);
+        return out;
+    }, []);
+}
+
+// ({a = D, ...r} = x)   ->   (S => { return {a = D, [__gas('z', S)]: {} = 0, ...r} = S; })(x)
+// An ordinary contract arrow, so its closure, frame and call are priced as one.
+function wrapLateRest(node, names) {
+    const name = names.next(), source = node.right;
+    priceBeforeRest(node.left, name);
+    node.right = astIdent(name);
+    const body = { type: 'BlockStatement', body: [{ type: 'ReturnStatement', argument: node }] };
+    return { type: 'CallExpression', arguments: [source], optional: false,
+        callee: { type: 'ArrowFunctionExpression', id: null, params: [astIdent(name)], body, async: false, generator: false, expression: false } };
+}
+
+// Names no identifier of the contract starts with, one for each rewritten rest.
+function sourceNames(ast) {
+    const used = [];
+    walk.full(ast, function(node) { if (node.type === 'Identifier') used.push(node.name); });
+    let base = '__gasr', count = 0;
+    while (used.some(function(name) { return name.startsWith(base); })) base += '_';
+    return { next: function() { return base + count++; } };
+}
+
 function rewriteAssignment(node, strict, parent, opts) {
     const left = node.left;
     if (left.type === 'ObjectPattern' || left.type === 'ArrayPattern') {
         rewriteLeaf(left, strict);
         // The assignment value is the source itself unless the statement drops it.
         if (hasTopRest(left)) node.right = gasOp(parent && parent.type === 'ExpressionStatement' ? 's' : 'r', [node.right]);
+        else if (hasLateRest(left)) return wrapLateRest(node, opts.names);
         else if (hasObjectRest(left)) node.right = gasOp('o', [node.right]);
-        return;
+        return null;
     }
-    if (!isPlainMember(left)) return;
+    if (!isPlainMember(left)) return null;
     // A += store runs inside the harness string-concat helper, and under the ToNumber
     // meter every compound store does; those helpers store loosely whatever the code
     // around them, so their sinks do too.
     const loose = node.operator !== '=' && (node.operator === '+=' || opts.looseCompound);
     if (needsSink(left)) sinkTarget(left, strict && !loose);
+    return null;
 }
 
 function rewriteNode(node, parent, targets, strict, opts) {
     if (node.type === 'SpreadElement')
         node.argument = gasOp(!parent || parent.type !== 'ObjectExpression' ? 's' : (builtByHelper(parent) ? 'O' : 'o'), [node.argument]);
-    else if (node.type === 'AssignmentExpression') rewriteAssignment(node, strict, parent, opts);
+    else if (node.type === 'AssignmentExpression') return rewriteAssignment(node, strict, parent, opts);
+    else if (node.type === 'VariableDeclaration') splitLateRests(node, opts.names);
     else if (node.type === 'UpdateExpression') {
         if (needsSink(node.argument)) sinkTarget(node.argument, strict && !opts.looseCompound);
     }
@@ -184,7 +239,7 @@ function rewriteNode(node, parent, targets, strict, opts) {
         // The engine lists every key before the first pass of a for-in.
         if (node.type === 'ForInStatement') node.right = gasOp('f', [node.right]);
     }
-    else if (node.type === 'VariableDeclarator' && node.init && (hasTopRest(node.id) || hasObjectRest(node.id)))
+    else if (node.type === 'VariableDeclarator' && node.init && (hasTopRest(node.id) || (hasObjectRest(node.id) && !hasLateRest(node.id))))
         node.init = gasOp(hasTopRest(node.id) ? 's' : 'o', [node.init]);
     else if ((node.type === 'Property' || node.type === 'MethodDefinition') && node.computed &&
         parent && (parent.type === 'ObjectExpression' || parent.type === 'ClassBody'))
@@ -229,7 +284,7 @@ function strictWithin(node, strict) {
  * update writes through its harness helper. Mutates the AST in place.
  */
 function meterAllocationWrites(ast, opts) {
-    const o = opts || {};
+    const o = Object.assign({ names: sourceNames(ast) }, opts);
     const targets = collectTargets(ast, Object.assign(new WeakSet(), { chained: new WeakSet() }));
     (function visit(node, parent, outer) {
         const strict = strictWithin(node, outer);

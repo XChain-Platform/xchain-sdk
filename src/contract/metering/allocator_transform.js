@@ -48,11 +48,13 @@ function restKind(pat) {
 //     the already-charged helper and hands the pattern a plain array. Sound only
 //     because a rest element drains the iterator anyway; a rest-less ArrayPattern is
 //     left alone so a lazy or infinite iterator is never over-drained.
-function meterRestSource(pat, src) {
+function meterRestSource(pat, src, meterAllocations) {
     const kind = restKind(pat);
     if (kind === 'obj') return astCall('__objspreadmeter', [src]);
-    if (kind === 'arr') return astCall('__arrspread', [astArray([astArray([astLiteral('s'), src])])]);
-    return src;
+    if (kind !== 'arr') return src;
+    const list = astCall('__arrspread', [astArray([astArray([astLiteral('s'), src])])]);
+    // Under the allocation meter the pattern walks that list and nothing a contract put in its place.
+    return meterAllocations ? astCall('__gas', [astLiteral('i'), list]) : list;
 }
 
 function convertConcat(node, specEvalOrder) {
@@ -225,15 +227,15 @@ function convertCallSpread(node, meterCallSpread, opts) {
 // wrap and is left alone here; findBannedRest rejects it at deploy instead.
 // CONSENSUS-GATED for the same reason the call-spread rewrite is: it adds a
 // charge that moves gasUsed, so pre-gate the destructure is emitted verbatim.
-function convertRestPattern(node, meterRestPattern) {
+function convertRestPattern(node, meterRestPattern, meterAllocations) {
     if (!meterRestPattern) return null;
     if (node.type === 'VariableDeclarator' && node.init) {
-        node.init = meterRestSource(node.id, node.init);
+        node.init = meterRestSource(node.id, node.init, meterAllocations);
         return node;
     }
     if (node.type === 'AssignmentExpression' && node.operator === '=' &&
         (node.left.type === 'ArrayPattern' || node.left.type === 'ObjectPattern')) {
-        node.right = meterRestSource(node.left, node.right);
+        node.right = meterRestSource(node.left, node.right, meterAllocations);
         return node;
     }
     return null;
@@ -248,7 +250,7 @@ function convert(node, opts) {
         convertArraySpread(node) ||
         convertObjectSpread(node) ||
         convertCallSpread(node, opts.meterCallSpread, opts) ||
-        convertRestPattern(node, opts.meterRestPattern) ||
+        convertRestPattern(node, opts.meterRestPattern, opts.meterAllocations) ||
         transformToNumber(node, opts.meterToNumber);
     if (opts.meterAllocations && original.type === 'VariableDeclarator' &&
         original.id.type === 'Identifier' && opts.preservedClosures.has(original.init))

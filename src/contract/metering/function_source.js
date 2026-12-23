@@ -55,9 +55,10 @@ function sourcePairs(armed, baseline) {
     return pairs;
 }
 
-function functionSourceSetup(armed, baseline) {
+// always: make the call with nothing to remember too, for a harness that takes only the first.
+function functionSourceSetup(armed, baseline, always) {
     const pairs = sourcePairs(armed, baseline);
-    if (pairs.length === 0) return null;
+    if (pairs.length === 0 && !always) return null;
     const data = astArray(pairs.map((pair) => astArray(pair.map(astLiteral))));
     return {
         type: 'ExpressionStatement',

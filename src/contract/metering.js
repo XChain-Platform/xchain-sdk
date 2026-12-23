@@ -84,7 +84,7 @@ function meterCode(source, opts) {
     const baselineAst = buildMeteredAst(source, Object.assign({}, flags, { meterToNumber: false }));
     const armed = generateWithFunctionSpans(ast);
     const baseline = generateWithFunctionSpans(baselineAst);
-    const setup = functionSourceSetup(armed, baseline);
+    const setup = functionSourceSetup(armed, baseline, meterAllocations);
     if (setup !== null) ast.body.splice(directivePrologueLength(ast.body), 0, setup);
     return generate(ast);
 }
