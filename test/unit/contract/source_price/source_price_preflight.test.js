@@ -16,9 +16,9 @@
 'use strict';
 
 const assert = require('assert');
-const seams = require('../../../src/XChainSDK/contracts_and_sessions.js');
-const ContractUtils = require('../../../src/contract/utils.js');
-const { sourceGas, sourceTokens } = require('../../../src/contract/metering/source_price.js');
+const seams = require('../../../../src/XChainSDK/contracts_and_sessions.js');
+const ContractUtils = require('../../../../src/contract/utils.js');
+const { sourceGas, sourceTokens } = require('../../../../src/contract/metering/source_price.js');
 
 const padded = (tokens) => 'module.exports=function(x){return 7;' + ';'.repeat(tokens - 14) + '};';
 
