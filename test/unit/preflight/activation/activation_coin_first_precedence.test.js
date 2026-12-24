@@ -19,12 +19,13 @@ describe('pre-flight activation lookup is coin-first', function () {
             .to.deep.equal(['DISPENSE_CANCELLING_MATCH']);
     });
 
-    // The bare plane stays fail-closed when the chain coin cannot be identified.
+    // A row awaiting its release heights keeps every coin row UNARMED too.
     it('every coin-keyed mirrored table pins the bare testnet row to UNARMED beside its coin rows', function () {
         for (const name of COIN_KEYED) {
             const t = ACTIVATION_MIRRORS[name].table;
             expect(t.testnet, name).to.equal('UNARMED');
-            expect(t['BTC:testnet'], name).to.be.a('number');
+            const coin = t['BTC:testnet'];
+            expect(coin === 'UNARMED' || typeof coin === 'number', name).to.equal(true);
         }
     });
 

@@ -12,15 +12,11 @@ const TOKENS = Object.freeze({
 });
 const REGTEST = Object.freeze({ network: 'bitcoin-regtest', coin: 'RBTC' });
 const VERDICT = 'invalid: GET_AMOUNT (must be positive)';
-const PUBLIC_GATES = Object.freeze({
-    mainnet: Object.freeze({ network: 'bitcoin-mainnet', coin: 'BTC', height: 982200 }),
-    testnet: Object.freeze({ network: 'bitcoin-testnet', coin: 'TBTC', height: 168720 }),
-});
 
 async function report(getAmount, opts = {}) {
     const plane = opts.plane || REGTEST;
     const quote = { feeExempt: true };
-    if (!opts.noHeight) quote.blockIndex = opts.height === undefined ? 200000 : opts.height;
+    if (!opts.noHeight) quote.blockIndex = 200000;
     const sdk = mockSdk({
         network: plane.network,
         explorerSpec: {
@@ -51,14 +47,10 @@ describe('pre-flight SWAP positive GET_AMOUNT refusal', function () {
         expect(refusals(await report('0', { noHeight: true }))).to.have.length(1);
     });
 
-    it('accepts below each public gate and refuses at it', async function () {
-        for (const plane of Object.values(PUBLIC_GATES)) {
-            for (const amount of ['', '0']) {
-                expect(refusals(await report(amount, { plane, height: plane.height - 1 })),
-                    plane.network + ' below').to.deep.equal([]);
-                expect(refusals(await report(amount, { plane, height: plane.height })),
-                    plane.network + ' at').to.have.length(1);
-            }
+    it('raises no refusal on networks where the gate is unarmed', async function () {
+        for (const plane of [{ network: 'bitcoin-mainnet', coin: 'BTC' }, { network: 'bitcoin-testnet', coin: 'TBTC' }]) {
+            for (const amount of ['', '0'])
+                expect(refusals(await report(amount, { plane })), plane.network).to.deep.equal([]);
         }
     });
 

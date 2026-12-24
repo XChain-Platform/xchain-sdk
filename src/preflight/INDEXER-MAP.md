@@ -4630,23 +4630,6 @@ already stored, so it has no client check. CLIENT CHECK MOVES.
 
 **Direction: TIGHTENS** on regtest only; no mainnet or testnet verdict moves.
 
-### 2026-12-24 - v1.0.13 public-network gate arming
-
-The v1.0.13 release arms every previously pending protocol gate on the supported public chains.
-Height gates activate on mainnet at BTC 982200, LTC 3238700 and DOGE 6519700, and on testnet at
-BTC 168720, LTC 5175540 and DOGE 68215100. Time gates and the
-`ADDRESS_CONTROLLER_FULL_CONTROL`, `GATEWAY_OWN_KEY` and `ATTEST_REQUEST_BYTES` instants activate
-at 1798588800 on mainnet and 1798372800 on testnet. `LAUNCH_VALIDATOR_SET_LIFT_HEIGHT` uses the
-later mainnet heights BTC 982500, LTC 3239840 and DOGE 6522580, while its testnet values remain 0.
-`ATTEST_CHAIN_RESPONSE_ACTIVATION` was already armed on BTC testnet at 166300 and keeps that height.
-
-The SDK activation mirrors for `SEND_REQUIRED_FIELDS`, `SWAP_POSITIVE_BALANCE_AMOUNTS`,
-`VOTE_DECIDE_HORIZON`, `VM_ALLOCATION_METER` and `VM_METERED_SIZE_LIMIT` carry those exact public
-heights. Their bare `mainnet` and `testnet` entries remain `UNARMED` only as fail-closed fallbacks
-when the SDK cannot identify the chain coin. The earlier entries describing these gates as
-regtest-only are historical and are superseded by this release map. CLIENT CHECKS MOVE at each
-chain's boundary.
-
 ### 2026-12-21 - SOURCE's own address controller approves every outflow
 
 At `ADDRESS_CONTROLLER_FULL_CONTROL` (mainnet and testnet UNARMED, regtest 0), the `destroy`,

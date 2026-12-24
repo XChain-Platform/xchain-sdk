@@ -130,53 +130,43 @@ const ACTIVATION_MIRRORS = Object.freeze({
     SEND_REQUIRED_FIELDS: Object.freeze({
         key: 'send_required_fields_activation.SEND_REQUIRED_FIELDS_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
-            regtest: 0,
-        }),
+        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', 'BTC:testnet': 'UNARMED', 'LTC:testnet': 'UNARMED',
+            'DOGE:testnet': 'UNARMED', testnet: 'UNARMED', regtest: 0 }),
     }),
     // checks/trading.js reads this row for a same-chain SWAP create with an empty or zero ask.
     SWAP_POSITIVE_BALANCE_AMOUNTS: Object.freeze({
         key: 'swap_positive_balance_amounts_activation.SWAP_POSITIVE_BALANCE_AMOUNTS_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
-            regtest: 0,
-        }),
+        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
+            'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
     }),
     // checks/misc.js reads this row for a VOTE v0 poll that sets DECIDE_THRESHOLD.
     VOTE_DECIDE_HORIZON: Object.freeze({
         key: 'vote_decide_horizon_activation.VOTE_DECIDE_HORIZON_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
-            regtest: 0,
-        }),
+        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
+            'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
     }),
     // The deploy lint refuses syntax outside the VM allocation meter's closed table where this
     // is armed (XChainSDK/contracts_and_sessions.js preflightContractLint).
     VM_ALLOCATION_METER: Object.freeze({
         key: 'vm_allocation_meter_activation.VM_ALLOCATION_METER_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
-            regtest: 0,
-        }),
+        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
+            'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
     }),
     // Refuse metered text the VM cannot compile where its fixed size gate is armed.
     // Unarmed chains still receive an SDK warning because the same source fails there.
     VM_METERED_SIZE_LIMIT: Object.freeze({
         key: 'metered_size_limit_heights.METERED_SIZE_LIMIT_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
-            regtest: 0,
-        }),
+        table: Object.freeze({ 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
+            'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
     }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
     // (xchain-indexer src/db/dispensers/dispense_matching.js findMatchingDispensers).

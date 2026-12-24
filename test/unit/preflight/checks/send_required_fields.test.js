@@ -12,7 +12,6 @@ const ADDRESS = Object.freeze({ mainnet: '1BoatSLRHtKNngkdXEeobR76b53LETtpyT', t
 const CHAIN = Object.freeze({ mainnet: 'BTC', testnet: 'TBTC', regtest: 'RBTC' });
 const TOKEN = { getToken: () => ({ tick: 'JDOG', decimals: 8 }) };
 const EMPTY = 'invalid: DESTINATION (required)';
-const GATE = Object.freeze({ mainnet: 982200, testnet: 168720, regtest: 0 });
 
 async function reportFor(wire, { network = 'mainnet', height = 990000, quote } = {}) {
     const sdk = mockSdk({
@@ -35,22 +34,6 @@ function readsLegsAsTheIndexerDoes() {
     expect(sendWireLegs('SEND|3|JDOG|1|a|m|JDOG|1||n')).to.deep.equal([['JDOG', '1', 'a'], ['JDOG', '1', '']]);
     expect(sendWireLegs('TRANSFER|2|JDOG|1||JDOG|1|a')).to.deep.equal([['JDOG', '1', ''], ['JDOG', '1', 'a']]);
     expect(sendWireLegs('MINT|0|JDOG|1')).to.deep.equal([]);
-}
-
-async function refusesFromTheGateOn() {
-    for (const wire of ['SEND|2|JDOG|1|@|JDOG|0||JDOG|1|@', 'SEND|2|JDOG|1|@|JDOG|1|']) {
-        for (const network of ['mainnet', 'testnet']) {
-            const below = await reportFor(wire, { network, height: GATE[network] - 1 });
-            expect(errorsFor(below, EMPTY), network + ' below ' + wire).to.have.length(0);
-            expect((below.unverified || []).some((u) => u.check === 'SEND_REQUIRED_FIELDS')).to.equal(false);
-            const at = errorsFor(await reportFor(wire, { network, height: GATE[network] }), EMPTY);
-            expect(at, network + ' at ' + wire).to.have.length(1);
-            expect(at[0].code).to.equal('VALIDATOR_SEMANTICS');
-        }
-        const regtest = errorsFor(await reportFor(wire, { network: 'regtest' }), EMPTY);
-        expect(regtest, 'regtest ' + wire).to.have.length(1);
-        expect(regtest[0].code).to.equal('VALIDATOR_SEMANTICS');
-    }
 }
 
 describe('pre-flight: required SEND leg fields', function () {
@@ -79,18 +62,26 @@ describe('pre-flight: required SEND leg fields', function () {
             .to.have.length(1);
     });
 
-    it('leaves a zero amount and an absent DESTINATION below the gate, then refuses it at the gate', refusesFromTheGateOn);
+    it('leaves a zero amount and an absent DESTINATION to the gate, unarmed off regtest', async function () {
+        for (const wire of ['SEND|2|JDOG|1|@|JDOG|0||JDOG|1|@', 'SEND|2|JDOG|1|@|JDOG|1|']) {
+            for (const network of ['mainnet', 'testnet']) {
+                const report = await reportFor(wire, { network });
+                expect(errorsFor(report, EMPTY), network + ' ' + wire).to.have.length(0);
+                expect((report.unverified || []).some((u) => u.check === 'SEND_REQUIRED_FIELDS')).to.equal(false);
+            }
+            const regtest = errorsFor(await reportFor(wire, { network: 'regtest' }), EMPTY);
+            expect(regtest, 'regtest ' + wire).to.have.length(1);
+            expect(regtest[0].code).to.equal('VALIDATOR_SEMANTICS');
+        }
+    });
 
     it('names an absent TICK or AMOUNT where the gate is active', async function () {
         const tick = await reportFor('SEND|2|JDOG|1|@||1|@|JDOG|1|@', { network: 'regtest' });
         expect(errorsFor(tick, 'invalid: TICK (required)')).to.have.length(1);
         const amount = await reportFor('SEND|2|JDOG|1|@|JDOG||@|JDOG|1|@', { network: 'regtest' });
         expect(errorsFor(amount, 'invalid: AMOUNT (required)')).to.have.length(1);
-        const below = await reportFor('SEND|2|JDOG|1|@|JDOG||@|JDOG|1|@',
-            { height: GATE.mainnet - 1 });
-        expect(errorsFor(below, 'invalid: AMOUNT (required)')).to.have.length(0);
-        const at = await reportFor('SEND|2|JDOG|1|@|JDOG||@|JDOG|1|@', { height: GATE.mainnet });
-        expect(errorsFor(at, 'invalid: AMOUNT (required)')).to.have.length(1);
+        const mainnet = await reportFor('SEND|2|JDOG|1|@|JDOG||@|JDOG|1|@');
+        expect(errorsFor(mainnet, 'invalid: AMOUNT (required)')).to.have.length(0);
     });
 
     it('passes a SEND whose every leg names its fields', async function () {
