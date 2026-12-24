@@ -159,6 +159,15 @@ const ACTIVATION_MIRRORS = Object.freeze({
             'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
             'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
     }),
+    // Refuse metered text the VM cannot compile where its fixed size gate is armed.
+    // Unarmed chains still receive an SDK warning because the same source fails there.
+    VM_METERED_SIZE_LIMIT: Object.freeze({
+        key: 'metered_size_limit_heights.METERED_SIZE_LIMIT_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({ 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
+            'DOGE:mainnet': 'UNARMED', testnet: 'UNARMED', 'BTC:testnet': 'UNARMED',
+            'LTC:testnet': 'UNARMED', 'DOGE:testnet': 'UNARMED', regtest: 0 }),
+    }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
     // (xchain-indexer src/db/dispensers/dispense_matching.js findMatchingDispensers).
     DISPENSE_CANCELLING_MATCH: Object.freeze({

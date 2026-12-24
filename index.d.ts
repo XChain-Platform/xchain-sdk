@@ -1059,6 +1059,11 @@ export interface DeployLintOptions {
      * ContractUtils.checkExportedMeta) rides this same mode on sdk.deploy().
      */
     lint?: 'block' | 'warn' | 'off';
+    /**
+     * The block height the deploy is meant for. Rules that start at a height are checked
+     * against it. Defaults to the next block, read from the explorer when a rule needs it.
+     */
+    targetHeight?: number;
 }
 
 /**

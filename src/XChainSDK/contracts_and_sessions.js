@@ -31,7 +31,8 @@ const log = getLogger('xchain-sdk');
 const { SDKContractError } = require('../utils/errors.js');
 const { lintSource } = require('../contract/lint-core.js');
 const { allocationSyntaxFinding, ALLOCATION_SYNTAX_RULE, ALLOCATION_SYNTAX_REFUSAL } = require('../contract/allocation_syntax_preflight.js');
-const { activationThreshold } = require('../preflight/activation.js');
+const { meteredSizeFinding } = require('../contract/metered_size_preflight.js');
+const { deployHeight, deployRules, ruleAt, SYNTAX_RULE, SIZE_RULE } = require('../contract/deploy_height.js');
 const CONTRACT_SOURCES = require('../contract/templates.js');
 const chunkHelper = require('../contract/chunk_helper.js');
 
@@ -70,16 +71,26 @@ module.exports = {
             const finding = allocationSyntaxFinding(code);
             if (finding) errors.push(finding);
         }
+        const size = meteredSizeFinding(code, {
+            allocationMeter: !!(opts && opts.allocationMeter),
+            enforce: !!(opts && opts.enforceMeteredSize),
+        });
+        if (size) (size.severity === 'error' ? errors : warnings).push(size);
         return { valid: errors.length === 0, errors, warnings, authoritative: false };
     },
 
-    // Whether this SDK's chain refuses, at every height, the syntax the allocation meter
-    // does not price. Only a row active from genesis is known without a block height; a
-    // later height is left to the chain, so the pre-flight never refuses a deploy the
-    // chain would accept.
-    allocationSyntaxEnforced() {
-        try { return activationThreshold('VM_ALLOCATION_METER', this) === 0; } catch (e) { return false; }
+    // Whether this SDK's chain refuses, in a block of the given height, the syntax the
+    // allocation meter does not price. Without a height only a rule on from genesis is
+    // known to be on, so the pre-flight never refuses a deploy the chain would accept.
+    allocationSyntaxEnforced(height) {
+        try { return ruleAt(SYNTAX_RULE, this, height) === true; } catch (e) { return false; }
     },
+
+    // The same for the metered size limit, which may start before the allocation meter.
+    meteredSizeLimitEnforced(height) {
+        try { return ruleAt(SIZE_RULE, this, height) === true; } catch (e) { return false; }
+    },
+
 
     // Return the source of a contract template or pattern by name, ready to
     // customize and deploy (synchronous, no network, browser-safe). Sources are
@@ -134,8 +145,9 @@ module.exports = {
     //   'warn'           : log errors + warnings, proceed
     //   'off'            : skip entirely
     // Chunked/hash-only deploys (no inline CODE) are skipped here; deployContract()
-    // lints the assembled source before chunking instead.
-    preflightContractLint(params, mode) {
+    // lints the assembled source before chunking instead. targetHeight is the block the
+    // deploy is meant for (contract/deploy_height.js deployHeight).
+    preflightContractLint(params, mode, targetHeight) {
         mode = mode || 'block';
         if (mode === 'off') return;
 
@@ -153,9 +165,14 @@ module.exports = {
             return;
         }
 
-        const result = this.validateContract(code, { enforceAllocationSyntax: this.allocationSyntaxEnforced() });
-        for (const w of result.warnings)
-            log.warn('DEPLOY lint warning: ' + w.message);
+        const rules = deployRules(this, targetHeight);
+        const result = this.validateContract(code, {
+            enforceAllocationSyntax: rules.allocationMeter,
+            allocationMeter: rules.allocationMeter,
+            enforceMeteredSize: rules.meteredSize,
+        });
+        for (const w of result.warnings.map((finding) => finding.message).concat(rules.notes))
+            log.warn('DEPLOY lint warning: ' + w);
 
         warnMissingConstructorParams(this, params, code);
 
@@ -251,7 +268,7 @@ module.exports = {
     },
 
     async deploy(params, encoder, opts = {}) {
-        this.preflightContractLint(params, opts.lint);
+        this.preflightContractLint(params, opts.lint, await deployHeight(this, opts.targetHeight));
         return this.createAction({ action: 'DEPLOY', params, encoder });
     },
     async execute(params, encoder)   { return this.createAction({ action: 'EXECUTE', params, encoder }); },

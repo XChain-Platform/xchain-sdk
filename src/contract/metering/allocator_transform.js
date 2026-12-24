@@ -17,11 +17,10 @@
 
 const walk = require('acorn-walk');
 const { astLiteral, astArray, astCall, cloneNode, astVoid0, arrowThunk, memberKeyExpr } = require('./ast_builders.js');
-const { transformToNumber } = require('./tonumber_transform.js');
-const { CLOSURE_GAS } = require('./allocation_costs.js');
+const { transformToNumber, memberOperands } = require('./tonumber_transform.js');
 const staticAllocation = require('./static_allocation_transform.js');
 const { allocationUnits, markPreservedClosures, meterDeclarations, chargeExpression,
-    chargeInferredClosure, meterScopes } = staticAllocation;
+    chargeInferredClosure, meterScopes, meterRewriteHelpers } = staticAllocation;
 const { meterAllocationWrites } = require('./static_allocation_writes.js');
 
 // The rest-destructuring kind of a BINDING PATTERN, or null when the pattern carries
@@ -57,7 +56,7 @@ function meterRestSource(pat, src, meterAllocations) {
     return meterAllocations ? astCall('__gas', [astLiteral('i'), list]) : list;
 }
 
-function convertConcat(node, specEvalOrder) {
+function convertConcat(node, specEvalOrder, meterAllocations) {
     // string concatenation: a + b
     if (node.type === 'BinaryExpression' && node.operator === '+') {
         return astCall('__concat', [node.left, node.right]);
@@ -83,7 +82,12 @@ function convertConcat(node, specEvalOrder) {
     // matching spec order. Gated because flipping the order changes results
     // for that (rare) pattern; the flag is threaded from the block time in
     // index.js (isMeteringEvalOrderActive), mirroring the H-5 state-key gate.
+    //
+    // Under the allocation meter the spec order is kept without a thunk, whose scope a
+    // contract could hold for nothing: the old value is read ahead of the rhs, as an argument.
     if (node.left.type === 'MemberExpression') {
+        if (specEvalOrder && meterAllocations)
+            return astCall('__setconcat', memberOperands(node.left).concat([node.right]));
         return specEvalOrder
             ? astCall('__setconcatL', [node.left.object, memberKeyExpr(node.left), arrowThunk(node.right)])
             : astCall('__setconcat', [node.left.object, memberKeyExpr(node.left), node.right]);
@@ -244,14 +248,14 @@ function convertRestPattern(node, meterRestPattern, meterAllocations) {
 function convert(node, opts) {
     const original = node;
     const converted =
-        convertConcat(node, opts.specEvalOrder) ||
+        convertConcat(node, opts.specEvalOrder, opts.meterAllocations) ||
         convertTaggedTemplate(node) ||
         convertTemplateLiteral(node, opts.taggedQuasis) ||
         convertArraySpread(node) ||
         convertObjectSpread(node) ||
         convertCallSpread(node, opts.meterCallSpread, opts) ||
         convertRestPattern(node, opts.meterRestPattern, opts.meterAllocations) ||
-        transformToNumber(node, opts.meterToNumber);
+        transformToNumber(node, opts.meterToNumber, opts.meterAllocations, opts.droppedUpdates);
     if (opts.meterAllocations && original.type === 'VariableDeclarator' &&
         original.id.type === 'Identifier' && opts.preservedClosures.has(original.init))
         original.init = chargeInferredClosure(original.init, original.id.name);
@@ -261,14 +265,7 @@ function convert(node, opts) {
     const result = converted || node;
     if (!opts.meterAllocations) return result;
     if (opts.preservedClosures.has(original)) return result;
-    let units = opts.taggedQuasis.has(original) ? 0 : allocationUnits(original);
-    if (original.type === 'AssignmentExpression' && original.operator === '+=' &&
-        original.left.type === 'MemberExpression' && opts.specEvalOrder)
-        units += CLOSURE_GAS;
-    // Each thunk the ToNumber rewrite passes its helper is a closure made on every
-    // evaluation, priced like the += thunk above.
-    if (converted && converted.type === 'CallExpression' && converted.callee.name === '__setconcatL')
-        units += CLOSURE_GAS * converted.arguments.filter(function(a) { return a && a.meteringSynthetic; }).length;
+    const units = opts.taggedQuasis.has(original) ? 0 : allocationUnits(original);
     return units > 0 ? chargeExpression(result, units) : result;
 }
 
@@ -330,13 +327,20 @@ function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPatte
     const taggedQuasis = new WeakSet();
     walk.simple(ast, { TaggedTemplateExpression: function (n) { taggedQuasis.add(n.quasi); } });
     if (meterAllocations) meterAllocationWrites(ast, { looseCompound: !!meterToNumber });
+    // Updates whose value nothing reads, which need only the new value.
+    const droppedUpdates = new WeakSet();
+    if (meterAllocations) walk.simple(ast, {
+        ExpressionStatement: function (n) { droppedUpdates.add(n.expression); },
+        ForStatement: function (n) { if (n.update) droppedUpdates.add(n.update); },
+    });
     const preservedClosures = meterAllocations ? markPreservedClosures(ast) : new WeakSet();
     recur(ast, { specEvalOrder, meterCallSpread, meterRestPattern, meterToNumber, taggedQuasis,
-        holdCallSpread: !!holdCallSpread, meterAllocations: !!meterAllocations, preservedClosures,
+        holdCallSpread: !!holdCallSpread, meterAllocations: !!meterAllocations, preservedClosures, droppedUpdates,
         spreadSites: 0, chainDepth: 0 });
     if (meterAllocations) {
         meterDeclarations(ast);
         meterScopes(ast);
+        meterRewriteHelpers(ast);
     }
 }
 

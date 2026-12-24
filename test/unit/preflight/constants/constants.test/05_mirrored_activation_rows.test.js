@@ -32,6 +32,7 @@ const {
     SWAP_POSITIVE_BALANCE_AMOUNTS: SWAP_ASK,
     VOTE_DECIDE_HORIZON: VOTE_HORIZON,
     VM_ALLOCATION_METER: ALLOC_METER,
+    VM_METERED_SIZE_LIMIT: METERED_SIZE_LIMIT,
     DISPENSE_CANCELLING_MATCH: CANCEL
 } = constants.ACTIVATION_MIRRORS;
 
@@ -61,7 +62,7 @@ const allRows = (listOver, unit, nsOver = {}, bridgeOver = {}, gates1 = row(REPR
     'gates_3.js': unarmed(TICK_NS, nsOver),
     'shared_rows_4.js': unarmed(BRIDGE, bridgeOver),
     'gates_7.js': row(TOUCHED_KEY_CAP) + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS) + row(SWAP_ASK) + row(VOTE_HORIZON),
-    'gates_8.js': row(ALLOC_METER)
+    'gates_8.js': row(ALLOC_METER) + row(METERED_SIZE_LIMIT)
 });
 
 describe('pre-flight drift gate: mirrored activation rows', function () {
@@ -77,7 +78,7 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
                 + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING)
                 + row(CANCEL) + row(SAME_TOKEN) + row(TOUCHED_KEY_CAP)
                 + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS) + row(SWAP_ASK) + row(VOTE_HORIZON)
-                + row(ALLOC_METER)
+                + row(ALLOC_METER) + row(METERED_SIZE_LIMIT)
         }))).to.equal(0);
     });
 

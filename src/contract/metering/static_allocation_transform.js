@@ -17,7 +17,9 @@ const walk = require('acorn-walk');
 const { gasCallExpr, gasCallStatement } = require('./ast_builders.js');
 const costs = require('./allocation_costs.js');
 
-const { ALLOCATION_BASE_GAS, ALLOCATION_SLOT_GAS, CLOSURE_GAS, REGEXP_CHAR_GAS, CLASS_GAS, PROPERTY_GAS } = costs;
+const { ALLOCATION_BASE_GAS, ALLOCATION_SLOT_GAS, CLOSURE_GAS, FUNCTION_GAS, REGEXP_CHAR_GAS, CLASS_GAS, PROPERTY_GAS,
+    CONSTRUCT_GAS, DELETE_GAS, REWRITE_HELPER_GAS, REWRITE_HELPERS_FREE } = costs;
+const { HELPER_SET } = require('./reserved_identifiers.js');
 
 function propertyClosureCount(node) {
     if (!node) return 0;
@@ -71,9 +73,10 @@ function allocationUnits(node) {
     if (node.type === 'ObjectExpression') return ALLOCATION_BASE_GAS +
         PROPERTY_GAS * node.properties.length + CLOSURE_GAS * propertyClosureCount(node) +
         ALLOCATION_SLOT_GAS * literalIndexSlots(node);
-    if (node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression')
-        return node.meteringSynthetic ? 0 : CLOSURE_GAS;
-    if (node.type === 'NewExpression') return ALLOCATION_BASE_GAS + ALLOCATION_SLOT_GAS * node.arguments.length;
+    if (node.type === 'FunctionExpression') return FUNCTION_GAS;
+    if (node.type === 'ArrowFunctionExpression') return CLOSURE_GAS;
+    if (node.type === 'UnaryExpression' && node.operator === 'delete') return DELETE_GAS;
+    if (node.type === 'NewExpression') return CONSTRUCT_GAS + ALLOCATION_SLOT_GAS * node.arguments.length;
     if (node.type === 'ClassExpression') return ALLOCATION_BASE_GAS + CLASS_GAS + CLOSURE_GAS * propertyClosureCount(node);
     if (node.type === 'Literal' && node.regex)
         return ALLOCATION_BASE_GAS + REGEXP_CHAR_GAS * node.regex.pattern.length;
@@ -81,10 +84,9 @@ function allocationUnits(node) {
         ALLOCATION_SLOT_GAS * (node.quasis.length + node.expressions.length);
     if (node.type === 'TaggedTemplateExpression') return ALLOCATION_BASE_GAS +
         ALLOCATION_SLOT_GAS * (2 * node.quasi.quasis.length + node.quasi.expressions.length);
-    if (node.type === 'BinaryExpression' && node.operator === '+') return ALLOCATION_BASE_GAS;
+    // A + or += pays for its text by length in the harness, and a number costs nothing.
     if (node.type === 'AssignmentExpression') {
-        let units = node.operator === '+=' ? ALLOCATION_BASE_GAS : 0;
-        if (node.left.type === 'MemberExpression') units += ALLOCATION_BASE_GAS + ALLOCATION_SLOT_GAS;
+        let units = node.left.type === 'MemberExpression' ? ALLOCATION_BASE_GAS + ALLOCATION_SLOT_GAS : 0;
         if (node.right && (node.right.type === 'FunctionExpression' ||
             node.right.type === 'ArrowFunctionExpression')) units += CLOSURE_GAS;
         return units;
@@ -196,7 +198,9 @@ function chargeInferredClosure(node, name) {
 // Context slots. A scope whose bindings an inner function can capture gets a heap
 // context of one slot per binding, allocated on every entry and kept alive by any
 // closure made inside it, so the slots are charged at entry. Counting every binding
-// of any scope with a function beneath it over-approximates what V8 allocates.
+// of any scope with a function beneath it over-approximates what V8 allocates. Every
+// function in the metered source is one the contract wrote or pays for as its own: a
+// function called from a hidden one could read it through .caller and keep the context.
 function isFunctionNode(node) {
     return !!node && (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' ||
         node.type === 'ArrowFunctionExpression');
@@ -248,10 +252,7 @@ function makeFunctionProbe() {
             const child = node[key];
             const list = Array.isArray(child) ? child : [child];
             for (const c of list) {
-                // A synthetic metering thunk is never retained, so the context it
-                // captures dies with the scope; only contract functions count.
-                if (c && typeof c === 'object' && ((isFunctionNode(c) && !c.meteringSynthetic) ||
-                    hasFunctionBelow(c))) { found = true; break; }
+                if (c && typeof c === 'object' && (isFunctionNode(c) || hasFunctionBelow(c))) { found = true; break; }
             }
             if (found) break;
         }
@@ -328,13 +329,13 @@ function chargeLoopBody(loop, names) {
 }
 
 function meterFunctionScope(fn, probe) {
-    if (fn.meteringSynthetic) return;
     const names = fn.params.reduce(function(out, p) { return patternNames(p, out); }, []);
     varNames(fn.body, names);
     if (fn.body.type === 'BlockStatement') lexicalNames(fn.body.body, names);
     if (fn.id) names.push(fn.id.name);
-    const units = probe(fn) ? slotUnits(names.length + 1) : 0;
     const args = argumentsCharge(fn);
+    // The arguments object of a sloppy function keeps the scope its parameters live in.
+    const units = probe(fn) || args ? slotUnits(names.length + 1) : 0;
     if (fn.body.type === 'BlockStatement')
         prependCharges(fn.body, [units > 0 && gasCallStatement(units), args]);
     else if (units > 0) fn.body = chargeExpression(fn.body, units);
@@ -380,7 +381,17 @@ function meterScopes(ast) {
     })(ast, null);
 }
 
+// Charges for the helper calls the rewrite put in the source, ahead of all of it.
+function meterRewriteHelpers(ast) {
+    let count = 0;
+    walk.full(ast, function(node) {
+        if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && HELPER_SET.has(node.callee.name)) count++;
+    });
+    if (count > REWRITE_HELPERS_FREE) ast.body.splice(directivePrologueLength(ast.body), 0,
+        gasCallStatement(REWRITE_HELPER_GAS * (count - REWRITE_HELPERS_FREE)));
+}
+
 module.exports = {
     allocationUnits, markPreservedClosures, meterDeclarations, chargeExpression,
-    chargeInferredClosure, meterScopes,
+    chargeInferredClosure, meterScopes, meterRewriteHelpers,
 };

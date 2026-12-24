@@ -34,14 +34,7 @@
 // @ts-nocheck
 
 const walk = require('acorn-walk');
-const { astIdent, astLiteral } = require('./ast_builders.js');
-
-function gasOp(op, args) {
-    return {
-        type: 'CallExpression', callee: { type: 'Identifier', name: '__gas' },
-        arguments: [{ type: 'Literal', value: op }].concat(args), optional: false,
-    };
-}
+const { astIdent, astLiteral, gasOp } = require('./ast_builders.js');
 
 // A computed key that can name an array index or length: anything except a string
 // literal that is neither.
@@ -50,15 +43,17 @@ function mayGrow(member) {
     const p = member.property;
     if (p.type !== 'Literal') return true;
     if (typeof p.value !== 'string') return true;
-    return p.value === 'length' || /^(0|[1-9][0-9]{0,9})$/.test(p.value);
+    return p.value === 'length' || p.value === 'prototype' || /^(0|[1-9][0-9]{0,9})$/.test(p.value);
 }
 
 function isPlainMember(node) {
     return node && node.type === 'MemberExpression' && !node.optional && node.object.type !== 'Super';
 }
 
-function isLength(member) {
-    return !member.computed && member.property.type === 'Identifier' && member.property.name === 'length';
+// A named key whose value the harness has to see: a length, or the prototype new objects take.
+function isSizedName(member) {
+    return !member.computed && member.property.type === 'Identifier' &&
+        (member.property.name === 'length' || member.property.name === 'prototype');
 }
 
 function isArgumentsKey(member) {
@@ -126,7 +121,7 @@ function markChain(node, out) {
 // either the receiver itself or a sink whose setter charges for the final key and
 // value before it stores them. 'tk' then names the property to use.
 function sinkTarget(member, strict) {
-    const key = member.computed ? member.property : { type: 'Literal', value: 'length' };
+    const key = member.computed ? member.property : astLiteral(member.property.name);
     member.object = gasOp(strict ? 'T' : 't', [member.object, key]);
     member.property = gasOp('tk', []);
     member.computed = true;
@@ -134,7 +129,7 @@ function sinkTarget(member, strict) {
 
 function needsSink(member) {
     if (!isPlainMember(member)) return false;
-    return member.computed ? mayGrow(member) : isLength(member);
+    return member.computed ? mayGrow(member) : isSizedName(member);
 }
 
 function rewriteLeaf(node, strict) {
@@ -162,13 +157,13 @@ function hasObjectRest(pattern) {
 // between the source and the copy, and can fill the source.
 function hasLateRest(pattern) { return hasObjectRest(pattern) && pattern.properties.length > 1; }
 
-// Prices the source held in `name` immediately before the rest copies it: a computed key
-// of the pattern, evaluated after every other property. The harness returns a fresh
-// symbol, so reading it finds nothing and the empty pattern takes its default.
-function priceBeforeRest(pattern, name) {
+// Prices the source, given or kept by the harness, immediately before the rest copies it: a
+// computed key of the pattern, evaluated after every other property. The harness returns a
+// fresh symbol, so reading it finds nothing and the empty pattern takes its default.
+function priceBeforeRest(pattern, op, source) {
     pattern.properties.splice(pattern.properties.length - 1, 0, {
         type: 'Property', kind: 'init', method: false, shorthand: false, computed: true,
-        key: gasOp('z', [astIdent(name)]),
+        key: gasOp(op, source),
         value: { type: 'AssignmentPattern', left: { type: 'ObjectPattern', properties: [] }, right: astLiteral(0) },
     });
 }
@@ -179,7 +174,7 @@ function splitLateRests(declaration, names) {
         if (d.init && hasLateRest(d.id)) {
             const name = names.next();
             out.push({ type: 'VariableDeclarator', id: astIdent(name), init: d.init });
-            priceBeforeRest(d.id, name);
+            priceBeforeRest(d.id, 'z', [astIdent(name)]);
             d.init = astIdent(name);
         }
         out.push(d);
@@ -187,15 +182,13 @@ function splitLateRests(declaration, names) {
     }, []);
 }
 
-// ({a = D, ...r} = x)   ->   (S => { return {a = D, [__gas('z', S)]: {} = 0, ...r} = S; })(x)
-// An ordinary contract arrow, so its closure, frame and call are priced as one.
-function wrapLateRest(node, names) {
-    const name = names.next(), source = node.right;
-    priceBeforeRest(node.left, name);
-    node.right = astIdent(name);
-    const body = { type: 'BlockStatement', body: [{ type: 'ReturnStatement', argument: node }] };
-    return { type: 'CallExpression', arguments: [source], optional: false,
-        callee: { type: 'ArrowFunctionExpression', id: null, params: [astIdent(name)], body, async: false, generator: false, expression: false } };
+// ({a = D, ...r} = x)   ->   {a = D, [__gas('Z')]: {} = 0, ...r} = __gas('w', x)
+// An expression has no scope of its own to name the source in, so the harness keeps it. A
+// function around the pattern would be one the contract did not write, and D could read it
+// through .caller.
+function keepLateRest(node) {
+    priceBeforeRest(node.left, 'Z', []);
+    node.right = gasOp('w', [node.right]);
 }
 
 // Names no identifier of the contract starts with, one for each rewritten rest.
@@ -213,7 +206,7 @@ function rewriteAssignment(node, strict, parent, opts) {
         rewriteLeaf(left, strict);
         // The assignment value is the source itself unless the statement drops it.
         if (hasTopRest(left)) node.right = gasOp(parent && parent.type === 'ExpressionStatement' ? 's' : 'r', [node.right]);
-        else if (hasLateRest(left)) return wrapLateRest(node, opts.names);
+        else if (hasLateRest(left)) keepLateRest(node);
         else if (hasObjectRest(left)) node.right = gasOp('o', [node.right]);
         return null;
     }
@@ -226,7 +219,17 @@ function rewriteAssignment(node, strict, parent, opts) {
     return null;
 }
 
+// A link of a prototype chain written in the source: the class a class extends, and the
+// __proto__ of an object literal.
+function chargeLink(node, parent) {
+    if (node.superClass) node.superClass = gasOp('x', [node.superClass]);
+    if (node.type === 'Property' && parent && parent.type === 'ObjectExpression' && !node.computed && !node.shorthand &&
+        !node.method && node.kind === 'init' && node.value.type !== 'Literal' && (node.key.name || node.key.value) === '__proto__')
+        node.value = gasOp('l', [node.value]);
+}
+
 function rewriteNode(node, parent, targets, strict, opts) {
+    chargeLink(node, parent);
     if (node.type === 'SpreadElement')
         node.argument = gasOp(!parent || parent.type !== 'ObjectExpression' ? 's' : (builtByHelper(parent) ? 'O' : 'o'), [node.argument]);
     else if (node.type === 'AssignmentExpression') return rewriteAssignment(node, strict, parent, opts);

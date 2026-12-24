@@ -20,6 +20,7 @@
 
 const { SDKValidationError } = require('../utils/errors.js');
 const LifecycleManager = require('./lifecycle_manager.js');
+const { nextBlockHeight, safeHeight } = require('../preflight/next_block.js');
 const {
     BATCH_ACTION_LIMITS_ACTIVE,
     BATCH_COMMAND_LIMIT,
@@ -83,29 +84,15 @@ function weightAt(sdk, height) {
     };
 }
 
-function safeHeight(value) {
-    if (value === undefined || value === null || value === '') return null;
-    const height = Number(value);
-    return Number.isSafeInteger(height) && height >= 0 ? height : null;
-}
-
 async function targetWeightAt(sdk, encoderOpts, commands) {
     const explicit = safeHeight(encoderOpts && encoderOpts.targetHeight);
     if (explicit !== null) return weightAt(sdk, explicit);
     const at = weightAt(sdk);
     const afterEveryGate = Object.assign({}, at, { height: Number.MAX_SAFE_INTEGER });
     if (batchWeight(commands, at) === batchWeight(commands, afterEveryGate)) return at;
-    const explorer = sdk.explorer;
-    if (!explorer || typeof explorer.getStatus !== 'function' || !at.coin) return at;
-    try {
-        const status = await explorer.getStatus();
-        const maps = ['chain_tip', 'decoder_tip', 'last_block'];
-        const tips = maps.map((key) => safeHeight(status && status[key] && status[key][at.coin]))
-            .filter((height) => height !== null);
-        if (tips.length) at.height = Math.max(...tips) + 1;
-    } catch (e) {
-        // Offline composition retains the non-refusing unknown-height rule.
-    }
+    const next = await nextBlockHeight(sdk, at.coin);
+    // Offline composition retains the non-refusing unknown-height rule.
+    if (next !== null) at.height = next;
     return at;
 }
 

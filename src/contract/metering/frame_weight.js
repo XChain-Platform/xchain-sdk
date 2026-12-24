@@ -27,6 +27,14 @@
  * is a pure function of the AST, so every node computes the same weight.
  * The constants are consensus values: changing one moves the depth at
  * which an execution settles out_of_stack.
+ *
+ * Under the native depth rule (`whole`) the weight covers everything that runs
+ * inside the function's guard before another guard opens: the bodies the
+ * metering wrote itself, marked meteringSynthetic, carry no guard of their own,
+ * and a parameter list that runs code holds temporaries like any expression.
+ * Every SLOTS_PER_UNIT slots they add to the function's own are one more unit.
+ * The fixed part of such a body's frame is in the hold of the harness step that
+ * calls it, so an ordinary operand adds nothing.
  ********************************************************************/
 // @ts-nocheck
 
@@ -82,21 +90,31 @@ function childrenOf(node) {
     return out;
 }
 
+// The slots of a body with no guard of its own, beyond its frame's fixed part.
+function unguardedSlots(fn) {
+    return paramSlots(fn) + Math.max(paramDemand(fn), demand(fn.body, true));
+}
+
 // Upper bound on the temporaries live at once while `node` evaluates. A nested
-// function is one closure slot here: its own frame is weighed on its own.
-function demand(node) {
-    if (isFunctionNode(node)) return 1;
+// function is one closure slot here: its own frame is weighed on its own, or, for
+// a body without a guard, with `whole`, on top of what its caller holds.
+function demand(node, whole) {
+    if (isFunctionNode(node)) return 1 + (whole && node.meteringSynthetic ? unguardedSlots(node) : 0);
     const kids = childrenOf(node);
     let most = 0;
     if (SEQUENTIAL.has(node.type) || Object.prototype.hasOwnProperty.call(STATEMENT_HOLD, node.type)) {
-        for (let i = 0; i < kids.length; i++) most = Math.max(most, demand(kids[i]));
+        for (let i = 0; i < kids.length; i++) most = Math.max(most, demand(kids[i], whole));
         return most + (STATEMENT_HOLD[node.type] || 0);
     }
-    // An expression holds each earlier operand while a later one is evaluated.
-    for (let i = 0; i < kids.length; i++) most = Math.max(most, i + demand(kids[i]));
-    if (node.type === 'CallExpression' || node.type === 'NewExpression') {
-        // Receiver, callee and every argument sit in consecutive registers.
-        most = Math.max(most, (node.arguments ? node.arguments.length : 0) + 2);
+    // Receiver, callee and every argument of a call sit in consecutive registers.
+    const isCall = node.type === 'CallExpression' || node.type === 'NewExpression';
+    const list = isCall ? (node.arguments ? node.arguments.length : 0) + 2 : 0;
+    most = list;
+    // An expression holds each earlier operand while a later one is evaluated. A body
+    // without a guard runs during the call it is handed to, under the whole list.
+    for (let i = 0; i < kids.length; i++) {
+        const held = whole && isCall && kids[i].meteringSynthetic ? list : i;
+        most = Math.max(most, held + demand(kids[i], whole));
     }
     return most + 1;
 }
@@ -114,6 +132,18 @@ function patternNames(pat) {
         }, 0);
         default: return 0;
     }
+}
+
+function paramSlots(fn) {
+    return fn.params ? fn.params.reduce(function (n, p) { return n + patternNames(p) + 1; }, 0) : 0;
+}
+
+// Temporaries of a parameter list: a default or a computed key runs with the
+// arguments before it held. Names hold nothing.
+function paramDemand(fn) {
+    return (fn.params || []).reduce(function (most, p, i) {
+        return p.type === 'Identifier' ? most : Math.max(most, i + demand(p, true));
+    }, 0);
 }
 
 // Count the locals a function body declares, without entering nested functions
@@ -136,13 +166,18 @@ function localCount(node) {
  * more for every SLOTS_PER_UNIT slots of parameters, locals and temporaries.
  * `fn` is a function node, or a Program for the top-level script.
  * @param {object} fn
+ * @param {boolean} [whole] - native depth rule: also count the unguarded bodies
+ *   the function runs and the temporaries of its parameter list.
  * @returns {number}
  */
-function frameWeight(fn) {
-    const params = fn.params ? fn.params.reduce(function (n, p) { return n + patternNames(p) + 1; }, 0) : 0;
+function frameWeight(fn, whole) {
     const bodyNode = fn.type === 'Program' ? fn : fn.body;
-    const slots = FIXED_SLOTS + params + localCount(bodyNode) + demand(bodyNode);
-    return 1 + Math.floor(slots / SLOTS_PER_UNIT);
+    const own = demand(bodyNode);
+    const slots = FIXED_SLOTS + paramSlots(fn) + localCount(bodyNode) + own;
+    const weight = 1 + Math.floor(slots / SLOTS_PER_UNIT);
+    if (!whole) return weight;
+    const all = Math.max(demand(bodyNode, true), paramDemand(fn));
+    return weight + Math.floor(Math.max(0, all - own) / SLOTS_PER_UNIT);
 }
 
 module.exports = { frameWeight, SLOTS_PER_UNIT, FIXED_SLOTS };

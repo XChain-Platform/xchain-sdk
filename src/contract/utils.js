@@ -50,6 +50,7 @@ const {
 // the indexer (DEPLOY) and the VM isolate limit. Imported from validator.js
 // (the parity-guarded SDK copy) so the two SDK entry points cannot diverge.
 const { MAX_CODE_SIZE } = require('../protocol/validator.js');
+const { meteredSizeFinding } = require('./metered_size_preflight.js');
 const { installMethods } = require('../utils/install_methods.js');
 
 class ContractUtils {
@@ -84,6 +85,8 @@ class ContractUtils {
             return { valid: false, error: 'Contract code exceeds ' + MAX_CODE_SIZE + ' byte limit (' + sizeCheck.bytes + ' bytes)' };
 
         let { errors, warnings } = lintSource(sourceCode);
+        const size = meteredSizeFinding(sourceCode);
+        if (size) warnings.push(size);
         let warns = warnings.map((w) => w.message);
         if (errors.length > 0)
             return { valid: false, error: errors[0].message, warnings: warns.length > 0 ? warns : undefined };

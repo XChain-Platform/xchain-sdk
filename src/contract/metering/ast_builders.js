@@ -153,6 +153,10 @@ function astArray(elements) { return { type: 'ArrayExpression', elements: elemen
 function astCall(name, args) {
     return { type: 'CallExpression', callee: astIdent(name), arguments: args, optional: false };
 }
+// AST node for __gas('op', ...args): a step the armed harness runs under an operation code.
+function gasOp(op, args) {
+    return astCall('__gas', [astLiteral(op)].concat(args || []));
+}
 function cloneNode(node) { return JSON.parse(JSON.stringify(node)); }
 function astVoid0() { return { type: 'UnaryExpression', operator: 'void', prefix: true, argument: astLiteral(0) }; }
 // A zero-arg arrow that returns `expr` unevaluated: () => expr. Used by the
@@ -173,5 +177,5 @@ function memberKeyExpr(member) {
 module.exports = {
     gasCallStatement, gasCallExpr, wrapWithGas, wrapDepthGuard,
     directivePrologueLength, insertGasAfterDirectives, ensureBlock, binaryDepth, armedDepthPair,
-    astIdent, astLiteral, astArray, astCall, cloneNode, astVoid0, arrowThunk, memberKeyExpr
+    astIdent, astLiteral, astArray, astCall, gasOp, cloneNode, astVoid0, arrowThunk, memberKeyExpr
 };
