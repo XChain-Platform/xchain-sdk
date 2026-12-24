@@ -616,6 +616,9 @@
     },
     "test/regression/cosigner_decoder_parity.test.js": {
       "co-signer decode parity with the authoritative decoder @regression the co-signer refuses the bare-multisig carrier the arbiter accepts":"co-signer decode parity with the authoritative decoder @regression the co-signer accepts the canonical bare-multisig carrier the arbiter accepts"
+    },
+    "test/unit/utils/apply_bufferutils_patch_v6_fee.test.js": {
+      "bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule loads the v2 converters through the package alias": "bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule patches the bip174 copy that bitcoinjs-lib 6 loads"
     }
   }
 }

@@ -58,6 +58,7 @@
 
 const { FINDING_CODES, TIER1_DENYLIST, TIER1_SUBCOMMAND_PREFLIGHT } = require('./constants.js');
 const coins = require('../coins');
+const { resolveSdkNetwork } = require('./sdk_network.js');
 
 /*
  * Run Tier 1 for a parsed action.
@@ -122,10 +123,9 @@ async function runTier1({ sdk, parsed, source, feeMode, signal, timeoutMs }) {
 function nativeFeeModeApplies(sdk, feeMode) {
     if (feeMode) return feeMode === 'native';
     try {
-        const [fullName, network] = String((sdk && sdk.config && sdk.config.network) || '').split('-');
-        const tick = coins.FULL_NAME_TO_TICK[fullName];
-        if (!tick || !coins.NETWORKS.includes(network)) return false;
-        const cfg = coins.getCoinConfig(tick, network);
+        const resolved = resolveSdkNetwork(sdk);
+        if (!resolved || !resolved.coin || !resolved.network) return false;
+        const cfg = coins.getCoinConfig(resolved.coin, resolved.network);
         return !!cfg && cfg.FEE_PAYMENT_MODE === 'native';
     } catch (e) {
         return false;
@@ -320,4 +320,7 @@ function withAbort(promise, signal, timeoutMs, timeoutMessage) {
     });
 }
 
-module.exports = { runTier1, withAbort, paramsToWire, callEndpoint, normalizeSubCommands, FINDING_CODES };
+module.exports = {
+    runTier1, withAbort, paramsToWire, callEndpoint, normalizeSubCommands,
+    nativeFeeModeApplies, FINDING_CODES
+};

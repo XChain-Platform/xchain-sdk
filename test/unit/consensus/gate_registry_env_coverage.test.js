@@ -30,6 +30,7 @@ const SHARED_ROW_FILES = [
     'shared_rows_3.js',
     'shared_rows_4.js',
     'shared_rows_5.js',
+    'shared_rows_6.js',
 ];
 const SIBLING_ROOT = process.env.XCHAIN_SIBLING_ROOT
     || path.join(__dirname, '..', '..', '..', '..');

@@ -19,8 +19,8 @@
 
 'use strict';
 
-const { ALLOWED_COINS, FULL_NAME_TO_TICK } = require('../coins/index.js');
-const { parseCoinCode } = require('../utils/endpoints.js');
+const { ALLOWED_COINS } = require('../coins/index.js');
+const { resolveSdkNetwork } = require('./sdk_network.js');
 const { REGTEST_ARMING } = require('../consensus/gate_registry/shared_rows.js');
 const { regtestHeight } = require('../consensus/gate_registry/regtest_env.js');
 const { armingEnv } = require('../consensus/gate_registry.js');
@@ -231,12 +231,7 @@ function tableFor(name) {
 
 // Resolve the SDK's network to the registry's (network, coin) pair from config or explorer prefix.
 function activationPlane(sdk) {
-    const [fullName, plane] = String((sdk && sdk.config && sdk.config.network) || '').toLowerCase().split('-');
-    const fromCoin = parseCoinCode(sdk && sdk.explorer && sdk.explorer.coin);
-    if (plane && FULL_NAME_TO_TICK[fullName]) return { coin: FULL_NAME_TO_TICK[fullName], network: plane };
-    if (['mainnet', 'testnet', 'regtest'].includes(fullName) && !plane)
-        return { coin: fromCoin ? fromCoin.coin : null, network: fullName };
-    return fromCoin;
+    return resolveSdkNetwork(sdk);
 }
 
 // Read a mirrored threshold with the registry's precedence: '<COIN>:<network>' first, then the network.

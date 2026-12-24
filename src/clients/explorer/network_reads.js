@@ -140,6 +140,11 @@ module.exports = {
         return this.get('/deploy_chunks', opts);
     },
 
+    async getDeployChunkGroup(source, codeHash, opts = {}) {
+        const query = new URLSearchParams({ code_hash: String(codeHash) });
+        return this.get('/deploy_chunk_group/' + seg(source) + '?' + query.toString(), opts);
+    },
+
     // Full-node possession-proof verdicts (NODEPROOF v0), type ∈ {block, epoch, pubkey, address}.
     async getFullNodeVerifications(query, type, opts = {}) {
         if (query)

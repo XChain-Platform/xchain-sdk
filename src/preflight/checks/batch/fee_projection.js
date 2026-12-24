@@ -20,6 +20,7 @@ const coins = require('../../../coins');
 const { GAS_TICK } = require('../../../protocol/constants.js');
 const { CHILD_ISSUE_KEY, classifyIssueTick } = require('../../../protocol/batch_limits.js');
 const Utility = require('../../../utils/utility.js');
+const { resolveSdkNetwork } = require('../../sdk_network.js');
 
 // The vendored consensus arithmetic (bcsub/bcdiv/bcmul with the arbiter's
 // fixed-precision rounding). The duration-fee day count MUST round to nearest,
@@ -59,13 +60,12 @@ const DURATION_FEE_ACTIONS = ['ORDER', 'SWAP', 'DISPENSER'];
  */
 function gasConfig(sdk) {
     try {
-        const [fullName, network] = String((sdk && sdk.config && sdk.config.network) || '').split('-');
-        const tick = coins.FULL_NAME_TO_TICK[fullName];
-        if (!tick || !coins.NETWORKS.includes(network)) return null;
-        const cfg = coins.getCoinConfig(tick, network);
+        const resolved = resolveSdkNetwork(sdk);
+        if (!resolved || !resolved.coin || !resolved.network) return null;
+        const cfg = coins.getCoinConfig(resolved.coin, resolved.network);
         if (!cfg || !cfg.GAS_SCHEDULE || !cfg.GAS_PRICE) return null;
         return {
-            coin: tick,
+            coin: resolved.coin,
             gasPrice: cfg.GAS_PRICE,
             schedule: cfg.GAS_SCHEDULE,
             freeDays: cfg.UNIFIED_EXPIRATION_FEE_FREE_DAYS || 90,

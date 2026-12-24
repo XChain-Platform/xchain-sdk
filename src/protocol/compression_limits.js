@@ -14,7 +14,7 @@
 
 'use strict';
 
-const { COMPRESSION_MAX_RATIO } = require('./constants.js');
+const { COMPRESSION_MAX_RATIO, COMPRESSION_MAX_INPUT_BYTES } = require('./constants.js');
 
 const INFLATE_DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
@@ -36,6 +36,14 @@ function resolveMaxOutputBytes(value) {
     return INFLATE_DEFAULT_MAX_OUTPUT_BYTES;
 }
 
+// Keep an unusable input cap from disabling the guard or refusing every payload.
+function resolveMaxInputBytes(value) {
+    let parsed = value;
+    if (typeof value === 'string' && value.trim() !== '') parsed = Number(value);
+    if (typeof parsed === 'number' && Number.isSafeInteger(parsed) && parsed > 0) return parsed;
+    return COMPRESSION_MAX_INPUT_BYTES;
+}
+
 function inflationLimits(storedLength, options = {}) {
     const ratioCeiling = Math.max(1, Math.ceil(storedLength * resolveMaxRatio(options.maxRatio)));
     const outputCeiling = resolveMaxOutputBytes(options.maxOutputBytes);
@@ -52,6 +60,7 @@ function inflationCeiling(storedLength, options = {}) {
 module.exports = {
     INFLATE_DEFAULT_MAX_OUTPUT_BYTES,
     resolveMaxRatio,
+    resolveMaxInputBytes,
     resolveMaxOutputBytes,
     inflationLimits,
     inflationCeiling

@@ -75,6 +75,55 @@ function prepareDeploy(owner, deployParams, opts) {
     return { plan, assembleParams };
 }
 
+function warnChunkGroup(opts, code, message) {
+    if (typeof opts.onWarning === 'function') opts.onWarning({ code, message });
+}
+
+function chunkGroupReply(body) {
+    let reply = body && body.data !== undefined ? body.data : body;
+    if (Array.isArray(reply)) reply = reply.length ? reply[0] : null;
+    return reply && typeof reply === 'object' ? reply : null;
+}
+
+function isMissingChunkGroupRoute(error) {
+    const status = error && error.details ? error.details.status : undefined;
+    return status === 404 || (error && error.code === 'EXPLORER_HTTP_404');
+}
+
+async function assertChunkGroupAvailable(owner, session, plan, opts) {
+    const mode = opts.chunkGroupCheck || 'block';
+    if (mode === 'off') return;
+    const explorer = buildExplorer(owner.sdk, opts) || owner.sdk.explorer || owner.sdk;
+    if (!explorer || typeof explorer.getDeployChunkGroup !== 'function') return;
+
+    let verdict;
+    try {
+        verdict = chunkGroupReply(await explorer.getDeployChunkGroup(
+            session.address, plan.codeHash, { noRetry: true }));
+    } catch (error) {
+        if (isMissingChunkGroupRoute(error)) {
+            warnChunkGroup(opts, 'CHUNK_GROUP_CHECK_UNAVAILABLE',
+                'The explorer does not support the chunk-group check; continuing for compatibility.');
+            return;
+        }
+        if (mode === 'warn') {
+            warnChunkGroup(opts, 'CHUNK_GROUP_UNVERIFIED', error.message);
+            return;
+        }
+        const unavailable = new Error('deployContract: the explorer could not verify whether this chunk group was consumed; retry or set chunkGroupCheck to warn or off.');
+        unavailable.code = 'CHUNK_GROUP_UNVERIFIED';
+        unavailable.cause = error;
+        throw unavailable;
+    }
+    if (!verdict || verdict.consumed !== true || verdict.rule_active === false) return;
+    const error = new Error('deployContract: this source and code hash chunk group was already consumed; change the source so its hash changes, or deploy from another address.');
+    error.code = 'CHUNK_GROUP_CONSUMED';
+    error.codeHash = plan.codeHash;
+    error.source = session.address;
+    error.consumingActionIndex = verdict.consuming_action_index;
+    throw error;
+}
+
 async function executeDeploy(owner, session, deployParams, deposits, opts, prepared, p) {
     const { plan, assembleParams } = prepared;
     if (plan.single) {
@@ -82,6 +131,9 @@ async function executeDeploy(owner, session, deployParams, deposits, opts, prepa
         // Select DEPLOY because constructor emissions share this transaction.
         p.contractActionIndex = owner.actionIndexOf(p.deploy.indexed, 'DEPLOY');
     } else {
+        // The explorer can only report indexed consumers, so a mempool consumer
+        // remains a race; a positive indexed verdict still prevents known fee loss.
+        await assertChunkGroupAvailable(owner, session, plan, opts);
         // Phase 1: each ordered base64 slice as its own DEPLOY v4 carrier, confirmed in turn so
         // they are all on-chain (at lower action_index) before the assembling DEPLOY runs.
         for (let i = 0; i < plan.parts.length; i++) {
@@ -305,6 +357,7 @@ module.exports = {
             + ' deployed no contract: ' + status);
         err.status      = status;
         err.actionIndex = assemblerActionIndex;
+        if (/chunk group consumed/i.test(String(status))) err.code = 'CHUNK_GROUP_CONSUMED';
         return err;
     },
 
