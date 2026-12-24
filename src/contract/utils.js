@@ -51,6 +51,7 @@ const {
 // (the parity-guarded SDK copy) so the two SDK entry points cannot diverge.
 const { MAX_CODE_SIZE } = require('../protocol/validator.js');
 const { meteredSizeFinding } = require('./metered_size_preflight.js');
+const { allocationSyntaxWarning } = require('./allocation_syntax_preflight.js');
 const { sourceGas } = require('./metering/source_price.js');
 const { installMethods } = require('../utils/install_methods.js');
 
@@ -72,9 +73,10 @@ class ContractUtils {
     }
 
     // Pre-flight syntax/rule validation (no V8 / isolated-vm required). Runs every
-    // acorn-coverable deploy check via the vendored lint_core (deploy parity), so a
-    // valid result here means the contract clears the indexer's syntax gate too,
-    // EXCEPT the V8-only step-1 compile, which can only run at deploy/CLI.
+    // acorn-coverable deploy check via the vendored lint_core, so a valid result here
+    // means the contract clears the lint rules of the indexer's syntax gate. The V8-only
+    // step-1 compile can only run at deploy/CLI. This check names no chain, so what only
+    // some chains refuse (the meter's syntax table, the metered size) is a warning.
     // Returns { valid, error?, warnings? } (back-compat shape; error = first error).
     validate(sourceCode) {
         if (typeof sourceCode !== 'string')
@@ -88,6 +90,8 @@ class ContractUtils {
         let { errors, warnings } = lintSource(sourceCode);
         const size = meteredSizeFinding(sourceCode);
         if (size) warnings.push(size);
+        const syntax = errors.length === 0 ? allocationSyntaxWarning(sourceCode) : null;
+        if (syntax) warnings.push(syntax);
         let warns = warnings.map((w) => w.message);
         if (errors.length > 0)
             return { valid: false, error: errors[0].message, warnings: warns.length > 0 ? warns : undefined };

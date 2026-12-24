@@ -21,6 +21,7 @@ const { allocationSyntaxFinding, ALLOCATION_SYNTAX_REFUSAL } = require('../../..
 const { ALLOCATION_SYNTAX_REFUSAL: TABLE_REFUSAL } = require('../../../../src/contract/metering/allocation_syntax.js');
 const { ACTIVATION_MIRRORS } = require('../../../../src/preflight/activation.js');
 const CONTRACT_SOURCES = require('../../../../src/contract/templates.js');
+const ContractUtils = require('../../../../src/contract/utils.js');
 
 const META = 'meta:{name:"probe",description:"allocation syntax probe",version:"1.0.0"}';
 const wrap = (body) => 'module.exports={' + META + ',run:function(){' + body + '}};';
@@ -105,6 +106,22 @@ function tableVerdictCases() {
     });
 }
 
+function warningCases() {
+    it('warns of a refused form where no chain is named, and for a chain with the meter', function () {
+        const told = (list) => list.filter((w) => String(w.message || w).includes(ALLOCATION_SYNTAX_REFUSAL)).length;
+        for (const [code, times] of [...Object.values(REFUSED).map((c) => [c, 1]), [wrap('return new.target;'), 1], [ACCEPTED['plain destructuring'], 0]]) {
+            const checked = new ContractUtils().validate(code);
+            assert.strictEqual(checked.valid, true);
+            assert.strictEqual(told(checked.warnings || []), times, code);
+            const armed = contracts.validateContract(code, { allocationMeter: true });
+            assert.strictEqual(armed.valid, true);
+            assert.strictEqual(told(armed.warnings), times, code);
+        }
+        const both = contracts.validateContract(REFUSED['super property write'], { allocationMeter: true, enforceAllocationSyntax: true });
+        assert.deepStrictEqual([told(both.errors), told(both.warnings)], [1, 0]);
+    });
+}
+
 function activationGateCases() {
     it('mirrors the indexer gate row: unarmed on mainnet and testnet, active from regtest genesis', function () {
         const row = ACTIVATION_MIRRORS.VM_ALLOCATION_METER;
@@ -147,5 +164,6 @@ function activationGateCases() {
 
 describe('deploy pre-flight: allocation meter syntax table', function () {
     tableVerdictCases();
+    warningCases();
     activationGateCases();
 });

@@ -53,4 +53,15 @@ function allocationSyntaxFinding(code) {
     };
 }
 
-module.exports = { allocationSyntaxFinding, ALLOCATION_SYNTAX_RULE, ALLOCATION_SYNTAX_REFUSAL };
+/**
+ * The same refusal as a warning, for a check that names no chain or does not enforce it.
+ * @param {string} code
+ * @returns {null|{rule:string, message:string, line:null, severity:'warning', form:string}}
+ */
+function allocationSyntaxWarning(code) {
+    const finding = allocationSyntaxFinding(code);
+    return finding && { ...finding, severity: 'warning',
+        message: finding.message + ' (' + finding.form + '): a chain where the VM_ALLOCATION_METER rule is active refuses this contract' };
+}
+
+module.exports = { allocationSyntaxFinding, allocationSyntaxWarning, ALLOCATION_SYNTAX_RULE, ALLOCATION_SYNTAX_REFUSAL };

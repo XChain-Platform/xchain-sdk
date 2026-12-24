@@ -1034,7 +1034,8 @@ export interface ContractLintFinding {
 /**
  * Result of sdk.validateContract, advisory. The isolated-vm V8 syntax compile
  * runs only at deploy/CLI, so `authoritative` is always false; a clean result
- * means the contract passes every acorn-coverable deploy rule.
+ * means the contract passes every lint rule of the deploy gate. What only some chains
+ * refuse is asked for with ContractValidationOptions.
  */
 export interface ContractValidationResult {
     /** True iff there are no error-severity findings. */
@@ -1042,6 +1043,22 @@ export interface ContractValidationResult {
     errors: ContractLintFinding[];
     warnings: ContractLintFinding[];
     authoritative: false;
+}
+
+/**
+ * Options of sdk.validateContract for the chain a contract is meant for. sdk.deploy sets
+ * them from the rules active in the block it targets.
+ */
+export interface ContractValidationOptions {
+    /**
+     * Check for a chain where VM_ALLOCATION_METER is active: warn with `source-price` of a
+     * source every run pays steeply for, and with `allocation-syntax` of syntax it refuses.
+     */
+    allocationMeter?: boolean;
+    /** Report `allocation-syntax` as an error. */
+    enforceAllocationSyntax?: boolean;
+    /** Report `metered-size` as an error. */
+    enforceMeteredSize?: boolean;
 }
 
 /** The scaffoldable template and pattern names (from sdk.listTemplates). */
@@ -1974,11 +1991,11 @@ export declare class XChainSDK {
 
     // Contract authoring (synchronous, browser-safe, no network)
     /**
-     * Pre-flight lint of raw contract source. Advisory, runs every acorn-coverable
-     * deploy rule; the isolated-vm V8 syntax compile runs only at deploy/CLI, so
-     * `authoritative` is always false.
+     * Pre-flight lint of raw contract source. Advisory, runs every lint rule of the
+     * deploy gate, and the VM rules opts asks for; the isolated-vm V8 syntax compile
+     * runs only at deploy/CLI, so `authoritative` is always false.
      */
-    validateContract(code: string): ContractValidationResult;
+    validateContract(code: string, opts?: ContractValidationOptions): ContractValidationResult;
     /** Return the source of a contract template or pattern by name (throws if unknown). */
     scaffold(name: string): string;
     /** List the scaffoldable template and pattern names. */

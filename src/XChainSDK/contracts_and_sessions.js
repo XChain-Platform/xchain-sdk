@@ -30,7 +30,7 @@ const { getLogger } = require('../observability/logger.js');
 const log = getLogger('xchain-sdk');
 const { SDKContractError } = require('../utils/errors.js');
 const { lintSource } = require('../contract/lint-core.js');
-const { allocationSyntaxFinding, ALLOCATION_SYNTAX_RULE, ALLOCATION_SYNTAX_REFUSAL } = require('../contract/allocation_syntax_preflight.js');
+const { allocationSyntaxFinding, allocationSyntaxWarning, ALLOCATION_SYNTAX_RULE, ALLOCATION_SYNTAX_REFUSAL } = require('../contract/allocation_syntax_preflight.js');
 const { meteredSizeFinding } = require('../contract/metered_size_preflight.js');
 const { sourcePriceFinding } = require('../contract/source_price_preflight.js');
 const { deployHeight, deployRules, ruleAt, SYNTAX_RULE, SIZE_RULE } = require('../contract/deploy_height.js');
@@ -64,13 +64,15 @@ module.exports = {
     // deploy has the final word.
     // opts.enforceAllocationSyntax === true adds the allocation meter's syntax refusal,
     // judged as the VM judges it: only once every other rule passes. Any other value
-    // keeps the verdict this method always gave.
+    // keeps the verdict; opts.allocationMeter then warns of the form instead, and of a
+    // source whose every run costs steeply (source-price).
     // @returns {{ valid:boolean, errors:Rule[], warnings:Rule[], authoritative:false }}
     validateContract(code, opts) {
         const { errors, warnings } = lintSource(code);
-        if (errors.length === 0 && opts && opts.enforceAllocationSyntax === true) {
-            const finding = allocationSyntaxFinding(code);
-            if (finding) errors.push(finding);
+        if (errors.length === 0 && opts && (opts.enforceAllocationSyntax === true || opts.allocationMeter)) {
+            const enforced = opts.enforceAllocationSyntax === true;
+            const finding = enforced ? allocationSyntaxFinding(code) : allocationSyntaxWarning(code);
+            if (finding) (enforced ? errors : warnings).push(finding);
         }
         const size = meteredSizeFinding(code, {
             allocationMeter: !!(opts && opts.allocationMeter),

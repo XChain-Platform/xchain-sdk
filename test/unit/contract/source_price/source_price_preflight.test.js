@@ -16,6 +16,8 @@
 'use strict';
 
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const seams = require('../../../../src/XChainSDK/contracts_and_sessions.js');
 const ContractUtils = require('../../../../src/contract/utils.js');
 const { sourceGas, sourceTokens } = require('../../../../src/contract/metering/source_price.js');
@@ -32,6 +34,13 @@ describe('contract source price pre-flight', function () {
         const [warning] = warned(code, { allocationMeter: true });
         assert.strictEqual(warning.severity, 'warning');
         assert.ok(warning.message.includes('pays ' + sourceGas(code) + ' gas'), warning.message);
+    });
+
+    it('is typed, with the other options for a chain with the VM rules', function () {
+        const types = fs.readFileSync(path.join(__dirname, '../../../../index.d.ts'), 'utf8');
+        assert.ok(types.includes('validateContract(code: string, opts?: ContractValidationOptions): ContractValidationResult;'));
+        const options = types.split('export interface ContractValidationOptions {')[1].split('\n}')[0];
+        for (const name of ['allocationMeter', 'enforceAllocationSyntax', 'enforceMeteredSize']) assert.ok(options.includes('    ' + name + '?: boolean;'), name);
     });
 
     it('says nothing of an ordinary source, or where the rule is off', function () {

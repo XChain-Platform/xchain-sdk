@@ -31,7 +31,8 @@ const TokenReader = acorn.Parser.extend((Parser) => class extends Parser {
 });
 
 /**
- * The tokens of a source. Text the reader cannot read counts a token for each character left,
+ * The tokens of a source that hold text: between the marks of an empty template the reader
+ * reports one that holds none. Text the reader cannot read counts a token for each character left,
  * the most it could hold.
  * @param {string} source
  * @returns {number}
@@ -41,7 +42,7 @@ function sourceTokens(source) {
     let count = 0, end = 0;
     try {
         for (let token = reader.getToken(); token.type !== acorn.tokTypes.eof; token = reader.getToken()) {
-            count++;
+            if (token.end > token.start) count++;
             end = token.end;
         }
     } catch (e) { return count + source.length - end; }
