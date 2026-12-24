@@ -179,6 +179,10 @@ const FINDING_CODES = Object.freeze({
     // Mode B DISPENSER sub-commands (indexer src/actions/dispenser/): a probe carries
     // no outputs, so it reports the total owed per oracle instead of a verdict.
     DRYRUN_ORACLE_FEES_OWED:    'DRYRUN_ORACLE_FEES_OWED',
+    // Outputs a batch's dry run assumed rather than checked: the commands' summed
+    // native-coin fee, and the coin each COINPAY command pays, per payee.
+    DRYRUN_NATIVE_FEE_OWED:     'DRYRUN_NATIVE_FEE_OWED',
+    DRYRUN_COIN_PAYMENTS_OWED:  'DRYRUN_COIN_PAYMENTS_OWED',
     // Certified Tier-2 (error-capable; §4.4 error column verbatim)
     PARSE_INVALID:       'PARSE_INVALID',
     VALIDATOR_SEMANTICS: 'VALIDATOR_SEMANTICS',

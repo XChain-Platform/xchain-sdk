@@ -166,6 +166,8 @@ function packageSurfaceTests() {
         assert.match(readme, /\*\*32 ACTION types\*\*/);
         assert.match(readme, /All 32 ACTION types/);
         assert.match(readme, /sdk\.connect\.signAction\(\)/);
+        assert.match(readme, /stakeToContract\(\{[\s\S]*?\}, enc, opts, STAKER_SIGNING_SEED_HEX\)/);
+        assert.match(readme, /delegateForContract\(\{[\s\S]*?\}, enc, opts, NEW_STAKER_SIGNING_SEED_HEX\)/);
         assert.match(changelog, /sdk\.connect\.signAction/);
     });
 }

@@ -214,7 +214,22 @@ function classifyQuote(quote) {
         // Per-oracle totals the arbiter discloses instead of judging.
         oracleFeesOwed: (quote.oracleFeesOwed && typeof quote.oracleFeesOwed === 'object'
             && !Array.isArray(quote.oracleFeesOwed)) ? quote.oracleFeesOwed : null,
+        // Outputs the arbiter assumed the transaction carries, null when none is owed.
+        nativeFeeOwed: isOwedAmount(quote.nativeFeeOwed) ? quote.nativeFeeOwed : null,
+        coinPaymentsOwed: normalizeCoinPayments(quote.coinPaymentsOwed),
     };
+}
+
+// The arbiter sends owed amounts as decimal strings, and '0' when nothing is owed.
+function isOwedAmount(value) {
+    return typeof value === 'string' && /^\d+(\.\d+)?$/.test(value) && /[1-9]/.test(value);
+}
+
+// Keep only the payees with a readable amount owed, or null when there are none.
+function normalizeCoinPayments(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const owed = Object.entries(raw).filter(([, amount]) => isOwedAmount(amount));
+    return owed.length ? Object.fromEntries(owed) : null;
 }
 
 /*

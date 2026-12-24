@@ -26,7 +26,7 @@ const {
     pushSubCommandFindings,
 } = tier1Findings;
 const TIER1_SOURCE = path.join(__dirname, '..', '..', '..', '..', 'src', 'preflight', 'index', 'tier1_findings.js');
-const TIER1_CODE_DIGEST = '77240d477e1b0791ea46edafc3e0bdcd2edc1e95564e9ae32dfa6aca1263acba';
+const TIER1_CODE_DIGEST = '9d130f1388d1441f0733ee7f3bcff0a6e94caa9dbbf8ee5b87cf46386f2b5291';
 
 function commentBlocks(source) {
     const comments = [];

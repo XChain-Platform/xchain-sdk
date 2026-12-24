@@ -102,6 +102,28 @@ function applyTier1(findings, tier1, parsed) {
     return findings;
 }
 
+// Whether the dry run accepted commands on the strength of outputs it never saw.
+function owesOutputs(tier1) {
+    return !!(tier1.nativeFeeOwed || tier1.coinPaymentsOwed || tier1.oracleFeesOwed);
+}
+
+// Name the native fee and COINPAY outputs the dry run assumed. Info only: they
+// state what the transaction must carry and never move the verdict.
+function pushOwedOutputFindings(findings, tier1) {
+    if (tier1.nativeFeeOwed)
+        findings.push({ code: FINDING_CODES.DRYRUN_NATIVE_FEE_OWED, severity: 'info',
+            source: 'dryrun',
+            message: `The batch's commands together owe ${tier1.nativeFeeOwed} in native-coin fees;`
+                + ' the fee output must cover the total.',
+            data: { nativeFeeOwed: tier1.nativeFeeOwed } });
+    if (tier1.coinPaymentsOwed)
+        findings.push({ code: FINDING_CODES.DRYRUN_COIN_PAYMENTS_OWED, severity: 'info',
+            source: 'dryrun',
+            message: 'COINPAY commands were judged as if paid in full; the transaction must carry '
+                + Object.entries(tier1.coinPaymentsOwed).map(([a, v]) => `${v} to ${a}`).join(', ') + '.',
+            data: { coinPaymentsOwed: tier1.coinPaymentsOwed } });
+}
+
 // The valid-verdict branch of applyTier1: disclose the approval, then demote
 // the Tier-2 client errors it outranks.
 function applyValidVerdict(findings, tier1, parsed) {
@@ -112,7 +134,10 @@ function applyValidVerdict(findings, tier1, parsed) {
     findings.push({ code: FINDING_CODES.DRYRUN_VALID, severity: 'info', source: 'dryrun',
         message: cls
             ? (cls.allValid
-                ? `The network dry-run accepted this batch and all ${tier1.subCommands.length} of its commands.`
+                ? (owesOutputs(tier1)
+                    ? `The network dry-run accepted this batch and all ${tier1.subCommands.length} commands,`
+                      + ' assuming the transaction carries the fee and payment outputs disclosed below.'
+                    : `The network dry-run accepted this batch and all ${tier1.subCommands.length} of its commands.`)
                 : 'The network dry-run accepted this batch transaction, but NOT every command in it'
                   + ` (${cls.valid.size} of ${tier1.subCommands.length} accepted); see the per-command findings.`)
             : 'The network dry-run accepted this action.',
@@ -124,6 +149,7 @@ function applyValidVerdict(findings, tier1, parsed) {
                 + Object.entries(tier1.oracleFeesOwed).map(([a, v]) => `${v} to ${a}`).join(', ')
                 + '. Size those outputs yourself; the dry-run has no outputs to check them against.',
             data: { oracleFeesOwed: tier1.oracleFeesOwed } });
+    pushOwedOutputFindings(findings, tier1);
     for (const f of findings) {
         if (f.severity === 'error' && f.source === 'client') {
             // Older indexers may lack halt-class rules, so a valid dry-run cannot vouch for
