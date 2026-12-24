@@ -48,7 +48,7 @@
     "acorn": "8.16.0",
     "acorn-walk": "8.3.5",
     "astring": "1.9.0",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "bip174": "3.0.1",
     "bitcoinjs-lib": "7.0.5",
     "cors": "^2.8.6",
@@ -90,7 +90,7 @@
   "overrides": {
     "follow-redirects": "^1.16.1",
     "brace-expansion": "^5.0.9",
-    "minimatch": "^11.0.9",
+    "minimatch": "^11.0.10",
     "glob": "^14.0.6",
     "fast-uri": "^3.1.7",
     "ip-address": "^10.3.1",
@@ -100,7 +100,7 @@
     "js-yaml": "^4.3.1",
     "form-data": "^4.0.6",
     "shell-quote": "^1.9.0",
-    "hono": "^4.13.5",
+    "hono": "^4.13.26",
     "cross-spawn": "^7.1.2"
   },
   "scripts": {
