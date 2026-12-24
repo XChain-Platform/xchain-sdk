@@ -36,6 +36,10 @@
 const walk = require('acorn-walk');
 const { astIdent, astLiteral, gasOp } = require('./ast_builders.js');
 
+// Text a number prints as. A store under it in a typed array converts its value, in range
+// or not.
+const isNumberText = (key) => key === '-0' || String(Number(key)) === key;
+
 // A computed key that can name an array index or length: anything except a string
 // literal that is neither.
 function mayGrow(member) {
@@ -43,17 +47,18 @@ function mayGrow(member) {
     const p = member.property;
     if (p.type !== 'Literal') return true;
     if (typeof p.value !== 'string') return true;
-    return p.value === 'length' || p.value === 'prototype' || /^(0|[1-9][0-9]{0,9})$/.test(p.value);
+    return p.value === 'length' || p.value === 'prototype' || isNumberText(p.value);
 }
 
 function isPlainMember(node) {
     return node && node.type === 'MemberExpression' && !node.optional && node.object.type !== 'Super';
 }
 
-// A named key whose value the harness has to see: a length, or the prototype new objects take.
+// A named key whose value the harness has to see: a length, the prototype new objects take,
+// or a name that is a number's text.
 function isSizedName(member) {
     return !member.computed && member.property.type === 'Identifier' &&
-        (member.property.name === 'length' || member.property.name === 'prototype');
+        (member.property.name === 'length' || member.property.name === 'prototype' || isNumberText(member.property.name));
 }
 
 function isArgumentsKey(member) {
