@@ -97,6 +97,16 @@ const MATH_WORK_GAS = Object.freeze({ sqrt: 300, pow: 900, log: 300, log2: 900, 
 // giving an object that exists another prototype, which can join two chains into one.
 const CHAIN_MAX = 32;
 const CHAIN_MOVES_MAX = 64;
+// The source of a contract, paid by every run before it is linted and metered, whether or not
+// this host still has the result (source_price.js). Both take their time by the token: 17 to 26
+// microseconds each for a contract in use on x86-64, and up to 59 for the dearest found, whose
+// tokens are a character or two long. A source with as many tokens as a contract in use can need pays
+// one gas for SOURCE_TOKENS_PER_GAS; each token past that pays SOURCE_TOKEN_GAS more, close to
+// what the same time costs a running contract. The most tokens a source can have cost 835,584,
+// which leaves a contract stored before the rule room to run.
+const SOURCE_TOKENS_PER_GAS = 16;
+const SOURCE_TOKENS_ORDINARY = 6144;
+const SOURCE_TOKEN_GAS = 14;
 
 module.exports = {
     ALLOCATION_BASE_GAS, ALLOCATION_SLOT_GAS, CLOSURE_GAS, FUNCTION_GAS, REGEXP_CHAR_GAS, CLASS_GAS, PROPERTY_GAS,
@@ -105,4 +115,5 @@ module.exports = {
     ALLOCATION_HEAP_LIMIT_MB, ALLOCATION_SYNTAX_REFUSAL_GAS,
     WORK_PER_GAS, LOOKUP_WORK, BUCKET_WORK, ENTRY_WORK, SEARCH_STOP_WORK, REMAINDER_WORK, SORT_FREE_CHARS, BLOCK_WORK_PER_GAS, HELPER_WORK, CALL_WORK,
     CHAIN_WALK_WORK, MEMBER_WORK, NODE_WORK, SCAN_CALL_WORK, SCAN_TRY_WORK, SCAN_ITERATOR_WORK, EQUAL_CHARS_PER_WORK, ERROR_CHARS_PER_GAS, MATH_WORK_GAS, CHAIN_MAX, CHAIN_MOVES_MAX,
+    SOURCE_TOKENS_PER_GAS, SOURCE_TOKENS_ORDINARY, SOURCE_TOKEN_GAS,
 };

@@ -51,6 +51,7 @@ const {
 // (the parity-guarded SDK copy) so the two SDK entry points cannot diverge.
 const { MAX_CODE_SIZE } = require('../protocol/validator.js');
 const { meteredSizeFinding } = require('./metered_size_preflight.js');
+const { sourceGas } = require('./metering/source_price.js');
 const { installMethods } = require('../utils/install_methods.js');
 
 class ContractUtils {
@@ -135,8 +136,9 @@ class ContractUtils {
         return (code.match(/\bfor\s*\([^;{)]*;/g) || []).length;
     }
 
-    // Heuristic gas limit suggestion based on code size and complexity
-    suggestGasLimit(sourceCode) {
+    // Heuristic gas limit suggestion based on code size and complexity. With
+    // opts.allocationMeter it includes what every run pays for its source under that meter.
+    suggestGasLimit(sourceCode, opts = {}) {
         let code = String(sourceCode);
         let bytes = Buffer.byteLength(code, 'utf8');
 
@@ -162,7 +164,8 @@ class ContractUtils {
 
         let complexity = ((loops + forLoops) * 20000) + (functions * 5000) + (emits * 5000) + (stateOps * 2000);
 
-        let suggested = base + perByte + complexity;
+        let source = opts && opts.allocationMeter ? sourceGas(code) : 0;
+        let suggested = base + perByte + complexity + source;
 
         // Round up to nearest 10000
         suggested = Math.ceil(suggested / 10000) * 10000;
@@ -172,7 +175,7 @@ class ContractUtils {
 
         let rationale = bytes + ' bytes, ' + functions + ' functions, ' + loops + ' loops (' +
             forLoops + ' indexed for, charged 2x/iteration), ' +
-            emits + ' emit calls, ' + stateOps + ' state ops';
+            emits + ' emit calls, ' + stateOps + ' state ops' + (source ? ', ' + source + ' gas for the source' : '');
 
         return { suggested, rationale };
     }

@@ -1274,8 +1274,11 @@ export declare class ContractUtils {
     checkExportedMeta(sourceCode: string): ContractMetaCheck;
     /** Check if contract source is within the 64KB size limit */
     checkCodeSize(sourceCode: string): CodeSizeResult;
-    /** Heuristic gas limit suggestion based on code complexity */
-    suggestGasLimit(sourceCode: string): GasEstimate;
+    /**
+     * Heuristic gas limit suggestion based on code complexity. With allocationMeter it
+     * includes what every run pays for its source where VM_ALLOCATION_METER is active.
+     */
+    suggestGasLimit(sourceCode: string, opts?: { allocationMeter?: boolean }): GasEstimate;
 }
 
 

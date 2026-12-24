@@ -32,6 +32,7 @@ const { SDKContractError } = require('../utils/errors.js');
 const { lintSource } = require('../contract/lint-core.js');
 const { allocationSyntaxFinding, ALLOCATION_SYNTAX_RULE, ALLOCATION_SYNTAX_REFUSAL } = require('../contract/allocation_syntax_preflight.js');
 const { meteredSizeFinding } = require('../contract/metered_size_preflight.js');
+const { sourcePriceFinding } = require('../contract/source_price_preflight.js');
 const { deployHeight, deployRules, ruleAt, SYNTAX_RULE, SIZE_RULE } = require('../contract/deploy_height.js');
 const CONTRACT_SOURCES = require('../contract/templates.js');
 const chunkHelper = require('../contract/chunk_helper.js');
@@ -76,6 +77,8 @@ module.exports = {
             enforce: !!(opts && opts.enforceMeteredSize),
         });
         if (size) (size.severity === 'error' ? errors : warnings).push(size);
+        const price = opts && opts.allocationMeter ? sourcePriceFinding(code) : null;
+        if (price) warnings.push(price);
         return { valid: errors.length === 0, errors, warnings, authoritative: false };
     },
 
