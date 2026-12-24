@@ -19,6 +19,10 @@ const { meterCode } = require('../../../../src/contract/metering.js');
 const { maxMeteredChars, ALLOCATION_METERED_CHARS } = require('../../../../src/contract/metering/size_limit.js');
 const { meteredSizeFinding, DEFAULT_HEAP_LIMIT_MB } = require('../../../../src/contract/metered_size_preflight.js');
 const { ACTIVATION_MIRRORS } = require('../../../../src/preflight/activation.js');
+const PUBLIC_GATES = Object.freeze({
+    'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
+    'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
+});
 
 const wrap = (body) => 'module.exports=function(){var a,b,c;return 1;' + body + '};';
 function nested(open, close, depth, unit, bytes) {
@@ -46,10 +50,10 @@ const newestMetering = Object.freeze({
     meterAllocations: false,
 });
 
-function sdkOn(network) {
+function sdkOn(network, coin = null) {
     const sdk = Object.create(contracts);
     sdk.config = { network };
-    sdk.explorer = { coin: null };
+    sdk.explorer = { coin };
     sdk.contracts = {
         decode: (source) => source,
         checkExportedMeta: () => ({ advisories: [], error: null }),
@@ -78,30 +82,39 @@ function edge(limit, depth, metering) {
     return { at, over };
 }
 
+function surfacesAtEveryBoundary() {
+    assert.strictEqual(sdkOn('mainnet').meteredSizeLimitEnforced(), false);
+    assert.strictEqual(sdkOn('bitcoin-mainnet').meteredSizeLimitEnforced(), false);
+    const sdk = sdkOn('regtest');
+    assert.strictEqual(sdk.meteredSizeLimitEnforced(), true);
+    assert.throws(() => sdk.preflightContractLint({ CODE: OVERSIZE.FUNCTIONS_64K }), (e) => {
+        assert.strictEqual(e.code, 'CONTRACT_LINT_FAILED');
+        assert.match(e.message, /contract too large to run once metered/);
+        return true;
+    });
+    for (const [key, height] of Object.entries(PUBLIC_GATES)) {
+        const [coin, plane] = key.split(':');
+        const name = { BTC: 'bitcoin', LTC: 'litecoin', DOGE: 'dogecoin' }[coin] + '-' + plane;
+        const live = sdkOn(name, (plane === 'testnet' ? 'T' : '') + coin);
+        assert.strictEqual(live.meteredSizeLimitEnforced(height - 1), false, key + ' below');
+        assert.strictEqual(live.meteredSizeLimitEnforced(height), true, key + ' at');
+    }
+}
+
 describe('contract metered-size pre-flight', function () {
     this.timeout(60000);
 
-    it('mirrors the VM and indexer row: live networks unarmed, regtest active from genesis', function () {
+    it('mirrors the VM and indexer v1.0.13 heights with fail-closed plane fallbacks', function () {
         const row = ACTIVATION_MIRRORS.VM_METERED_SIZE_LIMIT;
         assert.strictEqual(row.key, 'metered_size_limit_heights.METERED_SIZE_LIMIT_ACTIVATION');
         assert.strictEqual(row.unit, 'height');
-        for (const [key, value] of Object.entries(row.table))
-            assert.strictEqual(value, key === 'regtest' ? 0 : 'UNARMED', key);
+        assert.deepStrictEqual(row.table, Object.assign({ mainnet: 'UNARMED' }, PUBLIC_GATES,
+            { testnet: 'UNARMED', regtest: 0 }));
     });
 
-    it('resolves the network row in deploy pre-flight and surfaces the VM error on regtest', function () {
-        assert.strictEqual(sdkOn('mainnet').meteredSizeLimitEnforced(), false);
-        assert.strictEqual(sdkOn('bitcoin-mainnet').meteredSizeLimitEnforced(), false);
-        const sdk = sdkOn('regtest');
-        assert.strictEqual(sdk.meteredSizeLimitEnforced(), true);
-        assert.throws(() => sdk.preflightContractLint({ CODE: OVERSIZE.FUNCTIONS_64K }), (e) => {
-            assert.strictEqual(e.code, 'CONTRACT_LINT_FAILED');
-            assert.match(e.message, /contract too large to run once metered/);
-            return true;
-        });
-    });
+    it('surfaces the VM error on regtest and at every public boundary', surfacesAtEveryBoundary);
 
-    it('warns for all five recorded failures while the public-network row is unarmed', function () {
+    it('warns for all five recorded failures when enforcement is not selected', function () {
         for (const [name, code] of Object.entries(OVERSIZE)) {
             const verdict = contracts.validateContract(code);
             assert.strictEqual(verdict.valid, true, name);

@@ -25,13 +25,17 @@ const ACTIVATION = path.join(SRC, 'preflight/activation.js');
 const READERS = ['contract/deploy_height.js', 'XChainSDK/contracts_and_sessions.js'].map((f) => path.join(SRC, f));
 const KEYS = { meter: 'vm_allocation_meter_activation.', size: 'metered_size_limit_heights.' };
 
-// The source of activation.js with a mainnet Bitcoin height in the named rows.
+// The source of activation.js with isolated mainnet Bitcoin heights in the two deploy rows.
 function armedSource(heights) {
     let text = fs.readFileSync(ACTIVATION, 'utf8');
-    for (const [rule, height] of Object.entries(heights)) {
+    for (const rule of Object.keys(KEYS)) {
+        const height = Object.prototype.hasOwnProperty.call(heights, rule) ? heights[rule] : 'UNARMED';
         const at = text.indexOf("key: '" + KEYS[rule]);
         assert.ok(at > 0, 'no row for ' + rule);
-        text = text.slice(0, at) + text.slice(at).replace("'BTC:mainnet': 'UNARMED'", "'BTC:mainnet': " + height);
+        const value = height === 'UNARMED' ? "'UNARMED'" : String(height);
+        text = text.slice(0, at) + text.slice(at).replace(
+            /'BTC:mainnet': (?:'UNARMED'|"UNARMED"|[0-9]+)/,
+            "'BTC:mainnet': " + value);
     }
     return text;
 }

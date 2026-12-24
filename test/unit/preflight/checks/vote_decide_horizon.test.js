@@ -10,16 +10,17 @@ const { mockSdk } = require('../helpers/mock.js');
 
 const HEIGHT = 200000;
 const CHAINS = Object.freeze({
-    BTC: Object.freeze({ name: 'bitcoin', limit: 12960 }),
-    LTC: Object.freeze({ name: 'litecoin', limit: 51840 }),
-    DOGE: Object.freeze({ name: 'dogecoin', limit: 129600 }),
+    BTC: Object.freeze({ name: 'bitcoin', limit: 12960, mainnet: 982200, testnet: 168720 }),
+    LTC: Object.freeze({ name: 'litecoin', limit: 51840, mainnet: 3238700, testnet: 5175540 }),
+    DOGE: Object.freeze({ name: 'dogecoin', limit: 129600, mainnet: 6519700, testnet: 68215100 }),
 });
 const LIMITS_SOURCE = path.resolve(__dirname, '../../../../../xchain-indexer/src/config/message_limits.js');
 const verdict = (limit) => `invalid: END_BLOCK (more than ${limit} blocks ahead with DECIDE_THRESHOLD)`;
 
-async function report(endBlock, { coin = 'BTC', plane = 'regtest', decide = '0.5', noHeight = false } = {}) {
+async function report(endBlock, { coin = 'BTC', plane = 'regtest', decide = '0.5', noHeight = false,
+    height = HEIGHT } = {}) {
     const quote = { feeExempt: true };
-    if (!noHeight) quote.blockIndex = HEIGHT;
+    if (!noHeight) quote.blockIndex = height;
     const sdk = mockSdk({ network: CHAINS[coin].name + '-' + plane, explorerSpec: { getFeeQuote: () => quote } });
     sdk.explorer.coin = { mainnet: '', testnet: 'T', regtest: 'R' }[plane] + coin;
     const wire = ['VOTE', 0, 'GOV', endBlock, 'YES,NO', '', '', '', '', '', '', decide].join('|');
@@ -38,9 +39,14 @@ describe('pre-flight VOTE early-close length refusal', function () {
             expect(found[0].message).to.include(verdict(limit));
         });
 
-        it(`${coin} raises no refusal on mainnet or testnet, where the gate is unarmed`, async function () {
-            for (const plane of ['mainnet', 'testnet'])
-                expect(refusals(await report(HEIGHT + limit * 100, { coin, plane })), plane).to.deep.equal([]);
+        it(`${coin} accepts below each public gate and refuses at it`, async function () {
+            for (const plane of ['mainnet', 'testnet']) {
+                const gate = CHAINS[coin][plane];
+                expect(refusals(await report(gate + limit + 1, { coin, plane, height: gate - 1 })),
+                    plane + ' below').to.deep.equal([]);
+                expect(refusals(await report(gate + limit + 1, { coin, plane, height: gate })),
+                    plane + ' at').to.have.length(1);
+            }
         });
     }
 

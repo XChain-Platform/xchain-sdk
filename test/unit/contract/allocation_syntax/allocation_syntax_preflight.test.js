@@ -22,6 +22,10 @@ const { ALLOCATION_SYNTAX_REFUSAL: TABLE_REFUSAL } = require('../../../../src/co
 const { ACTIVATION_MIRRORS } = require('../../../../src/preflight/activation.js');
 const CONTRACT_SOURCES = require('../../../../src/contract/templates.js');
 const ContractUtils = require('../../../../src/contract/utils.js');
+const PUBLIC_GATES = Object.freeze({
+    'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
+    'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
+});
 
 const META = 'meta:{name:"probe",description:"allocation syntax probe",version:"1.0.0"}';
 const wrap = (body) => 'module.exports={' + META + ',run:function(){' + body + '}};';
@@ -45,10 +49,10 @@ const ACCEPTED = {
 };
 
 // A stand-in SDK: the pre-flight reads only config.network, explorer.coin and contracts.decode.
-function sdkOn(network) {
+function sdkOn(network, coin = null) {
     const sdk = Object.create(contracts);
     sdk.config = { network };
-    sdk.explorer = { coin: null };
+    sdk.explorer = { coin };
     sdk.contracts = { decode: (s) => s, checkExportedMeta: () => ({ advisories: [], error: null }),
         getExportedMethodNames: () => [] };
     return sdk;
@@ -123,12 +127,12 @@ function warningCases() {
 }
 
 function activationGateCases() {
-    it('mirrors the indexer gate row: unarmed on mainnet and testnet, active from regtest genesis', function () {
+    it('mirrors the indexer v1.0.13 heights and keeps unidentified planes fail-closed', function () {
         const row = ACTIVATION_MIRRORS.VM_ALLOCATION_METER;
         assert.strictEqual(row.key, 'vm_allocation_meter_activation.VM_ALLOCATION_METER_ACTIVATION');
         assert.strictEqual(row.unit, 'height');
-        for (const [k, v] of Object.entries(row.table))
-            assert.strictEqual(v, k === 'regtest' ? 0 : 'UNARMED', k);
+        assert.deepStrictEqual(row.table, Object.assign({ mainnet: 'UNARMED' }, PUBLIC_GATES,
+            { testnet: 'UNARMED', regtest: 0 }));
     });
 
     it('blocks a refused deploy on regtest with the chain verdict', function () {
@@ -145,12 +149,17 @@ function activationGateCases() {
         }
     });
 
-    it('lets the same deploy through on mainnet and testnet, where the gate is unarmed', function () {
+    it('accepts below each public gate and refuses at it', function () {
         const code = REFUSED['member as an object pattern leaf'];
-        for (const network of ['mainnet', 'testnet', 'bitcoin-mainnet', 'litecoin-testnet', 'dogecoin-mainnet']) {
-            const sdk = sdkOn(network);
-            assert.strictEqual(sdk.allocationSyntaxEnforced(), false, network);
-            assert.doesNotThrow(() => sdk.preflightContractLint({ CODE: code }), network);
+        for (const [key, height] of Object.entries(PUBLIC_GATES)) {
+            const [coin, plane] = key.split(':');
+            const name = { BTC: 'bitcoin', LTC: 'litecoin', DOGE: 'dogecoin' }[coin] + '-' + plane;
+            const sdk = sdkOn(name, (plane === 'testnet' ? 'T' : '') + coin);
+            assert.strictEqual(sdk.allocationSyntaxEnforced(height - 1), false, key + ' below');
+            assert.doesNotThrow(() => sdk.preflightContractLint({ CODE: code }, 'block', height - 1), key + ' below');
+            assert.strictEqual(sdk.allocationSyntaxEnforced(height), true, key + ' at');
+            assert.throws(() => sdk.preflightContractLint({ CODE: code }, 'block', height),
+                (e) => e.code === 'CONTRACT_LINT_FAILED', key + ' at');
         }
     });
 
