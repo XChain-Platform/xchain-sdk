@@ -4632,13 +4632,17 @@ already stored, so it has no client check. CLIENT CHECK MOVES.
 
 ### 2026-12-24 - v1.0.13 public-network gate arming
 
-The v1.0.13 release arms every previously pending protocol gate on the supported public chains.
+The v1.0.13 release arms the previously pending protocol gates on the supported public chains,
+apart from the operator-held gates listed below.
 Height gates activate on mainnet at BTC 982200, LTC 3238700 and DOGE 6519700, and on testnet at
 BTC 168720, LTC 5175540 and DOGE 68215100. Time gates and the
 `ADDRESS_CONTROLLER_FULL_CONTROL`, `GATEWAY_OWN_KEY` and `ATTEST_REQUEST_BYTES` instants activate
-at 1798588800 on mainnet and 1798372800 on testnet. `LAUNCH_VALIDATOR_SET_LIFT_HEIGHT` uses the
-later mainnet heights BTC 982500, LTC 3239840 and DOGE 6522580, while its testnet values remain 0.
-`ATTEST_CHAIN_RESPONSE_ACTIVATION` was already armed on BTC testnet at 166300 and keeps that height.
+at 1798588800 on mainnet and 1798372800 on testnet. `LAUNCH_VALIDATOR_SET_LIFT_HEIGHT` stays
+unarmed on mainnet and keeps its existing testnet values, leaving only the five launch validators
+and no lift date. `ATTEST_CHAIN_RESPONSE_ACTIVATION` stays unarmed on mainnet and remains armed only
+on BTC testnet at 166300. `ANCHOR_STABLE_DUE_ACTIVATION` and
+`ANCHOR_SUPERSESSION_MARKER_ACTIVATION` stay unarmed on both public networks. The hub-only
+`PROVISIONAL_BUNDLE_FLOOR_ACTIVATION` also stays unarmed on both public networks.
 
 The SDK activation mirrors for `SEND_REQUIRED_FIELDS`, `SWAP_POSITIVE_BALANCE_AMOUNTS`,
 `VOTE_DECIDE_HORIZON`, `VM_ALLOCATION_METER` and `VM_METERED_SIZE_LIMIT` carry those exact public
