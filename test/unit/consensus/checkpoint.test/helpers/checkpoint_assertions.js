@@ -15,15 +15,6 @@ const gateRegistry = require('../../../../../src/consensus/gate_registry.js');
 const CHECKPOINT_SUPERSEDE_KEY =
     'checkpoint_supersede_activation.CHECKPOINT_SUPERSEDE_ACTIVATION';
 
-function canonicalCheckpointForVectors(Checkpoint, cp) {
-    if (cp.network !== 'mainnet' || cp.supersedes_from === undefined)
-        return Checkpoint.canonicalCheckpoint(cp);
-    const activation = gateRegistry.get(CHECKPOINT_SUPERSEDE_KEY)['BTC:testnet'];
-    return Checkpoint.canonicalCheckpoint(Object.assign({}, cp, {
-        network: 'testnet', snapshot_block: activation - 1
-    }));
-}
-
 function assertCanonicalCheckpoint(Checkpoint, checkpoint) {
     assert.strictEqual(gateRegistry.activeAt(
         CHECKPOINT_SUPERSEDE_KEY, 'mainnet', 'BTC', 0, null), true);
@@ -31,7 +22,7 @@ function assertCanonicalCheckpoint(Checkpoint, checkpoint) {
         Checkpoint.canonicalCheckpoint(checkpoint),
         'XCHECKPOINT|BTC|mainnet|900123|' + 'ab'.repeat(32) + '|' + 'cd'.repeat(32) +
         '|' + 'ef'.repeat(32) + '|' + '01'.repeat(32) + '|417|900120');
-    assertCheckpointVectors((cp) => canonicalCheckpointForVectors(Checkpoint, cp));
+    assertCheckpointVectors(Checkpoint.canonicalCheckpoint);
 }
 
 function assertCheckpointVectors(canonicalCheckpoint) {
