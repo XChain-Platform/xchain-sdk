@@ -161,6 +161,20 @@ describe('LifecycleManager submitAction(): native-coin fee output', function () 
         assert.deepStrictEqual(request.customOutputs, [FEE_OUTPUT]);
     });
 
+    it('removes a stale fee output when the fresh exact quote requires zero', async function () {
+        let request;
+        const quote = { ...GOOD_QUOTE, requiredFeeSats: 0, requiredFeeSatsExact: '0' };
+        const sdk = sdkForQuote(quote, async (params) => {
+            request = params;
+            throw new Error('stop after createTx');
+        });
+        const other = { address: 'other', value: 7 };
+
+        await stoppedSubmit(sdk, { customOutputs: [FEE_OUTPUT, other] });
+
+        assert.deepStrictEqual(request.customOutputs, [other]);
+    });
+
     it('honours a workflow-level native-fee opt-out', async function () {
         let request;
         const sdk = sdkForQuote(GOOD_QUOTE, async (params) => {

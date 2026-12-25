@@ -2047,7 +2047,7 @@ export declare class XChainSDK {
      */
     /** The native-coin fee outputs to append to a transaction for this action; empty when no native fee applies. Uses `opts.source` to price the action. */
     nativeFeeOutputs(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number; payFeeInNativeCoin?: boolean; maxNativeFeeSats?: number | bigint | string }): Promise<CustomOutput[]>;
-    quoteNativeFee(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number }): Promise<NativeFeeQuote>;
+    quoteNativeFee(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number; feeMode?: 'native' | 'xchain' }): Promise<NativeFeeQuote>;
 
     /** Ping the encoder service. Returns the RPC result. */
     pingEncoder(): Promise<any>;

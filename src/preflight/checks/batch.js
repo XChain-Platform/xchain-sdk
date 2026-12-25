@@ -214,6 +214,7 @@ async function runCommandChecks(ctx, cmd, i, baseDeltas, projected, unprojectabl
     child.parsed = cmd;
     child.params = cmd.params || {};
     child.commandIndex = i;
+    child.batchActionString = ctx.parsed.actionString;
     child.localDeltas = baseDeltas.concat(projected);
     const findingsBefore = ctx.findings.length;
     // A halt-class field halts the indexer inside a batch exactly as it does alone.

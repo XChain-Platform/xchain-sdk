@@ -248,7 +248,8 @@ async function runPreflight(sdk, actionData, opts = {}) {
     const report = await sdk._preflightCoalescer.run({
         chainId: chain, actionString: identity, source: opts.source,
         localDeltas: opts.localDeltas,
-        mode, feeMode: opts.feeMode, encoding: opts.encoding, timeoutMs,
+        mode, feeMode: opts.feeMode, feeOutputSats: opts.feeOutputSats,
+        encoding: opts.encoding, timeoutMs,
         signal: opts.signal, bypass: opts.bypassCache === true || identity === null,
     }, producer);
 
@@ -288,7 +289,7 @@ async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
     const ctx = new CheckContext({
         sdk, parsed, source: opts.source, mode,
         signal: opts.signal, timeoutMs, deadlineAt, localDeltas: opts.localDeltas,
-        feeMode: opts.feeMode,
+        feeMode: opts.feeMode, feeOutputSats: opts.feeOutputSats,
     });
     ctx.targetHeight = targetHeight;
 

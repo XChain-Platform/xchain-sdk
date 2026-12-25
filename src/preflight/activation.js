@@ -178,6 +178,16 @@ const ACTIVATION_MIRRORS = Object.freeze({
             regtest: 0,
         }),
     }),
+    // Native-paid EXECUTE starts buying a bounded gas budget from its fee output here.
+    // The quote/compose path and the BATCH contract-gas pre-flight both read this row.
+    EXECUTE_NATIVE_METERED_GAS: Object.freeze({
+        key: 'execute_native_metered_gas_activation.EXECUTE_NATIVE_METERED_GAS_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 0, 'BTC:testnet': 168980, 'LTC:testnet': 5176000,
+            'DOGE:testnet': 68218100, testnet: 'UNARMED', regtest: 'UNPINNED',
+        }),
+    }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
     // (xchain-indexer src/db/dispensers/dispense_matching.js findMatchingDispensers).
     DISPENSE_CANCELLING_MATCH: Object.freeze({

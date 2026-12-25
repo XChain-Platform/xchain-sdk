@@ -9,6 +9,7 @@ const { FINDING_CODES } = require('../constants.js');
 const { resolveSdkNetwork } = require('../sdk_network.js');
 const { CONTRACT_ECMA_VERSION, findModuleExports } = require('../../contract/abi-core.js');
 const { checkMisc } = require('./misc.js');
+const { checkExecuteNativeGas } = require('./execute_native_gas.js');
 
 const REFUSAL = 'Attestation requests are answered only for contracts on Bitcoin. '
     + 'This call would use gas and get no answer.';
@@ -149,6 +150,7 @@ async function sourceFallback(ctx, contractIndex, method, why) {
 }
 
 async function checkExecuteAttestation(ctx) {
+    await checkExecuteNativeGas(ctx);
     const plane = unsupportedPlane(ctx);
     if (!plane) return checkMisc(ctx);
 
