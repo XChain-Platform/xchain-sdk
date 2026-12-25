@@ -183,6 +183,8 @@ const FINDING_CODES = Object.freeze({
     // native-coin fee, and the coin each COINPAY command pays, per payee.
     DRYRUN_NATIVE_FEE_OWED:     'DRYRUN_NATIVE_FEE_OWED',
     DRYRUN_COIN_PAYMENTS_OWED:  'DRYRUN_COIN_PAYMENTS_OWED',
+    // SDK safety policy, not a consensus refusal.
+    ATTESTATION_BITCOIN_ONLY: 'ATTESTATION_BITCOIN_ONLY',
     // Certified Tier-2 (error-capable; §4.4 error column verbatim)
     PARSE_INVALID:       'PARSE_INVALID',
     VALIDATOR_SEMANTICS: 'VALIDATOR_SEMANTICS',

@@ -63,7 +63,7 @@ describe('ExplorerClient', function () {
             'getMarkets', 'getMarket', 'getMarketHistory', 'getMarketOrders', 'getOrderbook',
             'getStatus', 'getMempool', 'getNetwork', 'search'
         ];
-        for (let method of methods) {
+        for (const method of methods) {
             it('has ' + method + '()', function () {
                 expect(client[method]).to.be.a('function');
             });
@@ -71,9 +71,9 @@ describe('ExplorerClient', function () {
 
         it('has 135 public methods', function () {
             // Keep the pinned title while counting getFeeQuoteExact and getDeployChunkGroup.
-            let publicMethods = Object.getOwnPropertyNames(Object.getPrototypeOf(client))
+            const publicMethods = Object.getOwnPropertyNames(Object.getPrototypeOf(client))
                 .filter(m => !m.startsWith('_') && m !== 'constructor');
-            expect(publicMethods).to.have.length(137);
+            expect(publicMethods).to.have.length(138);
         });
 
     });

@@ -38,6 +38,7 @@ const airdropChecks   = require('./airdrop.js');
 const dividendChecks  = require('./dividend.js');
 const batchChecks     = require('./batch.js');
 const miscChecks      = require('./misc.js');
+const executeAttestationChecks = require('./execute_attestation.js');
 
 const DISPATCH = {
     SEND:      sendChecks.checkSend,
@@ -50,6 +51,7 @@ const DISPATCH = {
     SWAP:      tradingChecks.checkSwap,
     AIRDROP:   airdropChecks.checkAirdrop,
     DIVIDEND:  dividendChecks.checkDividend,
+    EXECUTE:   executeAttestationChecks.checkExecuteAttestation,
     BATCH:     batchChecks.checkBatch,
 };
 

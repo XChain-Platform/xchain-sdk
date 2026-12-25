@@ -1947,7 +1947,7 @@
       "pre-flight unreadable balance amounts treats token amount null as unverified",
       "pre-flight unreadable balance amounts treats token amount undefined as unverified"
     ],
-    "3876d357ce742a30": [
+    "753b8d9c43ff3807": [
       "ExplorerClient public methods has 135 public methods",
       "ExplorerClient public methods has findToken()",
       "ExplorerClient public methods has getAction()",
@@ -9222,6 +9222,25 @@
       "ActionWaiter contract state gate over a paged listing resolves when the watched key sorts past the first page",
       "ActionWaiter contract state gate over a paged listing spaces the polls of a multi-request read by the requests it spent"
     ],
+    "784e79cfa068c2ff": [
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts does not warn when another exported method asks but this one does not",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts keeps the regtest venue open on dogecoin-regtest",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts keeps the regtest venue open on litecoin-regtest",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts leaves Bitcoin calls unchanged on bitcoin-mainnet",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts leaves Bitcoin calls unchanged on bitcoin-testnet",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts passes a call with no attestation on bitcoin-mainnet",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts passes a call with no attestation on dogecoin-mainnet",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts passes a call with no attestation on litecoin-mainnet",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts refuses a simulated attestation request on dogecoin-mainnet",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts refuses a simulated attestation request on dogecoin-testnet",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts refuses a simulated attestation request on litecoin-mainnet",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts refuses a simulated attestation request on litecoin-testnet",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts refuses the EXECUTE inside a BATCH and identifies its command position",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts throws SDKPreflightError in enforce mode before a caller can continue building",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts warns from the selected method source when contract simulation is unavailable",
+      "EXECUTE pre-flight: attestations are answered only for Bitcoin contracts warns when a standalone batch preview cannot reproduce earlier commands",
+      "ExplorerClient attestation pre-flight transport posts method params and caller to the read-only contract call route"
+    ],
     "efebc69e36793487": [
       "BATCH pre-flight (Tier 1 sub-command verdicts) a payment-triggered DISPENSE sub-command is unjudged with its reason carries the indexer note into the disclosure and keeps the command unjudged",
       "BATCH pre-flight (Tier 1 sub-command verdicts) a payment-triggered DISPENSE sub-command is unjudged with its reason never lets the unjudged row override a client error on the same command",
@@ -9713,8 +9732,8 @@
   },
   "scripts": {
     "test": {
-      "fileCount": 756,
-      "titleCount": 7738,
+      "fileCount": 757,
+      "titleCount": 7755,
       "files": {
         "test/unit/actions/action_roundtrip_golden.test.js": "8f3da4bca0c7dd96",
         "test/unit/actions/actions.test.js": "e72dbd6bc6ac1b9a",
@@ -9851,7 +9870,7 @@
         "test/unit/clients/explorer.test/16_utility_methods.test.js": "243d72ce8bf06c71",
         "test/unit/clients/explorer.test/17_get_gated_file_raw.test.js": "a6ab16762f288ceb",
         "test/unit/clients/explorer.test/19_build_params_additional_params.test.js": "67090d04861313d4",
-        "test/unit/clients/explorer.test/20_public_methods.test.js": "3876d357ce742a30",
+        "test/unit/clients/explorer.test/20_public_methods.test.js": "753b8d9c43ff3807",
         "test/unit/clients/explorer.test/21_gated_file_raw_size_limit.test.js": "781a27ec482e61f2",
         "test/unit/clients/explorer.test/22_inflight_dedupe.test.js": "906839e7d6321cfc",
         "test/unit/clients/explorer.test/errors/03_error_handling.test.js": "25cc3ccc845cfb46",
@@ -10171,6 +10190,7 @@
         "test/unit/preflight/checks/checks.test/20_deposit_withdraw_amount_width.test.js": "3379c3f7d65440eb",
         "test/unit/preflight/checks/column_text_widths.test.js": "3c6b574bf386df83",
         "test/unit/preflight/checks/dividend.test.js": "0ce9655dbccee3a6",
+        "test/unit/preflight/checks/execute_attestation_origin.test.js": "784e79cfa068c2ff",
         "test/unit/preflight/checks/market_expiration_visibility.test.js": "d901fbdf1a0ecb83",
         "test/unit/preflight/checks/prefixed_integer_fields.test.js": "c1f688ed53d510f4",
         "test/unit/preflight/checks/prefixed_integers_link_xcall.test.js": "c81e4e54090ce7e0",
@@ -10476,8 +10496,8 @@
       }
     },
     "test:all": {
-      "fileCount": 797,
-      "titleCount": 8089,
+      "fileCount": 798,
+      "titleCount": 8106,
       "files": {
         "test/boundary/boundary.test.js": "51c5d77e922af958",
         "test/boundary/boundary.test/01_tick_name_length_boundary.test.js": "2291494717b9aaab",
@@ -10656,7 +10676,7 @@
         "test/unit/clients/explorer.test/16_utility_methods.test.js": "243d72ce8bf06c71",
         "test/unit/clients/explorer.test/17_get_gated_file_raw.test.js": "a6ab16762f288ceb",
         "test/unit/clients/explorer.test/19_build_params_additional_params.test.js": "67090d04861313d4",
-        "test/unit/clients/explorer.test/20_public_methods.test.js": "3876d357ce742a30",
+        "test/unit/clients/explorer.test/20_public_methods.test.js": "753b8d9c43ff3807",
         "test/unit/clients/explorer.test/21_gated_file_raw_size_limit.test.js": "781a27ec482e61f2",
         "test/unit/clients/explorer.test/22_inflight_dedupe.test.js": "906839e7d6321cfc",
         "test/unit/clients/explorer.test/errors/03_error_handling.test.js": "25cc3ccc845cfb46",
@@ -10975,6 +10995,7 @@
         "test/unit/preflight/checks/checks.test/20_deposit_withdraw_amount_width.test.js": "3379c3f7d65440eb",
         "test/unit/preflight/checks/column_text_widths.test.js": "3c6b574bf386df83",
         "test/unit/preflight/checks/dividend.test.js": "0ce9655dbccee3a6",
+        "test/unit/preflight/checks/execute_attestation_origin.test.js": "784e79cfa068c2ff",
         "test/unit/preflight/checks/market_expiration_visibility.test.js": "d901fbdf1a0ecb83",
         "test/unit/preflight/checks/prefixed_integer_fields.test.js": "c1f688ed53d510f4",
         "test/unit/preflight/checks/prefixed_integers_link_xcall.test.js": "c81e4e54090ce7e0",

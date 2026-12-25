@@ -2208,6 +2208,27 @@ export declare class XChainSDK {
     /** Get contract metadata by its deploy ACTION_INDEX */
     getContract(contractActionIndex: number | string): Promise<ContractInfo>;
 
+    /**
+     * Run a read-only contract preview against current indexed state. Would-be writes and
+     * emissions are returned under `simulation`; nothing is committed on-chain.
+     */
+    simulateContractCall(contractActionIndex: number | string, call: {
+        method: string;
+        params?: string[];
+        caller?: string | null;
+    }, opts?: QueryOptions): Promise<{
+        success: boolean;
+        error?: string | null;
+        gasUsed?: number;
+        returnValue?: string | null;
+        simulation?: {
+            note?: string;
+            stateChanges?: any[];
+            stateDeletes?: any[];
+            emittedActions?: Array<{ action?: string; params?: Record<string, any> }>;
+        };
+    }>;
+
     /** Read a contract's declared permissions manifest, normalized to camelCase (programmable policy layer) */
     getContractManifest(contractActionIndex: number | string): Promise<ContractManifest>;
 
