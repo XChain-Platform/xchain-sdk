@@ -185,6 +185,7 @@ const FINDING_CODES = Object.freeze({
     DRYRUN_COIN_PAYMENTS_OWED:  'DRYRUN_COIN_PAYMENTS_OWED',
     // SDK safety policy, not a consensus refusal.
     ATTESTATION_BITCOIN_ONLY: 'ATTESTATION_BITCOIN_ONLY',
+    ATTESTATION_UNANSWERED: 'ATTESTATION_UNANSWERED',
     EXECUTE_NATIVE_GAS_UNSAFE: 'EXECUTE_NATIVE_GAS_UNSAFE',
     // Certified Tier-2 (error-capable; §4.4 error column verbatim)
     PARSE_INVALID:       'PARSE_INVALID',

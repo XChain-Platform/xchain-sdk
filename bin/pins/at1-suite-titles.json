@@ -6434,6 +6434,11 @@
       "waitForFileComplete fails at once on a locally invalid index but still retries transient errors",
       "waitForFileComplete polls pending assembly until complete and preserves a mismatch verdict"
     ],
+    "999db076bf43311e": [
+      "EXECUTE pre-flight: attestation providers nobody answers yet says nothing about an http_get request on Bitcoin mainnet",
+      "EXECUTE pre-flight: attestation providers nobody answers yet says nothing about an llm request on Bitcoin testnet and does not dry-run for it",
+      "EXECUTE pre-flight: attestation providers nobody answers yet warns about an llm request on Bitcoin mainnet without refusing the call"
+    ],
     "99d3e354f4a12b66": [
       "reconcileEncoded funding-leg pins N identical legs need N distinct spends, not one spend reused",
       "reconcileEncoded funding-leg pins REJECTS an over-funded leg even when the reveal spends that script",
@@ -9993,8 +9998,8 @@
   },
   "scripts": {
     "test": {
-      "fileCount": 784,
-      "titleCount": 7971,
+      "fileCount": 785,
+      "titleCount": 7974,
       "files": {
         "test/unit/actions/action_roundtrip_golden.test.js": "8f3da4bca0c7dd96",
         "test/unit/actions/actions.test.js": "e72dbd6bc6ac1b9a",
@@ -10464,6 +10469,7 @@
         "test/unit/preflight/checks/checks.test/20_deposit_withdraw_amount_width.test.js": "3379c3f7d65440eb",
         "test/unit/preflight/checks/column_text_widths.test.js": "3c6b574bf386df83",
         "test/unit/preflight/checks/dividend.test.js": "0ce9655dbccee3a6",
+        "test/unit/preflight/checks/execute_attestation_llm.test.js": "999db076bf43311e",
         "test/unit/preflight/checks/execute_attestation_origin.test.js": "784e79cfa068c2ff",
         "test/unit/preflight/checks/execute_native_gas.test.js": "6550786cf9285f82",
         "test/unit/preflight/checks/market_expiration_visibility.test.js": "d901fbdf1a0ecb83",
@@ -10783,8 +10789,8 @@
       }
     },
     "test:all": {
-      "fileCount": 825,
-      "titleCount": 8322,
+      "fileCount": 826,
+      "titleCount": 8325,
       "files": {
         "test/boundary/boundary.test.js": "51c5d77e922af958",
         "test/boundary/boundary.test/01_tick_name_length_boundary.test.js": "2291494717b9aaab",
@@ -11295,6 +11301,7 @@
         "test/unit/preflight/checks/checks.test/20_deposit_withdraw_amount_width.test.js": "3379c3f7d65440eb",
         "test/unit/preflight/checks/column_text_widths.test.js": "3c6b574bf386df83",
         "test/unit/preflight/checks/dividend.test.js": "0ce9655dbccee3a6",
+        "test/unit/preflight/checks/execute_attestation_llm.test.js": "999db076bf43311e",
         "test/unit/preflight/checks/execute_attestation_origin.test.js": "784e79cfa068c2ff",
         "test/unit/preflight/checks/execute_native_gas.test.js": "6550786cf9285f82",
         "test/unit/preflight/checks/market_expiration_visibility.test.js": "d901fbdf1a0ecb83",

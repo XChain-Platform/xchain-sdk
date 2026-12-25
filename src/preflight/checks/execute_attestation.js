@@ -14,6 +14,10 @@ const { checkExecuteNativeGas } = require('./execute_native_gas.js');
 const REFUSAL = 'Attestation requests are answered only for contracts on Bitcoin. '
     + 'This call would use gas and get no answer.';
 
+// Providers the mainnet validators do not answer yet. Remove this list, warnUnanswered
+// and ATTESTATION_UNANSWERED once they do.
+const UNANSWERED_ON_BITCOIN_MAINNET = Object.freeze(['llm']);
+
 function emittedAttestations(preview) {
     const emissions = preview && preview.simulation && preview.simulation.emittedActions;
     if (!Array.isArray(emissions)) return null;
@@ -149,23 +153,46 @@ async function sourceFallback(ctx, contractIndex, method, why) {
     }
 }
 
+function simulateCall(ctx, check, contractIndex, method) {
+    return ctx.fetch(check, ['simulation', contractIndex, method, ...callParams(ctx)], () => {
+        if (typeof ctx.sdk.explorer.simulateContractCall !== 'function')
+            throw new Error('the explorer client does not support read-only contract simulation');
+        return ctx.sdk.explorer.simulateContractCall(contractIndex, {
+            method,
+            params: callParams(ctx),
+            caller: ctx.source || null,
+        }, { noRetry: true });
+    });
+}
+
+// Advisory only: the chain accepts the request, it just expires with no answer.
+async function warnUnanswered(ctx) {
+    const plane = resolveSdkNetwork(ctx.sdk);
+    if (!UNANSWERED_ON_BITCOIN_MAINNET.length || !plane
+        || plane.coin !== 'BTC' || plane.network !== 'mainnet') return;
+    const contractIndex = ctx.field('CONTRACT_ACTION_INDEX');
+    const method = ctx.field('METHOD');
+    const simulation = await simulateCall(ctx, FINDING_CODES.ATTESTATION_UNANSWERED, contractIndex, method);
+    if (!simulation.ok) return;
+    const unanswered = (emittedAttestations(simulation.value) || []).filter((entry) =>
+        entry.params && UNANSWERED_ON_BITCOIN_MAINNET.includes(entry.params.providerId));
+    if (!unanswered.length) return;
+    ctx.addFinding(FINDING_CODES.ATTESTATION_UNANSWERED, 'warning',
+        'This call asks for an llm attestation, and the validators do not answer llm requests on mainnet yet. '
+        + 'The request will be accepted and then expire: its request fee is returned, the gas is not.',
+        { contractIndex, method, attestationRequests: unanswered.length, evidence: 'contract-simulation' },
+        'dryrun');
+}
+
 async function checkExecuteAttestation(ctx) {
     await checkExecuteNativeGas(ctx);
+    await warnUnanswered(ctx);
     const plane = unsupportedPlane(ctx);
     if (!plane) return checkMisc(ctx);
 
     const contractIndex = ctx.field('CONTRACT_ACTION_INDEX');
     const method = ctx.field('METHOD');
-    const simulation = await ctx.fetch(FINDING_CODES.ATTESTATION_BITCOIN_ONLY,
-        ['simulation', contractIndex, method, ...callParams(ctx)], () => {
-            if (typeof ctx.sdk.explorer.simulateContractCall !== 'function')
-                throw new Error('the explorer client does not support read-only contract simulation');
-            return ctx.sdk.explorer.simulateContractCall(contractIndex, {
-                method,
-                params: callParams(ctx),
-                caller: ctx.source || null,
-            }, { noRetry: true });
-        });
+    const simulation = await simulateCall(ctx, FINDING_CODES.ATTESTATION_BITCOIN_ONLY, contractIndex, method);
 
     if (simulation.ok) {
         const attestations = emittedAttestations(simulation.value);

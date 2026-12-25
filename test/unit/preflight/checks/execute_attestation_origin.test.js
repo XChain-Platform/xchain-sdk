@@ -97,7 +97,9 @@ describe('EXECUTE pre-flight: attestations are answered only for Bitcoin contrac
         expect(safety.data).to.include({ commandIndex: 0, evidence: 'contract-source' });
         expect(safety.message).to.include('cannot apply earlier commands in this batch');
     });
+});
 
+describe('EXECUTE pre-flight: attestations are answered only for Bitcoin contracts', function () {
     it('throws SDKPreflightError in enforce mode before a caller can continue building', async function () {
         const sdk = sdkFor('litecoin-mainnet', ATTESTATION_PREVIEW, { preflight: 'enforce' });
         let error = null;
@@ -121,10 +123,13 @@ describe('EXECUTE pre-flight: attestations are answered only for Bitcoin contrac
             const report = await sdk.preflight(EXECUTE, { source: 'caller', preflight: 'report' });
             expect(report.verdict).to.not.equal('fail');
             expect(finding(report)).to.equal(undefined);
-            expect(simulations).to.equal(0);
+            // Mainnet dry-runs the call to look for providers nobody answers yet.
+            expect(simulations).to.equal(network === 'bitcoin-mainnet' ? 1 : 0);
         });
     }
+});
 
+describe('EXECUTE pre-flight: attestations are answered only for Bitcoin contracts', function () {
     for (const network of ['bitcoin-mainnet', 'dogecoin-mainnet', 'litecoin-mainnet']) {
         it('passes a call with no attestation on ' + network, async function () {
             const report = await sdkFor(network, PLAIN_PREVIEW).preflight(EXECUTE, {
