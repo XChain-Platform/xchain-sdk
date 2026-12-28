@@ -1017,6 +1017,8 @@ export interface SyntaxValidationResult {
 export interface GasEstimate {
     suggested: number;
     rationale: string;
+    /** Exact source charge, when allocationMeter was explicitly supplied. */
+    sourceGas?: number;
 }
 
 /** A single contract-lint finding (from sdk.validateContract). */
@@ -1055,6 +1057,8 @@ export interface ContractValidationOptions {
      * source every run pays steeply for, and with `allocation-syntax` of syntax it refuses.
      */
     allocationMeter?: boolean;
+    /** DEPLOY gas limit to compare with the source charge. */
+    gasLimit?: string | number;
     /** Report `allocation-syntax` as an error. */
     enforceAllocationSyntax?: boolean;
     /** Report `metered-size` as an error. */
@@ -1996,6 +2000,8 @@ export declare class XChainSDK {
      * runs only at deploy/CLI, so `authoritative` is always false.
      */
     validateContract(code: string, opts?: ContractValidationOptions): ContractValidationResult;
+    /** Whether VM_ALLOCATION_METER is active at a known target height on this SDK's chain. */
+    allocationSyntaxEnforced(height: number): boolean;
     /** Return the source of a contract template or pattern by name (throws if unknown). */
     scaffold(name: string): string;
     /** List the scaffoldable template and pattern names. */

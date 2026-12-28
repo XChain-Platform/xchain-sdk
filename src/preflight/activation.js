@@ -131,8 +131,8 @@ const ACTIVATION_MIRRORS = Object.freeze({
         key: 'send_required_fields_activation.SEND_REQUIRED_FIELDS_ACTIVATION',
         unit: 'height',
         table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
             regtest: 0,
         }),
     }),
@@ -141,9 +141,31 @@ const ACTIVATION_MIRRORS = Object.freeze({
         key: 'swap_positive_balance_amounts_activation.SWAP_POSITIVE_BALANCE_AMOUNTS_ACTIVATION',
         unit: 'height',
         table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
             regtest: 0,
+        }),
+    }),
+    // Refuse new cross-chain ORDER and SWAP creates after each public book closes.
+    CROSS_CHAIN_OFFERS_CLOSED: Object.freeze({
+        key: 'cross_chain_offers_closed_activation.CROSS_CHAIN_OFFERS_CLOSED_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988,
+            'DOGE:mainnet': 6520420, testnet: 'UNARMED',
+            'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
+            regtest: 'UNARMED',
+        }),
+    }),
+    // Refuse new XBRIDGE locks after each public chain closes new cross-chain transfers.
+    CROSS_CHAIN_TRANSFERS_CLOSED: Object.freeze({
+        key: 'cross_chain_transfers_closed_activation.CROSS_CHAIN_TRANSFERS_CLOSED_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988,
+            'DOGE:mainnet': 6520420, testnet: 'UNARMED',
+            'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
+            regtest: 'UNARMED',
         }),
     }),
     // checks/misc.js reads this row for a VOTE v0 poll that sets DECIDE_THRESHOLD.
@@ -151,8 +173,8 @@ const ACTIVATION_MIRRORS = Object.freeze({
         key: 'vote_decide_horizon_activation.VOTE_DECIDE_HORIZON_ACTIVATION',
         unit: 'height',
         table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
             regtest: 0,
         }),
     }),
@@ -162,8 +184,8 @@ const ACTIVATION_MIRRORS = Object.freeze({
         key: 'vm_allocation_meter_activation.VM_ALLOCATION_METER_ACTIVATION',
         unit: 'height',
         table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
             regtest: 0,
         }),
     }),
@@ -173,8 +195,8 @@ const ACTIVATION_MIRRORS = Object.freeze({
         key: 'metered_size_limit_heights.METERED_SIZE_LIMIT_ACTIVATION',
         unit: 'height',
         table: Object.freeze({
-            mainnet: 'UNARMED', 'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-            testnet: 'UNARMED', 'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
             regtest: 0,
         }),
     }),
@@ -184,8 +206,8 @@ const ACTIVATION_MIRRORS = Object.freeze({
         key: 'execute_native_metered_gas_activation.EXECUTE_NATIVE_METERED_GAS_ACTIVATION',
         unit: 'height',
         table: Object.freeze({
-            mainnet: 0, 'BTC:testnet': 168980, 'LTC:testnet': 5176000,
-            'DOGE:testnet': 68218100, testnet: 'UNARMED', regtest: 'UNPINNED',
+            mainnet: 0, 'BTC:testnet': 169381, 'LTC:testnet': 5206635,
+            'DOGE:testnet': 68222171, testnet: 'UNARMED', regtest: 'UNPINNED',
         }),
     }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed

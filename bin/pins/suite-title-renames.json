@@ -623,6 +623,13 @@
     },
     "test/unit/utils/apply_bufferutils_patch_v6_fee.test.js": {
       "bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule loads the v2 converters through the package alias": "bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule patches the bip174 copy that bitcoinjs-lib 6 loads"
+    },
+    "test/unit/preflight/lifecycle_caller_options.test.js": {
+      "pre-flight lifecycle coalescing across caller options Coalescer.key differs when only mode, feeMode or encoding differs": "pre-flight lifecycle coalescing across caller options Coalescer.key differs when only mode, feeMode, feeOutputSats or encoding differs",
+      "pre-flight lifecycle coalescing across caller options Coalescer.run keeps callers that differ in mode, feeMode or encoding apart": "pre-flight lifecycle coalescing across caller options Coalescer.run keeps callers that differ in mode, feeMode, feeOutputSats or encoding apart"
+    },
+    "test/unit/preflight/checks/send_required_fields.test.js": {
+      "pre-flight: required SEND leg fields leaves a zero amount and an absent DESTINATION to the gate, unarmed off regtest": "pre-flight: required SEND leg fields leaves a zero amount and an absent DESTINATION below the gate, then refuses it at the gate"
     }
   }
 }

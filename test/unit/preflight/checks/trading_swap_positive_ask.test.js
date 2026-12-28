@@ -13,8 +13,8 @@ const TOKENS = Object.freeze({
 const REGTEST = Object.freeze({ network: 'bitcoin-regtest', coin: 'RBTC' });
 const VERDICT = 'invalid: GET_AMOUNT (must be positive)';
 const PUBLIC_GATES = Object.freeze({
-    mainnet: Object.freeze({ network: 'bitcoin-mainnet', coin: 'BTC', height: 982200 }),
-    testnet: Object.freeze({ network: 'bitcoin-testnet', coin: 'TBTC', height: 168720 }),
+    mainnet: Object.freeze({ network: 'bitcoin-mainnet', coin: 'BTC', height: 982272 }),
+    testnet: Object.freeze({ network: 'bitcoin-testnet', coin: 'TBTC', height: 169121 }),
 });
 
 async function report(getAmount, opts = {}) {

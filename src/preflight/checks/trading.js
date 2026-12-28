@@ -95,6 +95,27 @@ async function checkSameTokenOffer(ctx, noun) {
         { giveTick, getTick, tickId: giveId, targetHeight });
 }
 
+async function checkCrossChainOfferClosed(ctx, noun) {
+    if (String(ctx.parsed.version) !== '0') return;
+    const plane = parseCoinCode(ctx.sdk && ctx.sdk.explorer && ctx.sdk.explorer.coin);
+    const getCoin = ctx.field('GET_COIN');
+    if (!plane || !getCoin || getCoin === plane.coin) return;
+    const targetHeight = await ctx.targetHeight;
+    const active = activeAtHeight('CROSS_CHAIN_OFFERS_CLOSED', ctx.sdk, targetHeight);
+    if (active === undefined) {
+        ctx.addUnverified(FINDING_CODES.VALIDATOR_SEMANTICS,
+            'cross-chain offer closure needs the indexer target height; '
+            + describeActivationHere('CROSS_CHAIN_OFFERS_CLOSED', ctx.sdk));
+        return;
+    }
+    if (!active) return;
+    ctx.markRun(FINDING_CODES.VALIDATOR_SEMANTICS);
+    ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+        `${noun} creates a cross-chain offer after this chain closed its cross-chain book; `
+        + 'the indexer rejects this action as invalid: GET_COIN (cross-chain not enabled).',
+        { field: 'GET_COIN', getCoin, targetHeight });
+}
+
 /*
  * Refuse a same-chain SWAP create that asks for an empty or zero balance GET_AMOUNT,
  * matching swap/validate.js validateFormats. An ownership GET side carries no amount and a
@@ -153,7 +174,16 @@ async function checkTradeAmountFormats(ctx, noun) {
         let decimals = null;
         if (side === 'GET') {
             if (!plane) { ctx.addUnverified(FINDING_CODES.AMOUNT_FORMAT_INVALID, 'no chain coin is configured, so a cross-chain GET cannot be told apart'); continue; }
-            if (coin && coin !== plane.coin) continue;
+            if (coin && coin !== plane.coin) {
+                if (numeric.exceedsAmountColumn(amount) && !ctx.findings.some((f) => f.code === FINDING_CODES.AMOUNT_FORMAT_INVALID
+                    && f.severity === 'error' && f.data && f.data.field === field)) {
+                    ctx.addFinding(FINDING_CODES.AMOUNT_FORMAT_INVALID, 'error',
+                        `${field} is 251 or more characters wide and cannot fit the chain's 250-character amount column; `
+                        + `the indexer rejects this action as invalid: ${field} (format).`,
+                        { field, amount: String(amount), width: Array.from(String(amount).replace(/ +$/, '')).length, limit: 250 });
+                }
+                continue;
+            }
         }
         if (tick) {
             const token = await ctx.token(tick);
@@ -301,6 +331,7 @@ async function checkGiveBalance(ctx, noun) {
 }
 
 async function checkTrade(ctx, noun) {
+    await checkCrossChainOfferClosed(ctx, noun);
     checkExpirationRange(ctx);
     await checkGiveBalance(ctx, noun);
     await checkTradeAmountFormats(ctx, noun);

@@ -19,17 +19,33 @@ const { sourceGas, sourceTokens } = require('./metering/source_price.js');
 const { SOURCE_TOKENS_ORDINARY } = require('./metering/allocation_costs.js');
 
 /**
- * A warning for a source with so many tokens that every run of it pays the steep price.
+ * A warning when the source charge cannot fit in the deploy's gas limit, or for a source
+ * with so many tokens that every run of it pays the steep price.
  * @param {string} code
+ * @param {string|number} [gasLimit]
  * @returns {?{rule: string, message: string, line: null, severity: 'warning'}}
  */
-function sourcePriceFinding(code) {
+function sourcePriceFinding(code, gasLimit) {
     if (typeof code !== 'string') return null;
+    const hasLimit = typeof gasLimit === 'number' || (typeof gasLimit === 'string' && gasLimit.trim() !== '');
+    const limit = hasLimit ? Number(gasLimit) : NaN;
+    let gas;
+    if (Number.isSafeInteger(limit) && limit > 0) gas = sourceGas(code);
+    if (gas !== undefined && gas > limit) {
+        return {
+            rule: 'source-price',
+            message: 'the source alone costs ' + gas + ' gas, above GAS_LIMIT ' + limit +
+                '; this deploy cannot pay for one run',
+            line: null,
+            severity: 'warning',
+        };
+    }
     const tokens = sourceTokens(code);
     if (tokens <= SOURCE_TOKENS_ORDINARY) return null;
+    if (gas === undefined) gas = sourceGas(code);
     return {
         rule: 'source-price',
-        message: 'every run of this contract pays ' + sourceGas(code) + ' gas for its source: it has ' + tokens +
+        message: 'every run of this contract pays ' + gas + ' gas for its source: it has ' + tokens +
             ' tokens, and each one past ' + SOURCE_TOKENS_ORDINARY + ' costs far more than those before it',
         line: null,
         severity: 'warning',

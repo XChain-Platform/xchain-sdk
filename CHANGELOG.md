@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep the default compression input cap when `maxInputBytes` is unusable.
 - Patch the `bip174` copy loaded by the bitcoinjs-lib 6 fallback.
 - Refuse a known consumed chunked-deploy group before broadcasting paid carriers.
+- Report the public-network closure of new cross-chain transfers while leaving return transfers open.
 
 ## [1.0.10] - 2026-12-22
 

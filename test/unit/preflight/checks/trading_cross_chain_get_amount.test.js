@@ -54,6 +54,17 @@ describe('pre-flight cross-chain SWAP GET_AMOUNT format', function () {
         expect(formatErrors(result)).to.deep.equal([]);
     });
 
+    it('refuses a cross-chain GET_AMOUNT wider than the indexer column', async function () {
+        const overLimit = '0'.repeat(250) + '1';
+        for (const action of ['ORDER', 'SWAP']) {
+            const result = await report(action, { getCoin: 'LTC', getAmount: overLimit });
+            const found = formatErrors(result);
+            expect(found, action).to.have.length(1);
+            expect(found[0].message).to.include('invalid: GET_AMOUNT (format)');
+            expect(found[0].data).to.include({ field: 'GET_AMOUNT', width: 251, limit: 250 });
+        }
+    });
+
     it('still checks a cross-chain SWAP GIVE_AMOUNT against the local token', async function () {
         const result = await report('SWAP', { giveAmount: '0.5', getCoin: 'LTC', getAmount: '1' });
         expect(formatErrors(result)).to.have.length(1);

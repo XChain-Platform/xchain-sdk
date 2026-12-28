@@ -168,6 +168,7 @@ class ContractUtils {
 
         let complexity = ((loops + forLoops) * 20000) + (functions * 5000) + (emits * 5000) + (stateOps * 2000);
 
+        const sourcePriceKnown = opts && typeof opts.allocationMeter === 'boolean';
         let source = opts && opts.allocationMeter ? sourceGas(code) : 0;
         let suggested = base + perByte + complexity + source;
 
@@ -181,7 +182,7 @@ class ContractUtils {
             forLoops + ' indexed for, charged 2x/iteration), ' +
             emits + ' emit calls, ' + stateOps + ' state ops' + (source ? ', ' + source + ' gas for the source' : '');
 
-        return { suggested, rationale };
+        return Object.assign({ suggested, rationale }, sourcePriceKnown ? { sourceGas: source } : {});
     }
 
     // Extract the optional self-declared `abi` metadata block from contract

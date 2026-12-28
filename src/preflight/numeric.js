@@ -143,6 +143,11 @@ function isValidAmountFormat(decimals, amount) {
     return util.isValidAmountFormat(decimals, amount);
 }
 
+function exceedsAmountColumn(amount) {
+    return !util.isNull(amount) && util.isNumeric(amount)
+        && Array.from(String(amount).replace(/ +$/, '')).length > 250;
+}
+
 // The indexer's isValidAmountMergeFormat: the same shape rule without the width
 // refusal, which it applies to a raw SEND or DESTROY leg before legs sharing a key
 // are summed. The body is the one Utility.isValidAmountFormat runs after its width check.
@@ -210,5 +215,5 @@ module.exports = {
     bn, gte, gt, isPositive, add, sub, mulFloor, isValidAmountFormat, isValidAmountMergeFormat,
     isRepresentableAmount, isValidAmountFormatWhere, isValidAmountMergeFormatWhere,
     exceedsUnsignedColumn, keepsPrefixedSpelling, bignumberParses, isPlainDecimalAmount,
-    storedIntegerOf,
+    storedIntegerOf, exceedsAmountColumn,
 };

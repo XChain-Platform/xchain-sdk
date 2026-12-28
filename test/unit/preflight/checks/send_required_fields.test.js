@@ -12,7 +12,7 @@ const ADDRESS = Object.freeze({ mainnet: '1BoatSLRHtKNngkdXEeobR76b53LETtpyT', t
 const CHAIN = Object.freeze({ mainnet: 'BTC', testnet: 'TBTC', regtest: 'RBTC' });
 const TOKEN = { getToken: () => ({ tick: 'JDOG', decimals: 8 }) };
 const EMPTY = 'invalid: DESTINATION (required)';
-const GATE = Object.freeze({ mainnet: 982200, testnet: 168720, regtest: 0 });
+const GATE = Object.freeze({ mainnet: 982272, testnet: 169121, regtest: 0 });
 
 async function reportFor(wire, { network = 'mainnet', height = 990000, quote } = {}) {
     const sdk = mockSdk({

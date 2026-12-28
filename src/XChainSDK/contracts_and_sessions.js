@@ -79,7 +79,7 @@ module.exports = {
             enforce: !!(opts && opts.enforceMeteredSize),
         });
         if (size) (size.severity === 'error' ? errors : warnings).push(size);
-        const price = opts && opts.allocationMeter ? sourcePriceFinding(code) : null;
+        const price = opts && opts.allocationMeter ? sourcePriceFinding(code, opts.gasLimit) : null;
         if (price) warnings.push(price);
         return { valid: errors.length === 0, errors, warnings, authoritative: false };
     },
@@ -171,10 +171,12 @@ module.exports = {
         }
 
         const rules = deployRules(this, targetHeight);
+        const gasLimit = params.GAS_LIMIT !== undefined ? params.GAS_LIMIT : params.gasLimit;
         const result = this.validateContract(code, {
             enforceAllocationSyntax: rules.allocationMeter,
             allocationMeter: rules.allocationMeter,
             enforceMeteredSize: rules.meteredSize,
+            gasLimit,
         });
         for (const w of result.warnings.map((finding) => finding.message).concat(rules.notes))
             log.warn('DEPLOY lint warning: ' + w);

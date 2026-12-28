@@ -68,9 +68,9 @@ describe('native-metered EXECUTE pre-flight', function () {
         expect(threshold('bitcoin-mainnet', 'BTC')).to.equal(0);
         expect(threshold('litecoin-mainnet', 'LTC')).to.equal(0);
         expect(threshold('dogecoin-mainnet', 'DOGE')).to.equal(0);
-        expect(threshold('bitcoin-testnet', 'TBTC')).to.equal(168980);
-        expect(threshold('litecoin-testnet', 'TLTC')).to.equal(5176000);
-        expect(threshold('dogecoin-testnet', 'TDOGE')).to.equal(68218100);
+        expect(threshold('bitcoin-testnet', 'TBTC')).to.equal(169381);
+        expect(threshold('litecoin-testnet', 'TLTC')).to.equal(5206635);
+        expect(threshold('dogecoin-testnet', 'TDOGE')).to.equal(68222171);
     });
 
     it('reads regtest activation from the registry arming variable', function () {

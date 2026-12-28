@@ -10,9 +10,9 @@ const { mockSdk } = require('../helpers/mock.js');
 
 const HEIGHT = 200000;
 const CHAINS = Object.freeze({
-    BTC: Object.freeze({ name: 'bitcoin', limit: 12960, mainnet: 982200, testnet: 168720 }),
-    LTC: Object.freeze({ name: 'litecoin', limit: 51840, mainnet: 3238700, testnet: 5175540 }),
-    DOGE: Object.freeze({ name: 'dogecoin', limit: 129600, mainnet: 6519700, testnet: 68215100 }),
+    BTC: Object.freeze({ name: 'bitcoin', limit: 12960, mainnet: 982272, testnet: 169121 }),
+    LTC: Object.freeze({ name: 'litecoin', limit: 51840, mainnet: 3238988, testnet: 5206175 }),
+    DOGE: Object.freeze({ name: 'dogecoin', limit: 129600, mainnet: 6520420, testnet: 68219171 }),
 });
 const LIMITS_SOURCE = path.resolve(__dirname, '../../../../../xchain-indexer/src/config/message_limits.js');
 const verdict = (limit) => `invalid: END_BLOCK (more than ${limit} blocks ahead with DECIDE_THRESHOLD)`;

@@ -24,7 +24,12 @@ const { deployHeight } = require('../../contract/deploy_height.js');
 const Utility = require('../../utils/utility.js');
 const { buildExplorer } = require('../../utils/action_waiter/explorer_options.js');
 
-async function prepareDeploy(owner, deployParams, opts) {
+const {
+    quoteWholeSourceBeforeChunks,
+    warnChunkGroup,
+} = require('./contract_deploy_quote.js');
+
+async function prepareDeploy(owner, session, deployParams, opts) {
     const code = (deployParams.code !== undefined) ? deployParams.code : deployParams.CODE;
     const gasLimit = (deployParams.gasLimit !== undefined) ? deployParams.gasLimit : deployParams.GAS_LIMIT;
     const ctor = (deployParams.constructorParams !== undefined) ? deployParams.constructorParams : deployParams.CONSTRUCTOR_PARAMS;
@@ -45,7 +50,8 @@ async function prepareDeploy(owner, deployParams, opts) {
     // single-shot and chunked paths share one verdict (default 'block'; pass
     // opts.lint = 'warn' | 'off' to relax). Skipped when the caller pre-encoded.
     if (code !== undefined && code !== null)
-        owner.sdk.preflightContractLint({ CODE: String(code) }, opts.lint, await deployHeight(owner.sdk, opts.targetHeight));
+        owner.sdk.preflightContractLint({ CODE: String(code), GAS_LIMIT: gasLimit }, opts.lint,
+            await deployHeight(owner.sdk, opts.targetHeight));
 
     // No raw code (caller pre-encoded) → defer to the normal single-shot deploy.
     // The staking fields go in too: they are what selects DEPLOY v1, and a plan
@@ -73,11 +79,9 @@ async function prepareDeploy(owner, deployParams, opts) {
         }
         owner.assertAssemblerFits(assembleParams);
     }
-    return { plan, assembleParams };
-}
-
-function warnChunkGroup(opts, code, message) {
-    if (typeof opts.onWarning === 'function') opts.onWarning({ code, message });
+    const wholeSourceQuote = await quoteWholeSourceBeforeChunks(
+        owner, session, deployParams, plan, opts);
+    return { plan, assembleParams, wholeSourceQuote };
 }
 
 function chunkGroupReply(body) {
@@ -283,7 +287,7 @@ module.exports = {
     //            contractActionIndex: <the deployed contract's action_index> }
     async deployContract(wif, deployParams = {}, deposits, opts = {}) {
         const session = this.sdk.session(wif, opts);
-        const prepared = await prepareDeploy(this, deployParams, opts);
+        const prepared = await prepareDeploy(this, session, deployParams, opts);
         return this.withPartial(
             { deploy: null, chunks: [], deposits: [], contractActionIndex: null },
             (p) => executeDeploy(this, session, deployParams, deposits, opts, prepared, p)

@@ -16,6 +16,11 @@ describe('pre-flight Tier-2 per-action matrix', function () {
             expect(has(r, 'DISPENSER_NOT_OPEN')).to.equal(false);
             expect(has(r, 'DISPENSER_EMPTY')).to.equal(false);
             expect(r.findings.every(f => f.severity !== 'error')).to.equal(true);
+            const settlement = r.unverified.find(f => f.check === 'DISPENSE_SETTLEMENT_MATCH');
+            expect(settlement.reason).to.include('every matching dispenser');
+            expect(settlement.reason).to.include('stored order');
+            expect(settlement.reason).to.include('user payments are not candidate-limited');
+            expect(settlement.reason).to.include('contract payments are charged for every candidate');
         });
 
         it('dispenser not open is an error', async function () {

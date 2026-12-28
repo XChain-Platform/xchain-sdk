@@ -56,6 +56,24 @@ function parseBetDetails(validator, details, limits, errors) {
     return parsed;
 }
 
+// String() for a parsed JSON value, except an object whose own toString key hides
+// the method. Arrays are walked explicitly so a hostile nested value cannot throw.
+function jsonText(value) {
+    const parts = [];
+    const open = [{ list: [value], at: 0 }];
+    while (open.length > 0) {
+        const top = open[open.length - 1];
+        if (top.at === top.list.length) { open.pop(); continue; }
+        if (top.at > 0) parts.push(',');
+        const item = top.list[top.at++];
+        if (Array.isArray(item)) { open.push({ list: item, at: 0 }); continue; }
+        if (item !== null && typeof item === 'object'
+            && Object.prototype.hasOwnProperty.call(item, 'toString')) return null;
+        if ((item !== null && item !== undefined) || open.length === 1) parts.push(String(item));
+    }
+    return parts.join('');
+}
+
 // Measures object nesting recursively because the encoded payload is hostile input.
 function detailsDepth(value, level) {
     if (value === null || typeof value !== 'object') return level;
@@ -74,8 +92,8 @@ function validateDetailsOutcomes(validator, parsed, outcomes, errors) {
             errors.push(validator.buildError('INVALID_FIELD_VALUE',
                 'DETAILS.outcomes must be an array when present', { field: 'DETAILS' }));
         } else {
-            const given = parsed.outcomes.map(o => String(o == null ? '' : o).trim());
-            if (given.length !== canonical.length || given.some((o, i) => o !== canonical[i]))
+            const given = parsed.outcomes.map(jsonText);
+            if (given.length !== canonical.length || given.some((o, i) => o === null || o.trim() !== canonical[i]))
                 errors.push(validator.buildError('INVALID_FIELD_VALUE',
                     'DETAILS.outcomes must match the OUTCOMES field exactly (same order, same count)',
                     { field: 'DETAILS', outcomes: canonical, details: given }));

@@ -700,22 +700,23 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `40a0b91542a27bffbdce30e2c30609311c8a7d23c7960125d035917c057bbda7` |
-| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `405fa73107a217e3a264100fb644b8ddd89d250c5b6e537def927596a63535d7` |
-| `checks/mint.js` | `src/actions/mint/` | `f82964a84ee0f113841037485378072b7051f1215fd6f5c12dafd8458a6db979` |
-| `checks/issue.js` | `src/actions/issue/` | `f5ddcd31e96706ca1dba75db6c5a73811207691b3f99faf0fed138abf9935662` |
-| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `8f0ae2348f7de14cea6d193562e9c64b90b466b6b2a098ecc7bc3dc4d485d882` |
-| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `7fbd821e9a73033e28aca0e8b34351a80b2408024c8c454871d3b0c20f1a6271` |
-| `checks/trading.js` (ORDER) | `src/actions/order/` | `ede75545f3dd33e5102d7be4419cd850d9291903f97022c383e58dbba113e51e` |
-| `checks/trading.js` (SWAP) | `src/actions/swap/` | `102e93e879aca9018ad47055459d766a562a5e065d70e4364acab79a7b2748df` |
-| `checks/airdrop.js` | `src/actions/airdrop/` | `41398b43f775a177ab4a27684d5f0f1907c945aae76acd76673873087d9c8533` |
-| `checks/dividend.js` | `src/actions/dividend/` | `59833cf58bff6517b669df0cd47e1a5046f241e4f53aa6109c016dc44e161b25` |
-| `checks/batch.js` | `src/actions/batch/` | `fd04c651fa2bf0b722ca4f8d0eab609a955c325af2a5239834324ff930050366` |
-| `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1` |
-| `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `140e01542076cdfe3b827cfa176827ea5ce92fafbda457ebb7c08adec7deb5b0` |
+| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `d86b2b4a9c0eb1beda4ce4ca0210d90341d764c6e820b6e95b88f41fb40edd9b` |
+| `checks/mint.js` | `src/actions/mint/` | `baa8659ac63960651884b8a75595a0df82547dfad9e9a68ccf8d41eb19f2d2db` |
+| `checks/issue.js` | `src/actions/issue/` | `8e6cfbcada10dddd45faf45e781f5bbdd4b9d03a86de495c637bd1cd8c2b212d` |
+| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `f4d939ff6e2fa3c383594614a28c3c2a4f5f6fc487f64d0c0feb4b3b70c14eef` |
+| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `2926178f29a5d247895eb4b9626b28948065ab446440bbd49d437a8c158281f8` |
+| `checks/trading.js` (ORDER) | `src/actions/order/` | `26e7d1f74add12974c881fd6521392ad0ab18d15699f77929b9a4fca804120c0` |
+| `checks/trading.js` (SWAP) | `src/actions/swap/` | `1a76e412c4919744c9b904aef0c96240e418071844e0b6f9086888e46be85fa5` |
+| `checks/xbridge.js` | `src/actions/xbridge/` | `214367b2e19ab21bec79cdc450cb54b00ef99768710ac38d1a55ac54f4250ac7` |
+| `checks/airdrop.js` | `src/actions/airdrop/` | `57474ac1b31e951c15bbec2db7cc25771af04e5f8d80620e8fc87a6aaa510014` |
+| `checks/dividend.js` | `src/actions/dividend/` | `25b17bd0af6c6415ebada482a52510c12a17cf53050b55344b3b19820a101fe3` |
+| `checks/batch.js` | `src/actions/batch/` | `2cf11c7cf05871f94bfa42d9461d29a1fd05b1a61b513561b7dd2d1b7266d98a` |
+| `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `adaed6796a2da023b92e2fd6667b5876ab85c7db80be40fb98e65fff1133bfef` |
+| `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `a367b284ded9dd653f54b096fb60f87ec9c836226c35bb7b69b1e72ebaaab7cc` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0162059265a5f08398e36eff69500becefecd32ca1a65588d5289a73e7bcf51d` |
-| `checks/misc.js` (STAKE) | `src/actions/stake/` | `56f09b8edbb6ef3a7de8b636772d7385865e75bb48bc45265f2263d1567d7d5c` |
-| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `8cca0cb6c962b0a0e3510ebc7ab1816ef1eac0a287937e5e459a43819898a0b7` |
+| `checks/misc.js` (STAKE) | `src/actions/stake/` | `3cf4a6f65b6d10f379bbe319eee2a9d8e576655c4971bfb94da9e38f7259a569` |
+| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `a1710666e1df1afbc9cc3a40102bebcfaa24f1b4278703f8a5bebe28d74106b9` |
 
 The mapped custody disclosures are checks/misc.js (DEPOSIT) and
 checks/misc.js (WITHDRAW). The STAKE row covers the capability-stake balance check in
@@ -4630,14 +4631,80 @@ already stored, so it has no client check. CLIENT CHECK MOVES.
 
 **Direction: TIGHTENS** on regtest only; no mainnet or testnet verdict moves.
 
+### 2026-12-27 - new cross-chain transfers close on public networks
+
+At `cross_chain_transfers_closed_activation.CROSS_CHAIN_TRANSFERS_CLOSED_ACTIVATION`, XBRIDGE
+formats 0 and 3 are refused as `invalid: XBRIDGE (new cross-chain transfers closed)`. The public
+height row matches the cross-chain offer closure, while regtest stays open. Formats 1 and 4 remain
+open so locked value can return home. `checks/xbridge.js` mirrors the refusal for direct actions and
+BATCH members without another network read. This entry was checked by its author. **Client check moves.**
+
+### 2026-12-26 - release-state review of fifteen drifted handlers
+
+The recorded hashes were reproduced exactly from committed indexer state `84648c582`. The new
+hashes below are from the staged merged release state in the release comparison checkout. Every
+mapped file and directory was diffed between those two states before any pin moved.
+
+- **SEND:** contract-policy list reads select the bounded point-membership query, GAS reuses the
+  already-read balance snapshot, and stored leg ordinals pass through the shared integer helper.
+  Contract SEND is refused before policy reads at the work-limit gate; wallet membership and every
+  status, text and fee are unchanged. **SDK still right; no check moves.**
+- **DESTROY and MINT:** metadata-only token reads skip supply aggregation and contract-policy list
+  reads select point membership. The policy answer is the same and the SDK leaves indexed policy
+  and controller execution to the server. **SDK still right; no check moves.**
+- **ISSUE:** controller binds now refuse an unsigned-64 overflow as `invalid: CONTROLLER (format)`,
+  apply the bounded contract-load check, and guard supply rounding from hostile DECIMALS values.
+  The SDK now bounds CONTROLLER at unsigned-64; its DECIMALS rule was already tighter, while the
+  load decision needs indexed contract state. **Client check moves in the validator.**
+- **DISPENSER:** only contract-policy point membership changes. Wallet policy answers are unchanged
+  and contract state stays authoritative. **SDK still right; no check moves.**
+- **DISPENSE:** the final handler reads candidates once in stored order and loads details in
+  100-row batches without skipping later affordable rows. User payments remain unlimited and
+  serve every candidate their value can fund. Contract payments are charged for every raw
+  candidate before detail pricing and are bounded by contract work. Settlement pricing, status
+  text and below-activation behavior remain unchanged. `checks/dispenser.js` now discloses this
+  payment-wide behavior instead of describing one named dispenser only. **Client text moves.**
+- **ORDER and SWAP:** contract-policy point membership is neutral. Both now refuse a cross-chain
+  GET_AMOUNT wider than its 250-character column, and new cross-chain creates close at mainnet
+  heights BTC 982272, LTC 3238988 and DOGE 6520420 with `invalid: GET_COIN (cross-chain not enabled)`.
+  Testnet closes at BTC 169121, LTC 5206175 and DOGE 68219171 with the same text.
+  `checks/trading.js` and the activation row now mirror both networks. **Client checks move.**
+- **AIRDROP, DIVIDEND, BATCH, DEPOSIT, WITHDRAW and STAKE:** every mapped change is a
+  metadata-only token lookup opting out of supply aggregation. Token existence, decimals,
+  balances, fees, statuses and text are unchanged. **SDK still right; no check moves.**
+- **BET:** metadata reads skip supply, DETAILS depth stops walking once refusal is known, and an
+  outcome with an own `toString` key is refused instead of throwing. The SDK now uses the same
+  non-throwing JSON text reader. **Client validator moves.**
+
+Pin moves: `send` `40a0b915` to `140e0154`; `destroy` `405fa731` to `d86b2b4a`; `mint`
+`f82964a8` to `baa8659a`; `issue` `f5ddcd31` to `8e6cfbca`; `dispenser` `8f0ae234` to
+`f4d939ff`; `order` `ede75545` to `26e7d1f7`; `swap` `102e93e8` to `1a76e412`; `airdrop`
+`41398b43` to `57474ac1`; `dividend` `59833cf5` to `25b17bd0`; `batch` `fd04c651` to
+`2cf11c7c`; `deposit` `0337e430` to `adaed679`; `withdraw` `cdc2c3cf` to `a367b284`;
+`stake` `56f09b8e` to `3cf4a6f6`; and `bet` `8cca0cb6` to `a1710666`.
+
+The final `dispense` pin moves from `7fbd821e` to `2926178f`.
+
+In the review-log form used by the pin-chain guard, the `dispenser` pin moves from `8f0ae234` to `f4d939ff`.
+
+**DEPLOY follow-up complete:** the final static quote is authoritative for its source gas,
+constructor payment ranges and bounded load verdict. It returns the ledger refusal text
+`invalid: CODE_ENCODING (contract needs more than 250000 gas to load)` and returns transient
+load-probe failures as `valid:false`, `busy:true`, `retryable:true`, with `retryAfterMs` and no fee
+amount. Controller bindings use the separate 200000-gas guard ceiling and return
+`invalid: CONTROLLER (contract needs more than 200000 gas to load)`. The SDK quote path preserves
+the indexer's final answer and never derives these amounts. Before a chunked workflow publishes
+its first carrier, it asks the indexer about the complete inline source and blocks on the same
+refusal or final busy answer. DEPLOY has no handler hash row here, so no pin moves.
+
 ### 2026-12-24 - v1.0.13 public-network gate arming
 
 The v1.0.13 release arms the previously pending protocol gates on the supported public chains,
 apart from the operator-held gates listed below.
-Height gates activate on mainnet at BTC 982200, LTC 3238700 and DOGE 6519700, and on testnet at
-BTC 168720, LTC 5175540 and DOGE 68215100. Time gates and the
+Height gates activate on mainnet at BTC 982272, LTC 3238988 and DOGE 6520420, and on testnet at
+BTC 169121, LTC 5206175 and DOGE 68219171. Time gates and the
 `ADDRESS_CONTROLLER_FULL_CONTROL`, `GATEWAY_OWN_KEY` and `ATTEST_REQUEST_BYTES` instants activate
-at 1798588800 on mainnet and 1798372800 on testnet. `LAUNCH_VALIDATOR_SET_LIFT_HEIGHT` stays
+at 1798632000 on mainnet and 1798520400 on testnet. `LAUNCH_VALIDATOR_SET_LIFT_HEIGHT` stays
 unarmed on mainnet and keeps its existing testnet values, leaving only the five launch validators
 and no lift date. `ATTEST_CHAIN_RESPONSE_ACTIVATION` stays unarmed on mainnet and remains armed only
 on BTC testnet at 166300. `ANCHOR_STABLE_DUE_ACTIVATION` and

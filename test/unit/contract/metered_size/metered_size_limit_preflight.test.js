@@ -20,8 +20,8 @@ const { maxMeteredChars, ALLOCATION_METERED_CHARS } = require('../../../../src/c
 const { meteredSizeFinding, DEFAULT_HEAP_LIMIT_MB } = require('../../../../src/contract/metered_size_preflight.js');
 const { ACTIVATION_MIRRORS } = require('../../../../src/preflight/activation.js');
 const PUBLIC_GATES = Object.freeze({
-    'BTC:mainnet': 982200, 'LTC:mainnet': 3238700, 'DOGE:mainnet': 6519700,
-    'BTC:testnet': 168720, 'LTC:testnet': 5175540, 'DOGE:testnet': 68215100,
+    'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+    'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
 });
 
 const wrap = (body) => 'module.exports=function(){var a,b,c;return 1;' + body + '};';
