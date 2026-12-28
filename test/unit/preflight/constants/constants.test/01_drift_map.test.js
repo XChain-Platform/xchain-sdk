@@ -93,7 +93,8 @@ function registerMapCoverageTest() {
         const mapped = new Set(parseMap(REAL_MAP)
             .map((r) => r.handler.replace('src/actions/', '').replace(/(?:\.js|\/)$/, '')));
         // The action groups whose checks carry certified error-capable logic.
-        for (const h of ['send', 'destroy', 'mint', 'issue', 'dispenser', 'dispense', 'order', 'swap', 'airdrop', 'dividend', 'batch']) {
+        for (const h of ['send', 'destroy', 'mint', 'issue', 'dispenser', 'dispense', 'order', 'swap',
+            'xbridge', 'airdrop', 'dividend', 'batch']) {
             expect(mapped.has(h), `${h} handler should be in INDEXER-MAP.md`).to.equal(true);
         }
     });
@@ -202,8 +203,8 @@ function registerSupplyBoundReviewTest() {
         const issue = rows.find((r) => r.handler === 'src/actions/issue/');
         expect(mint, 'mint directory row').to.exist;
         expect(issue, 'issue directory row').to.exist;
-        expect(mint.hash).to.equal('d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82');
-        expect(issue.hash).to.equal('0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e');
+        expect(mint.hash).to.equal('baa8659ac63960651884b8a75595a0df82547dfad9e9a68ccf8d41eb19f2d2db');
+        expect(issue.hash).to.equal('8e6cfbcada10dddd45faf45e781f5bbdd4b9d03a86de495c637bd1cd8c2b212d');
         const heading = '### 2026-10-14 - MINT and ISSUE total supply bound behind an activation';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -223,7 +224,7 @@ function registerFiatPricingReviewTest() {
         const dispense = rows.find((r) => r.handler === 'src/actions/dispense/');
         expect(dispenser, 'dispenser directory row').to.exist;
         expect(dispense, 'dispense directory row').to.exist;
-        expect(dispense.hash).to.equal('117f45b4be72f33f10f700cff307cccb52b2d338ccc108699b25b81bd774a61d');
+        expect(dispense.hash).to.equal('2926178f29a5d247895eb4b9626b28948065ab446440bbd49d437a8c158281f8');
         const heading = '### 2026-10-14 - DISPENSER and DISPENSE fiat pricing behind an activation';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -243,9 +244,9 @@ function registerTextAmountRefusalReviewTest() {
         expect(send, 'send directory row').to.exist;
         expect(destroy, 'destroy directory row').to.exist;
         expect(dividend, 'dividend directory row').to.exist;
-        expect(send.hash).to.equal('e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e');
-        expect(destroy.hash).to.equal('4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43');
-        expect(dividend.hash).to.equal('77676efba94e6056c6636f1a5501d6646d5fc48eb226f4f92025a1d4cfea0cc2');
+        expect(send.hash).to.equal('140e01542076cdfe3b827cfa176827ea5ce92fafbda457ebb7c08adec7deb5b0');
+        expect(destroy.hash).to.equal('d86b2b4a9c0eb1beda4ce4ca0210d90341d764c6e820b6e95b88f41fb40edd9b');
+        expect(dividend.hash).to.equal('25b17bd0af6c6415ebada482a52510c12a17cf53050b55344b3b19820a101fe3');
         const heading = '### 2026-10-15 - SEND, DESTROY and DIVIDEND refuse text amounts and unknown-tick legs';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -262,8 +263,8 @@ function registerSupplyPrefetchReviewTest() {
         const rows = parseMap(REAL_MAP);
         expect(rows.find((r) => r.handler === 'src/actions/dispenser/'), 'dispenser directory row').to.exist;
         const expected = {
-            'src/actions/order/': 'c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734',
-            'src/actions/swap/': '8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7',
+            'src/actions/order/': '26e7d1f74add12974c881fd6521392ad0ab18d15699f77929b9a4fca804120c0',
+            'src/actions/swap/': '1a76e412c4919744c9b904aef0c96240e418071844e0b6f9086888e46be85fa5',
         };
         for (const [handler, hash] of Object.entries(expected)) {
             const row = rows.find((r) => r.handler === handler);
@@ -298,8 +299,8 @@ function registerConsolidationLegGateReviewTest() {
     it('pins and records the SEND and DESTROY consolidation leg gate retirement review', function () {
         const text = fs.readFileSync(REAL_MAP, 'utf8');
         const rows = parseMap(REAL_MAP);
-        expect(rows.find((r) => r.handler === 'src/actions/send/').hash).to.equal('e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e');
-        expect(rows.find((r) => r.handler === 'src/actions/destroy/').hash).to.equal('4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43');
+        expect(rows.find((r) => r.handler === 'src/actions/send/').hash).to.equal('140e01542076cdfe3b827cfa176827ea5ce92fafbda457ebb7c08adec7deb5b0');
+        expect(rows.find((r) => r.handler === 'src/actions/destroy/').hash).to.equal('d86b2b4a9c0eb1beda4ce4ca0210d90341d764c6e820b6e95b88f41fb40edd9b');
         const heading = '### 2026-10-18 - CONSOLIDATION_LEG_AMOUNT gate is retired';
         expect(text).to.include(heading);
         const start = text.indexOf(heading);
@@ -314,10 +315,10 @@ function registerNotNullRowKeyReviewTest() {
         const rows = parseMap(REAL_MAP);
         expect(rows.find((r) => r.handler === 'src/actions/dispenser/'), 'dispenser directory row').to.exist;
         const expected = {
-            'src/actions/order/': 'c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734',
-            'src/actions/swap/': '8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7',
-            'src/actions/deposit.js': '0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1',
-            'src/actions/withdraw.js': 'cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f',
+            'src/actions/order/': '26e7d1f74add12974c881fd6521392ad0ab18d15699f77929b9a4fca804120c0',
+            'src/actions/swap/': '1a76e412c4919744c9b904aef0c96240e418071844e0b6f9086888e46be85fa5',
+            'src/actions/deposit.js': 'adaed6796a2da023b92e2fd6667b5876ab85c7db80be40fb98e65fff1133bfef',
+            'src/actions/withdraw.js': 'a367b284ded9dd653f54b096fb60f87ec9c836226c35bb7b69b1e72ebaaab7cc',
         };
         for (const [handler, hash] of Object.entries(expected)) {
             const row = rows.find((r) => r.handler === handler);

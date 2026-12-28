@@ -17,7 +17,11 @@
 
 const walk = require('acorn-walk');
 const { astLiteral, astArray, astCall, cloneNode, astVoid0, arrowThunk, memberKeyExpr } = require('./ast_builders.js');
-const { transformToNumber } = require('./tonumber_transform.js');
+const { transformToNumber, memberOperands } = require('./tonumber_transform.js');
+const staticAllocation = require('./static_allocation_transform.js');
+const { allocationUnits, markPreservedClosures, meterDeclarations, chargeExpression,
+    chargeInferredClosure, meterScopes, meterRewriteHelpers } = staticAllocation;
+const { meterAllocationWrites } = require('./static_allocation_writes.js');
 
 // The rest-destructuring kind of a BINDING PATTERN, or null when the pattern carries
 // no TOP-LEVEL rest. Only a rest that sits directly in the pattern being destructured
@@ -43,14 +47,16 @@ function restKind(pat) {
 //     the already-charged helper and hands the pattern a plain array. Sound only
 //     because a rest element drains the iterator anyway; a rest-less ArrayPattern is
 //     left alone so a lazy or infinite iterator is never over-drained.
-function meterRestSource(pat, src) {
+function meterRestSource(pat, src, meterAllocations) {
     const kind = restKind(pat);
     if (kind === 'obj') return astCall('__objspreadmeter', [src]);
-    if (kind === 'arr') return astCall('__arrspread', [astArray([astArray([astLiteral('s'), src])])]);
-    return src;
+    if (kind !== 'arr') return src;
+    const list = astCall('__arrspread', [astArray([astArray([astLiteral('s'), src])])]);
+    // Under the allocation meter the pattern walks that list and nothing a contract put in its place.
+    return meterAllocations ? astCall('__gas', [astLiteral('i'), list]) : list;
 }
 
-function convertConcat(node, specEvalOrder) {
+function convertConcat(node, specEvalOrder, meterAllocations) {
     // string concatenation: a + b
     if (node.type === 'BinaryExpression' && node.operator === '+') {
         return astCall('__concat', [node.left, node.right]);
@@ -76,7 +82,12 @@ function convertConcat(node, specEvalOrder) {
     // matching spec order. Gated because flipping the order changes results
     // for that (rare) pattern; the flag is threaded from the block time in
     // index.js (isMeteringEvalOrderActive), mirroring the H-5 state-key gate.
+    //
+    // Under the allocation meter the spec order is kept without a thunk, whose scope a
+    // contract could hold for nothing: the old value is read ahead of the rhs, as an argument.
     if (node.left.type === 'MemberExpression') {
+        if (specEvalOrder && meterAllocations)
+            return astCall('__setconcat', memberOperands(node.left).concat([node.right]));
         return specEvalOrder
             ? astCall('__setconcatL', [node.left.object, memberKeyExpr(node.left), arrowThunk(node.right)])
             : astCall('__setconcat', [node.left.object, memberKeyExpr(node.left), node.right]);
@@ -220,31 +231,42 @@ function convertCallSpread(node, meterCallSpread, opts) {
 // wrap and is left alone here; findBannedRest rejects it at deploy instead.
 // CONSENSUS-GATED for the same reason the call-spread rewrite is: it adds a
 // charge that moves gasUsed, so pre-gate the destructure is emitted verbatim.
-function convertRestPattern(node, meterRestPattern) {
+function convertRestPattern(node, meterRestPattern, meterAllocations) {
     if (!meterRestPattern) return null;
     if (node.type === 'VariableDeclarator' && node.init) {
-        node.init = meterRestSource(node.id, node.init);
+        node.init = meterRestSource(node.id, node.init, meterAllocations);
         return node;
     }
     if (node.type === 'AssignmentExpression' && node.operator === '=' &&
         (node.left.type === 'ArrayPattern' || node.left.type === 'ObjectPattern')) {
-        node.right = meterRestSource(node.left, node.right);
+        node.right = meterRestSource(node.left, node.right, meterAllocations);
         return node;
     }
     return null;
 }
 
 function convert(node, opts) {
+    const original = node;
     const converted =
-        convertConcat(node, opts.specEvalOrder) ||
+        convertConcat(node, opts.specEvalOrder, opts.meterAllocations) ||
         convertTaggedTemplate(node) ||
         convertTemplateLiteral(node, opts.taggedQuasis) ||
         convertArraySpread(node) ||
         convertObjectSpread(node) ||
         convertCallSpread(node, opts.meterCallSpread, opts) ||
-        convertRestPattern(node, opts.meterRestPattern) ||
-        transformToNumber(node, opts.meterToNumber);
-    return converted || node;
+        convertRestPattern(node, opts.meterRestPattern, opts.meterAllocations) ||
+        transformToNumber(node, opts.meterToNumber, opts.meterAllocations, opts.droppedUpdates);
+    if (opts.meterAllocations && original.type === 'VariableDeclarator' &&
+        original.id.type === 'Identifier' && opts.preservedClosures.has(original.init))
+        original.init = chargeInferredClosure(original.init, original.id.name);
+    if (opts.meterAllocations && original.type === 'AssignmentPattern' &&
+        original.left.type === 'Identifier' && opts.preservedClosures.has(original.right))
+        original.right = chargeInferredClosure(original.right, original.left.name);
+    const result = converted || node;
+    if (!opts.meterAllocations) return result;
+    if (opts.preservedClosures.has(original)) return result;
+    const units = opts.taggedQuasis.has(original) ? 0 : allocationUnits(original);
+    return units > 0 ? chargeExpression(result, units) : result;
 }
 
 function recur(node, opts) {
@@ -295,7 +317,8 @@ function recur(node, opts) {
  * pattern, catch-clause rest, for-of/for-in heads) cannot be reached by wrapping and
  * are rejected at deploy on the same flag day instead (lint_core findBannedRest).
  */
-function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPattern, meterToNumber, holdCallSpread) {
+function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPattern,
+    meterToNumber, holdCallSpread, meterAllocations) {
     // An untagged template literal is rewritten to __tmpl(...). A TAGGED template's
     // quasi must NOT be (the tag receives the raw template strings object); we
     // collect those quasis up front, skip converting them here, and instead rewrite
@@ -303,8 +326,22 @@ function transformAllocators(ast, specEvalOrder, meterCallSpread, meterRestPatte
     // the strings object and invokes the tag with the correct `this`.
     const taggedQuasis = new WeakSet();
     walk.simple(ast, { TaggedTemplateExpression: function (n) { taggedQuasis.add(n.quasi); } });
+    if (meterAllocations) meterAllocationWrites(ast, { looseCompound: !!meterToNumber });
+    // Updates whose value nothing reads, which need only the new value.
+    const droppedUpdates = new WeakSet();
+    if (meterAllocations) walk.simple(ast, {
+        ExpressionStatement: function (n) { droppedUpdates.add(n.expression); },
+        ForStatement: function (n) { if (n.update) droppedUpdates.add(n.update); },
+    });
+    const preservedClosures = meterAllocations ? markPreservedClosures(ast) : new WeakSet();
     recur(ast, { specEvalOrder, meterCallSpread, meterRestPattern, meterToNumber, taggedQuasis,
-        holdCallSpread: !!holdCallSpread, spreadSites: 0, chainDepth: 0 });
+        holdCallSpread: !!holdCallSpread, meterAllocations: !!meterAllocations, preservedClosures, droppedUpdates,
+        spreadSites: 0, chainDepth: 0 });
+    if (meterAllocations) {
+        meterDeclarations(ast);
+        meterScopes(ast);
+        meterRewriteHelpers(ast);
+    }
 }
 
 module.exports = { transformAllocators };

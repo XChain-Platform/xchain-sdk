@@ -14,9 +14,8 @@ const path = require('path');
 const cp = require('child_process');
 
 // The bitcoinjs-lib 6 shim only runs when version 6 is what resolves, and this
-// package pins 7, so the check runs in a child process whose bitcoinjs-lib and
-// bip174 resolve to the dev-only aliases bitcoinjs-lib-v6 and bip174-v2, since no
-// sibling checkout carries version 6.
+// package pins 7, so the check runs in a child process whose bitcoinjs-lib
+// resolves to the dev-only bitcoinjs-lib-v6 alias.
 const MODULES = path.resolve(__dirname, '../../../node_modules');
 const V6_SHIM = path.resolve(__dirname, '../../../src/utils/apply_bufferutils_patch/v6.js');
 
@@ -25,9 +24,8 @@ const Module = require('module');
 const resolve = Module._resolveFilename;
 const modules = process.env.V6_MODULES;
 Module._resolveFilename = function (request, parent, ...rest) {
-    const alias = { 'bitcoinjs-lib': 'bitcoinjs-lib-v6', bip174: 'bip174-v2' };
-    const hit = /^(bitcoinjs-lib|bip174)(\\/.*|)$/.exec(request);
-    if (hit) request = modules + '/' + alias[hit[1]] + hit[2];
+    const hit = /^(bitcoinjs-lib)(\\/.*|)$/.exec(request);
+    if (hit) request = modules + '/bitcoinjs-lib-v6' + hit[2];
     return resolve.call(this, request, parent, ...rest);
 };
 const { Psbt } = require('bitcoinjs-lib');
@@ -56,15 +54,25 @@ const LOAD_CHILD = `
 const Module = require('module');
 const resolve = Module._resolveFilename;
 const modules = process.env.V6_MODULES;
-let loadedAliasedConverter = false;
 Module._resolveFilename = function (request, parent, ...rest) {
     const hit = /^(bitcoinjs-lib)(\\/.*|)$/.exec(request);
     if (hit) request = modules + '/bitcoinjs-lib-v6' + hit[2];
-    if (request.startsWith('bip174-v2/src/lib/converter/')) loadedAliasedConverter = true;
     return resolve.call(this, request, parent, ...rest);
 };
 require(process.env.V6_SHIM);
-console.log(JSON.stringify({ loadedAliasedConverter }));
+const psbtPath = modules + '/bitcoinjs-lib-v6/src/psbt.js';
+const fromPsbt = Module.createRequire(psbtPath);
+const toolsPath = fromPsbt.resolve('bip174/src/lib/converter/tools');
+const witnessPath = fromPsbt.resolve('bip174/src/lib/converter/input/witnessUtxo');
+const tools = require(toolsPath);
+const witness = require(witnessPath);
+let readsBigInt = true;
+try { tools.readUInt64LE(Buffer.from([0,0,0,0,0,0,0x20,0]), 0); } catch (_) { readsBigInt = false; }
+console.log(JSON.stringify({
+    nestedCopy: toolsPath.includes('bitcoinjs-lib-v6/node_modules/bip174'),
+    readsBigInt,
+    acceptsBigInt: witness.check({ script: Buffer.alloc(1), value: 1n }),
+}));
 `;
 
 describe('bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule', function () {
@@ -81,12 +89,14 @@ describe('bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule', func
         result = JSON.parse(out.trim().split('\n').pop());
     });
 
-    it('loads the v2 converters through the package alias', function () {
+    it('patches the bip174 copy that bitcoinjs-lib 6 loads', function () {
         const out = cp.execFileSync(process.execPath, ['-e', LOAD_CHILD], {
             encoding: 'utf8', env: Object.assign({}, process.env, { V6_MODULES: MODULES, V6_SHIM }),
         });
         const loadResult = JSON.parse(out.trim().split('\n').pop());
-        expect(loadResult.loadedAliasedConverter).to.equal(true);
+        expect(loadResult.nestedCopy).to.equal(true);
+        expect(loadResult.readsBigInt).to.equal(true);
+        expect(loadResult.acceptsBigInt).to.equal(true);
     });
 
     it('returns a Number for a fee that is exactly representable', function () {

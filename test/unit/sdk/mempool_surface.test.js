@@ -43,6 +43,8 @@ const {
     XChainSDK,
     bindMempoolSuite,
     mempoolAction,
+    txConfirmed,
+    txIndexed,
     waitForCalls
 } = require('./mempool_surface.test/support/mempool_surface_support.js');
 
@@ -58,7 +60,10 @@ bindMempoolSuite('the roster', bindContext, function () {
     it('carries both mempool frame names', function () {
         expect(XChainSDK.ADDRESS_EVENT_TYPES).to.include('MEMPOOL_ACTION');
         expect(XChainSDK.ADDRESS_EVENT_TYPES).to.include('MEMPOOL_REMOVED');
-        expect([...XChainSDK.MEMPOOL_EVENT_TYPES]).to.deep.equal(['MEMPOOL_ACTION', 'MEMPOOL_REMOVED']);
+        expect(XChainSDK.ADDRESS_EVENT_TYPES).to.include.members(['TX_CONFIRMED', 'TX_INDEXED']);
+        expect([...XChainSDK.MEMPOOL_EVENT_TYPES]).to.deep.equal([
+            'MEMPOOL_ACTION', 'MEMPOOL_REMOVED', 'TX_CONFIRMED', 'TX_INDEXED'
+        ]);
     });
 
     it('delivers a MEMPOOL_ACTION through plain onAddress', async function () {
@@ -69,9 +74,14 @@ bindMempoolSuite('the roster', bindContext, function () {
         sdk.onAddress(SENDER, spy);
 
         server._lastClient.send(JSON.stringify(mempoolAction(SENDER, [])));
-        await waitForCalls(spy);
+        server._lastClient.send(JSON.stringify(txConfirmed(SENDER, [])));
+        server._lastClient.send(JSON.stringify(txIndexed(SENDER, [])));
+        await waitForCalls(spy, 3);
 
-        expect(spy.calledOnce).to.be.true;
+        expect(spy.callCount).to.equal(3);
+        expect(spy.getCalls().map(call => call.args[0].type)).to.deep.equal([
+            'MEMPOOL_ACTION', 'TX_CONFIRMED', 'TX_INDEXED'
+        ]);
         expect(spy.firstCall.args[0].data.tx_hash).to.equal('aa11');
     });
 });

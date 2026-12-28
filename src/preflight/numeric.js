@@ -94,6 +94,22 @@ function keepsPrefixedSpelling(value, max) {
     return !exceedsUnsignedColumn(value, max);
 }
 
+// DECIMAL_SPELLING in xchain-indexer value_checks.js: sign, bare dot and exponent included.
+const DECIMAL_SPELLING = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+
+// The indexer's storedIntegerOf (same file): the exact BigNumber an integer column stores
+// for a decimal spelling, rounded half up, or null for any other text.
+function storedIntegerOf(value) {
+    if (value === null || value === undefined) return null;
+    const raw = String(value).trim();
+    if (!DECIMAL_SPELLING.test(raw)) return null;
+    try {
+        return mathjs.bignumber(raw).toDecimalPlaces(0, mathjs.BigNumber.ROUND_HALF_UP);
+    } catch (e) {
+        return null;
+    }
+}
+
 function add(a, b) { return mathjs.format(mathjs.add(bn(a), bn(b)), { notation: 'fixed' }); }
 
 function sub(a, b) { return mathjs.format(mathjs.subtract(bn(a), bn(b)), { notation: 'fixed' }); }
@@ -125,6 +141,11 @@ function mulFloor(a, b, decimals) {
 // indexer's 250-character column-width refusal.
 function isValidAmountFormat(decimals, amount) {
     return util.isValidAmountFormat(decimals, amount);
+}
+
+function exceedsAmountColumn(amount) {
+    return !util.isNull(amount) && util.isNumeric(amount)
+        && Array.from(String(amount).replace(/ +$/, '')).length > 250;
 }
 
 // The indexer's isValidAmountMergeFormat: the same shape rule without the width
@@ -191,7 +212,8 @@ function bignumberParses(num) {
 }
 
 module.exports = {
-    gte, gt, isPositive, add, sub, mulFloor, isValidAmountFormat, isValidAmountMergeFormat,
+    bn, gte, gt, isPositive, add, sub, mulFloor, isValidAmountFormat, isValidAmountMergeFormat,
     isRepresentableAmount, isValidAmountFormatWhere, isValidAmountMergeFormatWhere,
     exceedsUnsignedColumn, keepsPrefixedSpelling, bignumberParses, isPlainDecimalAmount,
+    storedIntegerOf, exceedsAmountColumn,
 };

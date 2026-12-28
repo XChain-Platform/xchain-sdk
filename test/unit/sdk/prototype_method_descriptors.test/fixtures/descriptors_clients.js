@@ -134,6 +134,7 @@ module.exports = {
         ['getCrossChainSettlements', false, true, true, 'function', 2],
         ['getDebits', false, true, true, 'function', 2],
         ['getDelegations', false, true, true, 'function', 2],
+        ['getDeployChunkGroup', false, true, true, 'function', 2],
         ['getDeployChunks', false, true, true, 'function', 0],
         ['getDeposits', false, true, true, 'function', 2],
         ['getDestroys', false, true, true, 'function', 2],

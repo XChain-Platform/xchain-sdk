@@ -1017,6 +1017,8 @@ export interface SyntaxValidationResult {
 export interface GasEstimate {
     suggested: number;
     rationale: string;
+    /** Exact source charge, when allocationMeter was explicitly supplied. */
+    sourceGas?: number;
 }
 
 /** A single contract-lint finding (from sdk.validateContract). */
@@ -1034,7 +1036,8 @@ export interface ContractLintFinding {
 /**
  * Result of sdk.validateContract, advisory. The isolated-vm V8 syntax compile
  * runs only at deploy/CLI, so `authoritative` is always false; a clean result
- * means the contract passes every acorn-coverable deploy rule.
+ * means the contract passes every lint rule of the deploy gate. What only some chains
+ * refuse is asked for with ContractValidationOptions.
  */
 export interface ContractValidationResult {
     /** True iff there are no error-severity findings. */
@@ -1042,6 +1045,24 @@ export interface ContractValidationResult {
     errors: ContractLintFinding[];
     warnings: ContractLintFinding[];
     authoritative: false;
+}
+
+/**
+ * Options of sdk.validateContract for the chain a contract is meant for. sdk.deploy sets
+ * them from the rules active in the block it targets.
+ */
+export interface ContractValidationOptions {
+    /**
+     * Check for a chain where VM_ALLOCATION_METER is active: warn with `source-price` of a
+     * source every run pays steeply for, and with `allocation-syntax` of syntax it refuses.
+     */
+    allocationMeter?: boolean;
+    /** DEPLOY gas limit to compare with the source charge. */
+    gasLimit?: string | number;
+    /** Report `allocation-syntax` as an error. */
+    enforceAllocationSyntax?: boolean;
+    /** Report `metered-size` as an error. */
+    enforceMeteredSize?: boolean;
 }
 
 /** The scaffoldable template and pattern names (from sdk.listTemplates). */
@@ -1059,6 +1080,11 @@ export interface DeployLintOptions {
      * ContractUtils.checkExportedMeta) rides this same mode on sdk.deploy().
      */
     lint?: 'block' | 'warn' | 'off';
+    /**
+     * The block height the deploy is meant for. Rules that start at a height are checked
+     * against it. Defaults to the next block, read from the explorer when a rule needs it.
+     */
+    targetHeight?: number;
 }
 
 /**
@@ -1269,8 +1295,11 @@ export declare class ContractUtils {
     checkExportedMeta(sourceCode: string): ContractMetaCheck;
     /** Check if contract source is within the 64KB size limit */
     checkCodeSize(sourceCode: string): CodeSizeResult;
-    /** Heuristic gas limit suggestion based on code complexity */
-    suggestGasLimit(sourceCode: string): GasEstimate;
+    /**
+     * Heuristic gas limit suggestion based on code complexity. With allocationMeter it
+     * includes what every run pays for its source where VM_ALLOCATION_METER is active.
+     */
+    suggestGasLimit(sourceCode: string, opts?: { allocationMeter?: boolean }): GasEstimate;
 }
 
 
@@ -1966,11 +1995,13 @@ export declare class XChainSDK {
 
     // Contract authoring (synchronous, browser-safe, no network)
     /**
-     * Pre-flight lint of raw contract source. Advisory, runs every acorn-coverable
-     * deploy rule; the isolated-vm V8 syntax compile runs only at deploy/CLI, so
-     * `authoritative` is always false.
+     * Pre-flight lint of raw contract source. Advisory, runs every lint rule of the
+     * deploy gate, and the VM rules opts asks for; the isolated-vm V8 syntax compile
+     * runs only at deploy/CLI, so `authoritative` is always false.
      */
-    validateContract(code: string): ContractValidationResult;
+    validateContract(code: string, opts?: ContractValidationOptions): ContractValidationResult;
+    /** Whether VM_ALLOCATION_METER is active at a known target height on this SDK's chain. */
+    allocationSyntaxEnforced(height: number): boolean;
     /** Return the source of a contract template or pattern by name (throws if unknown). */
     scaffold(name: string): string;
     /** List the scaffoldable template and pattern names. */
@@ -2022,7 +2053,7 @@ export declare class XChainSDK {
      */
     /** The native-coin fee outputs to append to a transaction for this action; empty when no native fee applies. Uses `opts.source` to price the action. */
     nativeFeeOutputs(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number; payFeeInNativeCoin?: boolean; maxNativeFeeSats?: number | bigint | string }): Promise<CustomOutput[]>;
-    quoteNativeFee(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number }): Promise<NativeFeeQuote>;
+    quoteNativeFee(actionData: { action: string; params: ActionParams } | string, opts?: { source?: string; feeOutputSats?: number; busyRetryDelayMs?: number; feeMode?: 'native' | 'xchain' }): Promise<NativeFeeQuote>;
 
     /** Ping the encoder service. Returns the RPC result. */
     pingEncoder(): Promise<any>;
@@ -2182,6 +2213,27 @@ export declare class XChainSDK {
 
     /** Get contract metadata by its deploy ACTION_INDEX */
     getContract(contractActionIndex: number | string): Promise<ContractInfo>;
+
+    /**
+     * Run a read-only contract preview against current indexed state. Would-be writes and
+     * emissions are returned under `simulation`; nothing is committed on-chain.
+     */
+    simulateContractCall(contractActionIndex: number | string, call: {
+        method: string;
+        params?: string[];
+        caller?: string | null;
+    }, opts?: QueryOptions): Promise<{
+        success: boolean;
+        error?: string | null;
+        gasUsed?: number;
+        returnValue?: string | null;
+        simulation?: {
+            note?: string;
+            stateChanges?: any[];
+            stateDeletes?: any[];
+            emittedActions?: Array<{ action?: string; params?: Record<string, any> }>;
+        };
+    }>;
 
     /** Read a contract's declared permissions manifest, normalized to camelCase (programmable policy layer) */
     getContractManifest(contractActionIndex: number | string): Promise<ContractManifest>;
@@ -2472,21 +2524,20 @@ export declare class XChainSDK {
     /** Subscribe to new actions with optional type/status/tick filters. */
     onAction(callback: (msg: WsNewActionFrame) => void, opts?: { types?: string[]; ticks?: string[] }): () => void;
 
-    /** Subscribe to all events touching an address: NEW_ACTION, ADDRESS_UPDATE, MEMPOOL_ACTION, MEMPOOL_REMOVED, ORDER_MATCH, ORDER_EXPIRED, COINPAY_REQUIRED/FULFILLED/EXPIRED, SWAP_MATCH, SWAP_EXPIRED, CROSS_SETTLE, DISPENSE, DISPENSER_CLOSED, DISPENSER_EXPIRED, DISPENSER_EDIT, DISPENSER_CANCEL, BET, BET_EXPIRED, BET_CLOSED, BET_EDIT, XCALL_COMPLETED, XCALL_EXPIRED, ATTESTATION_REQUEST, ATTESTATION_RESPONSE. */
+    /** Subscribe to all events touching an address: NEW_ACTION, ADDRESS_UPDATE, MEMPOOL_ACTION, MEMPOOL_REMOVED, TX_CONFIRMED, TX_INDEXED, ORDER_MATCH, ORDER_EXPIRED, COINPAY_REQUIRED/FULFILLED/EXPIRED, SWAP_MATCH, SWAP_EXPIRED, CROSS_SETTLE, DISPENSE, DISPENSER_CLOSED, DISPENSER_EXPIRED, DISPENSER_EDIT, DISPENSER_CANCEL, BET, BET_EXPIRED, BET_CLOSED, BET_EDIT, XCALL_COMPLETED, XCALL_EXPIRED, ATTESTATION_REQUEST, ATTESTATION_RESPONSE. */
     onAddress(address: string, callback: (msg: any) => void, opts?: { types?: string[]; snapshot?: boolean }): () => void;
 
     /**
-     * Subscribe to the UNCONFIRMED (pre-validation) transactions involving an
-     * address: MEMPOOL_ACTION when the decoder first sees one, MEMPOOL_REMOVED
-     * when it leaves the mempool (confirmed and evicted are indistinguishable,
-     * so reconcile against the confirmed NEW_ACTION feed). Returns an
+     * Subscribe to transaction-state changes involving an address:
+     * MEMPOOL_ACTION, MEMPOOL_REMOVED, TX_CONFIRMED and TX_INDEXED. Returns an
      * unsubscribe function.
      *
      * Frame data is `{ tx_hash, source, action, data, first_seen,
      * destinations }` for MEMPOOL_ACTION and `{ tx_hash, source, destinations }`
-     * for MEMPOOL_REMOVED. `first_seen` is unix SECONDS and may be null.
-     * `destinations` is present on address-channel frames only; frames on the
-     * global `mempool` channel omit it, so never assume it is there.
+     * for MEMPOOL_REMOVED. TX_CONFIRMED adds block_index, block_time and indexer;
+     * TX_INDEXED carries block_index. `first_seen` is unix SECONDS and may be null.
+     * Treat `destinations` as address-channel routing metadata. Global-channel
+     * consumers must not rely on either its presence or its contents.
      *
      * This shares onAddress's address-channel subscription (same channel, same
      * `{ address }` params, refcounted in the WebSocket client), so watching an

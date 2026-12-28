@@ -218,10 +218,50 @@ function hasEnforceableCap(table, opts = {}) {
             if (hasEnforceableCap(value)) return true;
             continue;
         }
-        if (typeof value === 'number' && Number.isFinite(value)) return true;
-        if (typeof value === 'string' && value.trim() !== '') return true;
+        if (isValidCapValue(value)) return true;
     }
     return false;
+}
+
+function isValidCapValue(value) {
+    if (typeof value === 'number') return Number.isFinite(value) && value >= 0;
+    return typeof value === 'string' && /^\d+(\.\d+)?$/.test(value);
+}
+
+function invalidCapEntries(policy) {
+    const invalid = [];
+    const scanTable = (table, path) => {
+        if (table === undefined) return;
+        if (!table || typeof table !== 'object' || Array.isArray(table)) {
+            invalid.push({ path, value: table });
+            return;
+        }
+        for (const key of Object.keys(table)) {
+            const value = ownLookup(table, key);
+            if (!isValidCapValue(value)) invalid.push({ path: `${path}.${key}`, value });
+        }
+    };
+    const actionCaps = policy && policy.maxPerAction;
+    if (actionCaps !== undefined) {
+        if (!actionCaps || typeof actionCaps !== 'object' || Array.isArray(actionCaps)) {
+            invalid.push({ path: 'maxPerAction', value: actionCaps });
+        } else {
+            for (const action of Object.keys(actionCaps))
+                scanTable(ownLookup(actionCaps, action), `maxPerAction.${action}`);
+        }
+    }
+    if (policy && policy.maxPerWindow)
+        scanTable(policy.maxPerWindow.perTick, 'maxPerWindow.perTick');
+    if (policy && policy.confirmAbove)
+        scanTable(policy.confirmAbove.perTick, 'confirmAbove.perTick');
+    return invalid;
+}
+
+function describeInvalidCapEntries(entries) {
+    return entries.map(({ path, value }) => {
+        const displayed = typeof value === 'string' ? JSON.stringify(value) : String(value);
+        return `${path}=${displayed}`;
+    }).join(', ');
 }
 
 // Resolve a ^<id> wire-form tick reference to its name via the policy's
@@ -277,6 +317,9 @@ module.exports = {
     tickKeysFor,
     windowUsedFor,
     hasEnforceableCap,
+    isValidCapValue,
+    invalidCapEntries,
+    describeInvalidCapEntries,
     resolveTickRef,
     hasNamedKey,
     formatCarriesDestination,

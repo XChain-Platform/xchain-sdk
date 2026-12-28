@@ -56,6 +56,7 @@ const SPLIT_ADDED = {
     ExplorerClient: [
         ['getFeeQuoteExact', false, true, true, 'function', 0],
         ['getGatedFiles', false, true, true, 'function', 1],
+        ['simulateContractCall', false, true, true, 'function', 1],
     ],
     EncoderClient: [
         ['releaseInputs', false, true, true, 'function', 1],

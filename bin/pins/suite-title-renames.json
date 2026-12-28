@@ -460,8 +460,12 @@
   },
   "titles": {
     "test/unit/security/configuration/dependency_advisories.test.js": {
-      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.9",
-      "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.9"
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.10",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.10",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.9": "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.10",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.9": "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.10",
+      "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins axios at or above 1.18.0": "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins axios at or above 1.22.0",
+      "Security: remediated dependency advisories @regression @tier4 ADV-2: every axios entry in package-lock.json is at or above 1.18.0": "Security: remediated dependency advisories @regression @tier4 ADV-2: every axios entry in package-lock.json is at or above 1.22.0"
     },
     "test/unit/preflight/checks/checks.test/07_dispenser_create_pricing_amount_positivity_mirror.test.js": {
       "pre-flight Tier-2 per-action matrix DISPENSER create pricing (amount-positivity mirror) a negative native-coin GET_AMOUNT is a format warning": "pre-flight Tier-2 per-action matrix DISPENSER create pricing (amount-positivity mirror) a negative native-coin GET_AMOUNT is a format error",
@@ -616,6 +620,16 @@
     },
     "test/regression/cosigner_decoder_parity.test.js": {
       "co-signer decode parity with the authoritative decoder @regression the co-signer refuses the bare-multisig carrier the arbiter accepts":"co-signer decode parity with the authoritative decoder @regression the co-signer accepts the canonical bare-multisig carrier the arbiter accepts"
+    },
+    "test/unit/utils/apply_bufferutils_patch_v6_fee.test.js": {
+      "bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule loads the v2 converters through the package alias": "bitcoinjs-lib 6 fee shim keeps the Number-or-BigInt reader rule patches the bip174 copy that bitcoinjs-lib 6 loads"
+    },
+    "test/unit/preflight/lifecycle_caller_options.test.js": {
+      "pre-flight lifecycle coalescing across caller options Coalescer.key differs when only mode, feeMode or encoding differs": "pre-flight lifecycle coalescing across caller options Coalescer.key differs when only mode, feeMode, feeOutputSats or encoding differs",
+      "pre-flight lifecycle coalescing across caller options Coalescer.run keeps callers that differ in mode, feeMode or encoding apart": "pre-flight lifecycle coalescing across caller options Coalescer.run keeps callers that differ in mode, feeMode, feeOutputSats or encoding apart"
+    },
+    "test/unit/preflight/checks/send_required_fields.test.js": {
+      "pre-flight: required SEND leg fields leaves a zero amount and an absent DESTINATION to the gate, unarmed off regtest": "pre-flight: required SEND leg fields leaves a zero amount and an absent DESTINATION below the gate, then refuses it at the gate"
     }
   }
 }

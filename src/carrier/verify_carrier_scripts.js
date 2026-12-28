@@ -176,7 +176,14 @@ function rawDataMatches(pushes, rawData, rawDataCompressed) {
     const expected = isBytes(rawData) ? toBuffer(rawData) : Buffer.from(String(rawData), 'binary');
     if (rawDataCompressed !== true) return carried.equals(expected);
     if (!expected.length || carried.length >= expected.length) return false;
-    try { return zlib.inflateRawSync(carried, { maxOutputLength: expected.length }).equals(expected); }
+    const options = { maxOutputLength: expected.length };
+    try { return zlib.inflateRawSync(carried, options).equals(expected) && !endsEarly(carried, options); }
+    catch (e) { return false; }
+}
+
+// A stream that still completes without its last byte has bytes after its end, which readers refuse.
+function endsEarly(carried, options) {
+    try { zlib.inflateRawSync(carried.subarray(0, -1), options); return true; }
     catch (e) { return false; }
 }
 

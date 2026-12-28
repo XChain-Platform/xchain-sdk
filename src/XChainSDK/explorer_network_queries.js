@@ -85,6 +85,10 @@ module.exports = {
         return this.requireExplorer().getDeployChunks(opts);
     },
 
+    async getDeployChunkGroup(source, codeHash, opts) {
+        return this.requireExplorer().getDeployChunkGroup(source, codeHash, opts);
+    },
+
     async getFullNodeVerifications(query, type, opts) {
         return this.requireExplorer().getFullNodeVerifications(query, type, opts);
     },

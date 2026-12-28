@@ -14,6 +14,10 @@
 
 'use strict';
 
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
 // SDK pieces the MCP server needs, resolved for both lives the server leads:
 // installed from npm (xchain-mcp depends on @dankest-llc/xchain-sdk, so the named
 // deep require wins) and in-repo under xchain-sdk/mcp/ (no installed copy of the
@@ -43,21 +47,75 @@ const XChainSDKClass = requireFirst([
 ]);
 
 // The ceiling gate must apply the evaluator's own notion of an enforceable cap,
-// not a second one. The installed form names the evaluator's older path, which
-// every published SDK release still resolves, so this package keeps working
-// against 0.18.0 as well.
+// not a second one. Older SDK packages still load for read-only MCP use, while
+// buildCapValidator below refuses wallet writes when strict validation is absent.
 const { hasEnforceableCap } = requireFirst([
     '@dankest-llc/xchain-sdk/src/cosigner/policyEvaluator.js',
     '../src/cosigner/policy_evaluator.js',
 ]);
+const invalidCapEntries = optional([
+    '@dankest-llc/xchain-sdk/src/cosigner/policyEvaluator.js',
+    '../src/cosigner/policy_evaluator.js',
+], 'invalidCapEntries');
+const describeInvalidCapEntries = optional([
+    '@dankest-llc/xchain-sdk/src/cosigner/policyEvaluator.js',
+    '../src/cosigner/policy_evaluator.js',
+], 'describeInvalidCapEntries');
 
-// Leave the matching check unrun when an installed SDK predates an optional
-// module or export. Propagate load errors from a resolved module.
+// Optional dependencies can be absent from older SDK packages. Propagate load
+// errors from a resolved module.
 function optional(ids, member) {
     const resolved = resolveFirst(ids);
     if (!resolved) return null;
     const loaded = require(resolved);
     return member ? loaded[member] : loaded;
+}
+
+function buildCapValidator(findInvalid, describeInvalid) {
+    return (policy) => {
+        if (typeof findInvalid !== 'function' || typeof describeInvalid !== 'function')
+            throw new Error('mcp wallet requires SDK cap-value validation support before wallet writes are enabled (fail-closed)');
+        const badCaps = findInvalid(policy);
+        if (badCaps.length)
+            throw new Error('mcp wallet policy cap values must be canonical non-negative decimals: '
+                + describeInvalid(badCaps));
+    };
+}
+
+const validatePolicyCaps = buildCapValidator(invalidCapEntries, describeInvalidCapEntries);
+
+function usageStateFiles(policy, coin, address) {
+    const legacy = policy.stateFile
+        || path.join(os.homedir(), '.xchain', `agent-usage-${address}.json`);
+    if (!policy.stateFile) {
+        return {
+            legacy,
+            perCoin: path.join(os.homedir(), '.xchain', `agent-usage-${coin}-${address}.json`),
+        };
+    }
+    const parsed = path.parse(legacy);
+    return {
+        legacy,
+        perCoin: path.join(parsed.dir, `${parsed.name}.${coin}${parsed.ext}`),
+    };
+}
+
+function seedUsageState(legacy, perCoin) {
+    if (fs.existsSync(perCoin) || !fs.existsSync(legacy)) return;
+    fs.mkdirSync(path.dirname(perCoin), { recursive: true });
+    try {
+        fs.copyFileSync(legacy, perCoin, fs.constants.COPYFILE_EXCL);
+    } catch (error) {
+        if (!error || error.code !== 'EEXIST') throw error;
+    }
+}
+
+function agentSessionForCoin(sdk, wallet, coin) {
+    const probe = sdk.agentSession(wallet.wif, wallet.policy);
+    const state = usageStateFiles(wallet.policy, coin, probe.address);
+    seedUsageState(state.legacy, state.perCoin);
+    const policy = Object.assign({}, wallet.policy, { stateFile: state.perCoin });
+    return sdk.agentSession(wallet.wif, policy);
 }
 
 function submissionErrorExtra(err) {
@@ -183,9 +241,12 @@ module.exports = {
     COIN_NETWORKS,
     LifecycleManagerClass,
     XChainSDKClass,
+    agentSessionForCoin,
     assertSinglePhaseCompose,
     assertMainnetLaunched,
     hasEnforceableCap,
+    buildCapValidator,
+    validatePolicyCaps,
     optional,
     submissionErrorExtra,
     unboundableActions,

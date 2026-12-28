@@ -41,19 +41,22 @@ function hasNotOpen(report) {
 
 describe('pre-flight lifecycle', function () {
     describe('coalescing across caller options', function () {
-        it('Coalescer.key differs when only mode, feeMode or encoding differs', function () {
+        it('Coalescer.key differs when only mode, feeMode, feeOutputSats or encoding differs', function () {
             const c = new Coalescer();
             const k = (v) => c.key('btc', 'S', 's', [], v);
             const same = k({ mode: 'report', feeMode: 'native', encoding: 'OP_RETURN' });
             expect(k({ mode: 'report', feeMode: 'native', encoding: 'OP_RETURN' })).to.equal(same);
             expect(k({ mode: 'local', feeMode: 'native', encoding: 'OP_RETURN' })).to.not.equal(same);
             expect(k({ mode: 'report', feeMode: 'xchain', encoding: 'OP_RETURN' })).to.not.equal(same);
+            expect(k({ mode: 'report', feeMode: 'native', feeOutputSats: 99,
+                encoding: 'OP_RETURN' })).to.not.equal(same);
             expect(k({ mode: 'report', feeMode: 'native', encoding: 'P2SH' })).to.not.equal(same);
             expect(k({ mode: 'report', encoding: 'OP_RETURN' })).to.not.equal(same);
         });
 
-        it('Coalescer.run keeps callers that differ in mode, feeMode or encoding apart', async function () {
-            for (const diff of [{ mode: 'local' }, { feeMode: 'xchain' }, { encoding: 'P2SH' }]) {
+        it('Coalescer.run keeps callers that differ in mode, feeMode, feeOutputSats or encoding apart', async function () {
+            for (const diff of [{ mode: 'local' }, { feeMode: 'xchain' },
+                { feeOutputSats: 99 }, { encoding: 'P2SH' }]) {
                 const c = new Coalescer();
                 let runs = 0;
                 const producer = () => { runs++; return Promise.resolve({}); };

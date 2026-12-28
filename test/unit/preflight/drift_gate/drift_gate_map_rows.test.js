@@ -20,6 +20,7 @@ const EXPECTED_HANDLERS = [
     'src/actions/destroy/', 'src/actions/dispense/', 'src/actions/dispenser/', 'src/actions/dividend/',
     'src/actions/issue/', 'src/actions/mint/', 'src/actions/order/', 'src/actions/price/',
     'src/actions/send/', 'src/actions/stake/', 'src/actions/swap/', 'src/actions/withdraw.js',
+    'src/actions/xbridge/',
 ];
 
 const mapText = () => fs.readFileSync(REAL_MAP, 'utf8');

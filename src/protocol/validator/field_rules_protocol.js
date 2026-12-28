@@ -200,8 +200,16 @@ function validateController(validator, action, field, value, allFields, errors) 
     // CONTROLLER validation (ISSUE v6 / ADDRESS v1, controller bind/unbind):
     // ACTION_INDEX of a deployed guard contract, so a non-negative integer.
     if (field === 'CONTROLLER') {
-        if (!/^[0-9]+$/.test(String(value)))
+        const raw = String(value);
+        if (!/^[0-9]+$/.test(raw))
             errors.push(validator.buildError('INVALID_FIELD_VALUE', 'CONTROLLER must be a non-negative integer (a contract ACTION_INDEX)', { field, value }));
+        else {
+            const significant = raw.replace(/^0+/, '') || '0';
+            if (significant.length > 20 || (significant.length === 20 && significant > '18446744073709551615'))
+                errors.push(validator.buildError('INVALID_FIELD_VALUE',
+                    'CONTROLLER must be at most 18446744073709551615',
+                    { field, value, constraint: { min: 0, max: '18446744073709551615' } }));
+        }
     }
 }
 

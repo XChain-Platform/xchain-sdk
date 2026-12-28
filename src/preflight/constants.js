@@ -179,6 +179,14 @@ const FINDING_CODES = Object.freeze({
     // Mode B DISPENSER sub-commands (indexer src/actions/dispenser/): a probe carries
     // no outputs, so it reports the total owed per oracle instead of a verdict.
     DRYRUN_ORACLE_FEES_OWED:    'DRYRUN_ORACLE_FEES_OWED',
+    // Outputs a batch's dry run assumed rather than checked: the commands' summed
+    // native-coin fee, and the coin each COINPAY command pays, per payee.
+    DRYRUN_NATIVE_FEE_OWED:     'DRYRUN_NATIVE_FEE_OWED',
+    DRYRUN_COIN_PAYMENTS_OWED:  'DRYRUN_COIN_PAYMENTS_OWED',
+    // SDK safety policy, not a consensus refusal.
+    ATTESTATION_BITCOIN_ONLY: 'ATTESTATION_BITCOIN_ONLY',
+    ATTESTATION_UNANSWERED: 'ATTESTATION_UNANSWERED',
+    EXECUTE_NATIVE_GAS_UNSAFE: 'EXECUTE_NATIVE_GAS_UNSAFE',
     // Certified Tier-2 (error-capable; §4.4 error column verbatim)
     PARSE_INVALID:       'PARSE_INVALID',
     VALIDATOR_SEMANTICS: 'VALIDATOR_SEMANTICS',
@@ -248,6 +256,7 @@ const TIER2_ERROR_CAPABLE = Object.freeze({
     DISPENSER_NOT_OPEN:   'network',
     DISPENSER_TERMS_MISMATCH: 'network',
     DISPENSER_EMPTY:      'network',
+    EXECUTE_NATIVE_GAS_UNSAFE: 'network',
 });
 
 /*
@@ -347,13 +356,15 @@ const RESERVED_FUTURE_ROOTS = Object.freeze([
 ]);
 
 const {
-    ACTIVATION_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS, MAX_TOUCHED_KEYS_PER_TX, activationThreshold, activeAtHeight, activeByWallClock, describeActivation, describeActivationHere,
+    ACTIVATION_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS, MAX_TOUCHED_KEYS_PER_TX, MAX_DECIDE_POLL_BLOCKS, activationPlane, activationThreshold, activeAtHeight, activeByWallClock, describeActivation, describeActivationHere,
 } = require('./activation.js');
 
 module.exports = {
     ACTIVATION_MIRRORS,
     AMOUNT_MAX_INTEGER_DIGITS,
     AIRDROP_MAX_LEGS,
+    MAX_DECIDE_POLL_BLOCKS,
+    activationPlane,
     MAX_TOUCHED_KEYS_PER_TX,
     activationThreshold,
     activeAtHeight,

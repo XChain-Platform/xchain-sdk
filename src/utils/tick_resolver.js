@@ -41,6 +41,7 @@
 // FILE.GATE_TICKER is held out of this set permanently: the indexer joins
 // gated_files.gate_ticker by literal string, so a `^<id>` un-gates the file.
 const { TICK_REF_FIELDS } = require('../protocol/tick_ref_fields.js');
+const FormatSelector = require('../protocol/format_selector.js');
 const { compactListTickItems } = require('./list_tick_compaction.js');
 const { parseCoinCode } = require('./endpoints.js');
 const { pinnedTickId } = require('./list/tick_pins.js');
@@ -78,6 +79,16 @@ function hasForeignGetTick(sdk, action, params) {
     if (getCoin === undefined || getCoin === null || String(getCoin).trim() === '') return false;
     const local = parseCoinCode(sdk.explorer && sdk.explorer.coin);
     return !local || String(getCoin).trim().toUpperCase() !== local.coin;
+}
+
+function actionVersion(sdk, action, params) {
+    const explicit = actionParam(sdk, params, 'VERSION');
+    if (action !== 'XBRIDGE') return explicit === undefined || explicit === null ? null : String(explicit);
+    const fields = {};
+    for (const key of Object.keys(params)) fields[sdk.util.camelToUpperSnake(key)] = params[key];
+    const pinned = explicit !== undefined && explicit !== null && String(explicit) !== '' ? explicit : undefined;
+    delete fields.VERSION;
+    try { return String(FormatSelector.select(action, fields, pinned).version); } catch (e) { return null; }
 }
 
 class TickResolver {
@@ -153,15 +164,13 @@ class TickResolver {
         let out  = Object.assign({}, params);
         if (name === 'LIST') out = await compactListTickItems(this, out);
         const foreignGetTick = hasForeignGetTick(this.sdk, name, out);
-        // ISSUE's own TICK needs the wire format before it can be judged (see
-        // ISSUE_TICK_COMPACT_FORMATS above); read it once, tolerant of either
-        // casing, the same way the loop below maps every other key.
-        let issueVersion = null;
-        if (name === 'ISSUE') {
-            for (let k of Object.keys(out)) {
-                if (this.sdk.util.camelToUpperSnake(k) === 'VERSION') { issueVersion = String(out[k]); break; }
-            }
-        }
+        // Some TICK rules depend on the wire format. XBRIDGE also supports
+        // selector-chosen formats, so infer the same version serialization will use.
+        const version = name === 'ISSUE' || name === 'XBRIDGE'
+            ? actionVersion(this.sdk, name, out) : null;
+        // XBRIDGE v3 rejects a numeric TICK reference, while v4 requires the
+        // bridged ORIGIN.NAME form. Both formats must keep the name on the wire.
+        if (name === 'XBRIDGE' && (version === '3' || version === '4')) return out;
         for (let key of Object.keys(out)) {
             // Map the (possibly camelCase) key to its canonical UPPER_SNAKE name
             // to test whether it is a ticker-reference field.
@@ -171,7 +180,7 @@ class TickResolver {
             // token. A create format (0-5, including when VERSION is absent/blank,
             // which formats() defaults to 0) never compacts: a brand-new token has
             // no id yet.
-            if (name === 'ISSUE' && field === 'TICK' && !ISSUE_TICK_COMPACT_FORMATS.has(issueVersion)) continue;
+            if (name === 'ISSUE' && field === 'TICK' && !ISSUE_TICK_COMPACT_FORMATS.has(version)) continue;
             // A foreign GET_TICK is matched by name on the remote chain. Its
             // numeric id would refer to this chain's unrelated ticker table.
             if (field === 'GET_TICK' && foreignGetTick) continue;

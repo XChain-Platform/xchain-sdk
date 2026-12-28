@@ -50,6 +50,7 @@ const {
 const {
     INFLATE_DEFAULT_MAX_OUTPUT_BYTES,
     resolveMaxRatio,
+    resolveMaxInputBytes,
     inflationLimits,
     inflationCeiling
 } = require('./compression_limits.js');
@@ -72,9 +73,7 @@ class CompressionUtils {
      */
     async compress(payload, options = {}) {
         let input = toBuffer(payload, 'payload');
-        let maxInputBytes = (options.maxInputBytes === undefined)
-            ? COMPRESSION_MAX_INPUT_BYTES
-            : options.maxInputBytes;
+        let maxInputBytes = resolveMaxInputBytes(options.maxInputBytes);
 
         if (input.length > maxInputBytes)
             throw new SDKCompressionError('INPUT_TOO_LARGE',
@@ -361,6 +360,9 @@ function inflateStream(input, ceiling, limitError) {
 
         stream.on('end', () => {
             if (settled) return;
+            // zlib ends cleanly with input left over; browsers refuse those bytes.
+            if (stream.bytesWritten !== input.length)
+                return finish(storedForm(input, 'INVALID_DEFLATE_STREAM'));
             let bytes = Buffer.concat(chunks, total);
             finish({
                 bytes,

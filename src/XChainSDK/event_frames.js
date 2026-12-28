@@ -97,10 +97,9 @@ function canonicalSubscriptionAddress(address) {
  * sends over the already-open socket and the client silently drops, and only a
  * caller keyed on msg.type can tell.
  *
- * The producer's authority is three constants in the explorer's ChangeDetector
- * (LIFECYCLE_MAP values, NON_ACTION_LIFECYCLE_TYPES, INLINE_LIFECYCLE_TYPES);
- * test/unit/address_event_coverage.test.js reconciles this list against them,
- * so the two cannot separate again unnoticed.
+ * The producer's authorities are the explorer ChangeDetector lifecycle constants
+ * and broadcaster/frame_types.js. The coverage test reconciles this list against
+ * both, so adding a producer frame cannot leave this consumer silent.
  */
 // Frozen because it is exported: every onAddress subscription on the process
 // registers from this one array, so a consumer splicing it would silently
@@ -113,6 +112,7 @@ const ADDRESS_EVENT_TYPES = Object.freeze([
     // for them, so the explorer sent them over the open socket and the client
     // dropped them silently: the exact failure the comment above describes.
     'MEMPOOL_ACTION', 'MEMPOOL_REMOVED',
+    'TX_CONFIRMED', 'TX_INDEXED',
     'ORDER_MATCH', 'ORDER_EXPIRED',
     'COINPAY_REQUIRED', 'COINPAY_FULFILLED', 'COINPAY_EXPIRED',
     'SWAP_MATCH', 'SWAP_EXPIRED',
@@ -130,12 +130,13 @@ const ADDRESS_EVENT_TYPES = Object.freeze([
     'XCALL_COMPLETED', 'XCALL_EXPIRED'
 ]);
 
-// The unconfirmed subset of the roster above, registered by onMempoolAction.
-// MEMPOOL_REMOVED rides along because a consumer that is shown a pending entry
-// has to be told when it leaves the mempool (confirmed or evicted, which the
-// explorer cannot distinguish); without it a phantom row never reconciles away.
+// The transaction-state subset of the roster above, registered by
+// onMempoolAction. It spans decoder observation, removal, confirmation and final
+// indexer admission so a pending entry can reconcile without polling.
 // Frozen for the same reason as ADDRESS_EVENT_TYPES: it is exported.
-const MEMPOOL_EVENT_TYPES = Object.freeze(['MEMPOOL_ACTION', 'MEMPOOL_REMOVED']);
+const MEMPOOL_EVENT_TYPES = Object.freeze([
+    'MEMPOOL_ACTION', 'MEMPOOL_REMOVED', 'TX_CONFIRMED', 'TX_INDEXED'
+]);
 
 // Canonical decimal action_index, mirroring the explorer ChannelManager's
 // CANONICAL_INDEX: no sign, no leading zeros, no fraction, no trailing junk.

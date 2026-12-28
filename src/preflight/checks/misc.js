@@ -23,7 +23,8 @@
  * matrix rows harden (§4.4 remains the roadmap). Two STAKE rules are judged
  * here rather than declared: the AMOUNT width every format's row column holds,
  * and a capability STAKE's gas-token balance, which the explorer serves; the
- * handler refuses on each without any activation.
+ * handler refuses on each without any activation. One VOTE rule is judged here too,
+ * where its activation is active: how far ahead a poll that can close early may end.
  *
  ********************************************************************/
 
@@ -31,7 +32,9 @@
 
 const { recipientCapNote } = require('./touched_key_cap.js');
 
-const { FINDING_CODES } = require('../constants.js');
+const {
+    FINDING_CODES, MAX_DECIDE_POLL_BLOCKS, activationPlane, activeAtHeight, describeActivationHere,
+} = require('../constants.js');
 const numeric = require('../numeric.js');
 const { GAS_TICK } = require('../../protocol/constants.js');
 
@@ -147,6 +150,34 @@ function addVoteStateNote(ctx) {
     else ctx.addUnverified('VOTE_UNKNOWN_STATE', GENERIC_STATE_NOTE);
 }
 
+// Refuse a DECIDE_THRESHOLD poll ending past MAX_DECIDE_POLL_BLOCKS (indexer validateCreateDecideHorizon),
+// judged on the stored integer; a value the future-block rule or column refuses first is left to it.
+async function checkVoteDecideHorizon(ctx) {
+    if (String(ctx.parsed.version) !== '0' || ctx.field('DECIDE_THRESHOLD') === '') return;
+    const endBlock = ctx.field('END_BLOCK');
+    const stored = numeric.storedIntegerOf(endBlock);
+    if (stored === null) return;
+    const targetHeight = await ctx.targetHeight;
+    const active = activeAtHeight('VOTE_DECIDE_HORIZON', ctx.sdk, targetHeight);
+    const plane = activationPlane(ctx.sdk);
+    const limit = plane ? MAX_DECIDE_POLL_BLOCKS[plane.coin] : undefined;
+    if (active === undefined || (active && limit === undefined)) {
+        ctx.addUnverified(FINDING_CODES.VALIDATOR_SEMANTICS,
+            'VOTE early-close length check needs the chain and the indexer target height; '
+            + describeActivationHere('VOTE_DECIDE_HORIZON', ctx.sdk));
+        return;
+    }
+    if (!active) return;
+    ctx.markRun(FINDING_CODES.VALIDATOR_SEMANTICS);
+    // validateCreatePollRules runs first: a finite number whose parseInt is past the block.
+    if (!Number.isFinite(Number(endBlock)) || parseInt(endBlock, 10) <= targetHeight) return;
+    if (!stored.gt(targetHeight + limit)) return;
+    ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+        `VOTE sets DECIDE_THRESHOLD and ends more than ${limit} blocks after block ${targetHeight}; `
+        + `the indexer rejects this action as invalid: END_BLOCK (more than ${limit} blocks ahead with DECIDE_THRESHOLD).`,
+        { field: 'END_BLOCK', endBlock, limit, targetHeight });
+}
+
 async function checkMisc(ctx) {
     const action = ctx.parsed.action;
     if (action === 'STAKE' && !checkAmountWidth(ctx, 'AMOUNT', action)) await checkCapabilityStakeBalance(ctx);
@@ -154,6 +185,7 @@ async function checkMisc(ctx) {
     if (Object.prototype.hasOwnProperty.call(ASPECT_NOTES, action) && ASPECT_NOTES[action] === null) return;
     if (action === 'VOTE') {
         addVoteStateNote(ctx);
+        await checkVoteDecideHorizon(ctx);
         return;
     }
     let note = ASPECT_NOTES[action];

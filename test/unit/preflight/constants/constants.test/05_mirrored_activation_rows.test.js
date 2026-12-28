@@ -29,6 +29,13 @@ const {
     TOUCHED_KEY_CAP,
     TOUCHED_KEY_CAP_DEACTIVATION,
     SEND_REQUIRED_FIELDS,
+    SWAP_POSITIVE_BALANCE_AMOUNTS: SWAP_ASK,
+    CROSS_CHAIN_OFFERS_CLOSED: OFFERS_CLOSED,
+    CROSS_CHAIN_TRANSFERS_CLOSED: TRANSFERS_CLOSED,
+    VOTE_DECIDE_HORIZON: VOTE_HORIZON,
+    VM_ALLOCATION_METER: ALLOC_METER,
+    VM_METERED_SIZE_LIMIT: METERED_SIZE_LIMIT,
+    EXECUTE_NATIVE_METERED_GAS,
     DISPENSE_CANCELLING_MATCH: CANCEL
 } = constants.ACTIVATION_MIRRORS;
 
@@ -57,7 +64,10 @@ const allRows = (listOver, unit, nsOver = {}, bridgeOver = {}, gates1 = row(REPR
         + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING),
     'gates_3.js': unarmed(TICK_NS, nsOver),
     'shared_rows_4.js': unarmed(BRIDGE, bridgeOver),
-    'gates_7.js': row(TOUCHED_KEY_CAP) + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS)
+    'gates_7.js': row(TOUCHED_KEY_CAP) + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS) + row(SWAP_ASK) + row(VOTE_HORIZON),
+    'gates_9.js': row(OFFERS_CLOSED) + row(TRANSFERS_CLOSED),
+    'gates_8.js': row(ALLOC_METER) + row(METERED_SIZE_LIMIT)
+        + row(EXECUTE_NATIVE_METERED_GAS)
 });
 
 describe('pre-flight drift gate: mirrored activation rows', function () {
@@ -72,7 +82,8 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
                 + row(REPR) + row(AIRDROP_WEIGHT) + row(AIRDROP_LEG_CAP)
                 + row(DISPENSER_CANONICAL_WIRE) + row(BRIDGE_TICK_HARDENING)
                 + row(CANCEL) + row(SAME_TOKEN) + row(TOUCHED_KEY_CAP)
-                + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS)
+                + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS) + row(SWAP_ASK) + row(VOTE_HORIZON)
+                + row(OFFERS_CLOSED) + row(TRANSFERS_CLOSED) + row(ALLOC_METER) + row(METERED_SIZE_LIMIT) + row(EXECUTE_NATIVE_METERED_GAS)
         }))).to.equal(0);
     });
 
@@ -101,10 +112,10 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
     it('fails when a touched-key interval boundary moves', function () {
         const activation = allRows();
         activation['gates_7.js'] = row(TOUCHED_KEY_CAP, { 'BTC:testnet': 166301 })
-            + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS);
+            + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS) + row(SWAP_ASK) + row(VOTE_HORIZON);
         const deactivation = allRows();
         deactivation['gates_7.js'] = row(TOUCHED_KEY_CAP)
-            + row(TOUCHED_KEY_CAP_DEACTIVATION, { 'DOGE:testnet': 68199701 }) + row(SEND_REQUIRED_FIELDS);
+            + row(TOUCHED_KEY_CAP_DEACTIVATION, { 'DOGE:testnet': 68199701 }) + row(SEND_REQUIRED_FIELDS) + row(SWAP_ASK) + row(VOTE_HORIZON);
         expect(checkActivationMirrors(indexerRoot(activation))).to.equal(1);
         expect(checkActivationMirrors(indexerRoot(deactivation))).to.equal(1);
     });
@@ -112,7 +123,21 @@ describe('pre-flight drift gate: mirrored activation rows', function () {
     it('fails when a touched-key plane is pinned again', function () {
         const rows = allRows();
         rows['gates_7.js'] = row(TOUCHED_KEY_CAP, { 'BTC:mainnet': 981500 })
-            + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS);
+            + row(TOUCHED_KEY_CAP_DEACTIVATION) + row(SEND_REQUIRED_FIELDS) + row(SWAP_ASK) + row(VOTE_HORIZON);
+        expect(checkActivationMirrors(indexerRoot(rows))).to.equal(1);
+    });
+
+    it('fails when the SWAP positive-ask row is armed on a live chain', function () {
+        const rows = allRows();
+        rows['gates_7.js'] = row(TOUCHED_KEY_CAP) + row(TOUCHED_KEY_CAP_DEACTIVATION)
+            + row(SEND_REQUIRED_FIELDS) + row(SWAP_ASK, { 'BTC:testnet': 170000 }) + row(VOTE_HORIZON);
+        expect(checkActivationMirrors(indexerRoot(rows))).to.equal(1);
+    });
+
+    it('fails when the VOTE early-close length row is armed on a live chain', function () {
+        const rows = allRows();
+        rows['gates_7.js'] = row(TOUCHED_KEY_CAP) + row(TOUCHED_KEY_CAP_DEACTIVATION)
+            + row(SEND_REQUIRED_FIELDS) + row(SWAP_ASK) + row(VOTE_HORIZON, { 'DOGE:mainnet': 7000000 });
         expect(checkActivationMirrors(indexerRoot(rows))).to.equal(1);
     });
 

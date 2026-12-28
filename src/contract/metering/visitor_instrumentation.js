@@ -203,10 +203,12 @@ function injectCallGas(ast, processed) {
 // Under the native stack activation (armedNames) each guard charges the frame's
 // depth units, __depth_enter(w) with w from frameWeight(), so a deep chain of
 // large frames reaches the counter before the native stack runs out, and checks
-// whatever leaves the frame by throwing (ast_builders.js wrapDepthGuard).
-function injectDepthGuards(ast, armedNames) {
+// whatever leaves the frame by throwing (ast_builders.js wrapDepthGuard). A body the
+// metering wrote has no guard of its own; under the native depth rule (whole) the
+// weight of the function that runs it counts it in.
+function injectDepthGuards(ast, armedNames, whole) {
     const weightOf = function (node) {
-        return armedNames ? { weight: frameWeight(node), caught: armedNames.caught, token: armedNames.token } : undefined;
+        return armedNames ? { weight: frameWeight(node, whole), caught: armedNames.caught, token: armedNames.token } : undefined;
     };
     walk.simple(ast, {
         FunctionDeclaration(node) { wrapDepthGuard(node, weightOf(node)); },

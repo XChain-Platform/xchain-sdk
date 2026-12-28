@@ -35,13 +35,18 @@ function sameCustomOutput(a, b) {
     return Boolean(a && b && a.address === b.address && String(a.value) === String(b.value));
 }
 
-// A new list: the caller's outputs in order, then each native-fee output the caller
-// did not already supply. Neither input is mutated.
+// A new list: caller outputs in order, except an old output to a freshly quoted fee
+// destination, then the fresh native-fee output. Replacing rather than retaining a
+// differently-sized predecessor is load-bearing for EXECUTE: the mined block decides
+// how much gas the payment buys, so a cached pre-activation output must not survive a
+// re-quote. Neither input is mutated.
 function mergeNativeFeeOutputs(callerOutputs, nativeOutputs) {
-    const merged = Array.isArray(callerOutputs) ? callerOutputs.slice() : [];
-    for (const output of nativeOutputs || [])
-        if (!merged.some(existing => sameCustomOutput(existing, output)))
-            merged.push(output);
+    const fresh = Array.isArray(nativeOutputs) ? nativeOutputs : [];
+    const destinations = new Set(fresh.map(output => output && output.address).filter(Boolean));
+    if (fresh.nativeFeeDestination) destinations.add(fresh.nativeFeeDestination);
+    const merged = Array.isArray(callerOutputs)
+        ? callerOutputs.filter(output => !destinations.has(output && output.address)) : [];
+    for (const output of fresh) merged.push(output);
     return merged;
 }
 

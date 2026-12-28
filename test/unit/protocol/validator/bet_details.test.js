@@ -83,4 +83,9 @@ describe('validateBetDetails', function () {
             .to.deep.equal([]);
     });
 
+    it('refuses an outcome whose own toString key makes its JSON text unreadable', function () {
+        const errors = validateBetDetails(validator, encode({ outcomes: [{ toString: 'Yes' }, 'No'] }), 'Yes,No', limits);
+        expect(errors.some((error) => /must match the OUTCOMES field exactly/.test(error.message))).to.equal(true);
+    });
+
 });

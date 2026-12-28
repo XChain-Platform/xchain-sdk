@@ -19,8 +19,8 @@
 
 'use strict';
 
-const { ALLOWED_COINS, FULL_NAME_TO_TICK } = require('../coins/index.js');
-const { parseCoinCode } = require('../utils/endpoints.js');
+const { ALLOWED_COINS } = require('../coins/index.js');
+const { resolveSdkNetwork } = require('./sdk_network.js');
 const { REGTEST_ARMING } = require('../consensus/gate_registry/shared_rows.js');
 const { regtestHeight } = require('../consensus/gate_registry/regtest_env.js');
 const { armingEnv } = require('../consensus/gate_registry.js');
@@ -130,9 +130,85 @@ const ACTIVATION_MIRRORS = Object.freeze({
     SEND_REQUIRED_FIELDS: Object.freeze({
         key: 'send_required_fields_activation.SEND_REQUIRED_FIELDS_ACTIVATION',
         unit: 'height',
-        table: Object.freeze({ mainnet: 'UNARMED', 'BTC:mainnet': 'UNARMED', 'LTC:mainnet': 'UNARMED',
-            'DOGE:mainnet': 'UNARMED', 'BTC:testnet': 'UNARMED', 'LTC:testnet': 'UNARMED',
-            'DOGE:testnet': 'UNARMED', testnet: 'UNARMED', regtest: 0 }),
+        table: Object.freeze({
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
+            regtest: 0,
+        }),
+    }),
+    // checks/trading.js reads this row for a same-chain SWAP create with an empty or zero ask.
+    SWAP_POSITIVE_BALANCE_AMOUNTS: Object.freeze({
+        key: 'swap_positive_balance_amounts_activation.SWAP_POSITIVE_BALANCE_AMOUNTS_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
+            regtest: 0,
+        }),
+    }),
+    // Refuse new cross-chain ORDER and SWAP creates after each public book closes.
+    CROSS_CHAIN_OFFERS_CLOSED: Object.freeze({
+        key: 'cross_chain_offers_closed_activation.CROSS_CHAIN_OFFERS_CLOSED_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988,
+            'DOGE:mainnet': 6520420, testnet: 'UNARMED',
+            'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
+            regtest: 'UNARMED',
+        }),
+    }),
+    // Refuse new XBRIDGE locks after each public chain closes new cross-chain transfers.
+    CROSS_CHAIN_TRANSFERS_CLOSED: Object.freeze({
+        key: 'cross_chain_transfers_closed_activation.CROSS_CHAIN_TRANSFERS_CLOSED_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988,
+            'DOGE:mainnet': 6520420, testnet: 'UNARMED',
+            'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
+            regtest: 'UNARMED',
+        }),
+    }),
+    // checks/misc.js reads this row for a VOTE v0 poll that sets DECIDE_THRESHOLD.
+    VOTE_DECIDE_HORIZON: Object.freeze({
+        key: 'vote_decide_horizon_activation.VOTE_DECIDE_HORIZON_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
+            regtest: 0,
+        }),
+    }),
+    // The deploy lint refuses syntax outside the VM allocation meter's closed table where this
+    // is armed (XChainSDK/contracts_and_sessions.js preflightContractLint).
+    VM_ALLOCATION_METER: Object.freeze({
+        key: 'vm_allocation_meter_activation.VM_ALLOCATION_METER_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
+            regtest: 0,
+        }),
+    }),
+    // Refuse metered text the VM cannot compile where its fixed size gate is armed.
+    // Unarmed chains still receive an SDK warning because the same source fails there.
+    VM_METERED_SIZE_LIMIT: Object.freeze({
+        key: 'metered_size_limit_heights.METERED_SIZE_LIMIT_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 'UNARMED', 'BTC:mainnet': 982272, 'LTC:mainnet': 3238988, 'DOGE:mainnet': 6520420,
+            testnet: 'UNARMED', 'BTC:testnet': 169121, 'LTC:testnet': 5206175, 'DOGE:testnet': 68219171,
+            regtest: 0,
+        }),
+    }),
+    // Native-paid EXECUTE starts buying a bounded gas budget from its fee output here.
+    // The quote/compose path and the BATCH contract-gas pre-flight both read this row.
+    EXECUTE_NATIVE_METERED_GAS: Object.freeze({
+        key: 'execute_native_metered_gas_activation.EXECUTE_NATIVE_METERED_GAS_ACTIVATION',
+        unit: 'height',
+        table: Object.freeze({
+            mainnet: 0, 'BTC:testnet': 169381, 'LTC:testnet': 5206635,
+            'DOGE:testnet': 68222171, testnet: 'UNARMED', regtest: 'UNPINNED',
+        }),
     }),
     // A DISPENSE matches a 'cancelling' dispenser where this is armed
     // (xchain-indexer src/db/dispensers/dispense_matching.js findMatchingDispensers).
@@ -150,6 +226,10 @@ const AMOUNT_MAX_INTEGER_DIGITS = 42;
 // Mirror the AIRDROP leg and tick-list lookup cap (xchain-indexer
 // src/protocol_changes/gates_6.js addGate('...AIRDROP_MAX_LEGS', 'constant', 10)).
 const AIRDROP_MAX_LEGS = 10;
+
+// Mirror the most blocks a VOTE v0 poll with DECIDE_THRESHOLD may run (xchain-indexer
+// src/config/message_limits.js MAX_DECIDE_POLL_BLOCKS): 90 days at each chain's target block time.
+const MAX_DECIDE_POLL_BLOCKS = Object.freeze({ BTC: 12960, LTC: 51840, DOGE: 129600 });
 
 // Mirror the historical touched-key cap constant retained by the indexer.
 const MAX_TOUCHED_KEYS_PER_TX = 1000;
@@ -202,12 +282,7 @@ function tableFor(name) {
 
 // Resolve the SDK's network to the registry's (network, coin) pair from config or explorer prefix.
 function activationPlane(sdk) {
-    const [fullName, plane] = String((sdk && sdk.config && sdk.config.network) || '').toLowerCase().split('-');
-    const fromCoin = parseCoinCode(sdk && sdk.explorer && sdk.explorer.coin);
-    if (plane && FULL_NAME_TO_TICK[fullName]) return { coin: FULL_NAME_TO_TICK[fullName], network: plane };
-    if (['mainnet', 'testnet', 'regtest'].includes(fullName) && !plane)
-        return { coin: fromCoin ? fromCoin.coin : null, network: fullName };
-    return fromCoin;
+    return resolveSdkNetwork(sdk);
 }
 
 // Read a mirrored threshold with the registry's precedence: '<COIN>:<network>' first, then the network.
@@ -292,5 +367,6 @@ function describeActivationHere(name, sdk) {
 
 module.exports = {
     ACTIVATION_MIRRORS, DISCLOSURE_MIRRORS, AMOUNT_MAX_INTEGER_DIGITS, AIRDROP_MAX_LEGS, MAX_TOUCHED_KEYS_PER_TX,
+    MAX_DECIDE_POLL_BLOCKS, activationPlane,
     activationThreshold, activeAtHeight, activeByWallClock, describeActivation, describeActivationHere,
 };

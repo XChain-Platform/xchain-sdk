@@ -326,7 +326,10 @@ async function checkDispenser(ctx) {
 // where a sub-satoshi price rounds. Same unreadable inputs.
 function declareSettlementMatch(ctx) {
     ctx.addUnverified('DISPENSE_SETTLEMENT_MATCH',
-        'exact settlement-output matching is structural and unknowable before the transaction exists');
+        'one payment can serve every matching dispenser at the paid address in stored order; '
+        + 'details are loaded in batches without changing that order, user payments are not candidate-limited, '
+        + 'and contract payments are charged for every candidate before pricing; exact settlement-output matching '
+        + 'is structural and unknowable before the transaction exists');
 }
 
 async function checkDispense(ctx) {

@@ -30,8 +30,29 @@ const { getLogger } = require('../observability/logger.js');
 const log = getLogger('xchain-sdk');
 const { SDKContractError } = require('../utils/errors.js');
 const { lintSource } = require('../contract/lint-core.js');
+const { allocationSyntaxFinding, allocationSyntaxWarning, ALLOCATION_SYNTAX_RULE, ALLOCATION_SYNTAX_REFUSAL } = require('../contract/allocation_syntax_preflight.js');
+const { meteredSizeFinding } = require('../contract/metered_size_preflight.js');
+const { sourcePriceFinding } = require('../contract/source_price_preflight.js');
+const { deployHeight, deployRules, ruleAt, SYNTAX_RULE, SIZE_RULE } = require('../contract/deploy_height.js');
 const CONTRACT_SOURCES = require('../contract/templates.js');
 const chunkHelper = require('../contract/chunk_helper.js');
+
+function warnMissingConstructorParams(sdk, params, code) {
+    // Constructor footgun: a contract that exports `initialize` (a constructor)
+    // deployed with no CONSTRUCTOR_PARAMS runs no constructor, so it silently
+    // deploys uninitialized. Nudge the caller (never blocks). An empty value is
+    // still "provided" and runs a zero-arg initialize once DEPLOY_INIT_STRICT is
+    // live, so only a genuinely-absent field warns. Best-effort: detection never
+    // throws into the deploy path.
+    try {
+        const cp = params ? (params.CONSTRUCTOR_PARAMS !== undefined ? params.CONSTRUCTOR_PARAMS : params.constructorParams) : undefined;
+        const ctorParamsAbsent = cp === undefined || cp === null || cp === '' || (Array.isArray(cp) && cp.length === 0);
+        if (ctorParamsAbsent && sdk.contracts.getExportedMethodNames(code).includes('initialize'))
+            log.warn('DEPLOY warning: contract exports initialize() but no CONSTRUCTOR_PARAMS were provided; ' +
+                'it will deploy uninitialized (and is rejected on-chain once the DEPLOY_INIT_STRICT flag-day activates). ' +
+                'Pass constructorParams (an empty value runs a zero-arg initialize).');
+    } catch (e) { /* best-effort nudge; never block a deploy on it */ }
+}
 
 // Keep contract checks and signing sessions together because they share deploy policy.
 module.exports = {
@@ -41,11 +62,40 @@ module.exports = {
     // check via the vendored lint_core. The isolated-vm V8 syntax compile runs
     // only at deploy/CLI, so authoritative is always false; the CLI / on-chain
     // deploy has the final word.
+    // opts.enforceAllocationSyntax === true adds the allocation meter's syntax refusal,
+    // judged as the VM judges it: only once every other rule passes. Any other value
+    // keeps the verdict; opts.allocationMeter then warns of the form instead, and of a
+    // source whose every run costs steeply (source-price).
     // @returns {{ valid:boolean, errors:Rule[], warnings:Rule[], authoritative:false }}
-    validateContract(code) {
+    validateContract(code, opts) {
         const { errors, warnings } = lintSource(code);
+        if (errors.length === 0 && opts && (opts.enforceAllocationSyntax === true || opts.allocationMeter)) {
+            const enforced = opts.enforceAllocationSyntax === true;
+            const finding = enforced ? allocationSyntaxFinding(code) : allocationSyntaxWarning(code);
+            if (finding) (enforced ? errors : warnings).push(finding);
+        }
+        const size = meteredSizeFinding(code, {
+            allocationMeter: !!(opts && opts.allocationMeter),
+            enforce: !!(opts && opts.enforceMeteredSize),
+        });
+        if (size) (size.severity === 'error' ? errors : warnings).push(size);
+        const price = opts && opts.allocationMeter ? sourcePriceFinding(code, opts.gasLimit) : null;
+        if (price) warnings.push(price);
         return { valid: errors.length === 0, errors, warnings, authoritative: false };
     },
+
+    // Whether this SDK's chain refuses, in a block of the given height, the syntax the
+    // allocation meter does not price. Without a height only a rule on from genesis is
+    // known to be on, so the pre-flight never refuses a deploy the chain would accept.
+    allocationSyntaxEnforced(height) {
+        try { return ruleAt(SYNTAX_RULE, this, height) === true; } catch (e) { return false; }
+    },
+
+    // The same for the metered size limit, which may start before the allocation meter.
+    meteredSizeLimitEnforced(height) {
+        try { return ruleAt(SIZE_RULE, this, height) === true; } catch (e) { return false; }
+    },
+
 
     // Return the source of a contract template or pattern by name, ready to
     // customize and deploy (synchronous, no network, browser-safe). Sources are
@@ -100,8 +150,9 @@ module.exports = {
     //   'warn'           : log errors + warnings, proceed
     //   'off'            : skip entirely
     // Chunked/hash-only deploys (no inline CODE) are skipped here; deployContract()
-    // lints the assembled source before chunking instead.
-    preflightContractLint(params, mode) {
+    // lints the assembled source before chunking instead. targetHeight is the block the
+    // deploy is meant for (contract/deploy_height.js deployHeight).
+    preflightContractLint(params, mode, targetHeight) {
         mode = mode || 'block';
         if (mode === 'off') return;
 
@@ -119,24 +170,18 @@ module.exports = {
             return;
         }
 
-        const result = this.validateContract(code);
-        for (const w of result.warnings)
-            log.warn('DEPLOY lint warning: ' + w.message);
+        const rules = deployRules(this, targetHeight);
+        const gasLimit = params.GAS_LIMIT !== undefined ? params.GAS_LIMIT : params.gasLimit;
+        const result = this.validateContract(code, {
+            enforceAllocationSyntax: rules.allocationMeter,
+            allocationMeter: rules.allocationMeter,
+            enforceMeteredSize: rules.meteredSize,
+            gasLimit,
+        });
+        for (const w of result.warnings.map((finding) => finding.message).concat(rules.notes))
+            log.warn('DEPLOY lint warning: ' + w);
 
-        // Constructor footgun: a contract that exports `initialize` (a constructor)
-        // deployed with no CONSTRUCTOR_PARAMS runs no constructor, so it silently
-        // deploys uninitialized. Nudge the caller (never blocks). An empty value is
-        // still "provided" and runs a zero-arg initialize once DEPLOY_INIT_STRICT is
-        // live, so only a genuinely-absent field warns. Best-effort: detection never
-        // throws into the deploy path.
-        try {
-            const cp = params ? (params.CONSTRUCTOR_PARAMS !== undefined ? params.CONSTRUCTOR_PARAMS : params.constructorParams) : undefined;
-            const ctorParamsAbsent = cp === undefined || cp === null || cp === '' || (Array.isArray(cp) && cp.length === 0);
-            if (ctorParamsAbsent && this.contracts.getExportedMethodNames(code).includes('initialize'))
-                log.warn('DEPLOY warning: contract exports initialize() but no CONSTRUCTOR_PARAMS were provided; ' +
-                    'it will deploy uninitialized (and is rejected on-chain once the DEPLOY_INIT_STRICT flag-day activates). ' +
-                    'Pass constructorParams (an empty value runs a zero-arg initialize).');
-        } catch (e) { /* best-effort nudge; never block a deploy on it */ }
+        warnMissingConstructorParams(this, params, code);
 
         if (result.valid) {
             // Contract identity is judged AFTER the lint verdict because the chain judges
@@ -153,6 +198,12 @@ module.exports = {
         }
         // 'block'
         const first = result.errors[0];
+        if (first.rule === ALLOCATION_SYNTAX_RULE)
+            throw new SDKContractError('CONTRACT_LINT_FAILED',
+                'Contract failed pre-flight validation: ' + first.message + ' (' + first.form + '). ' +
+                'This chain charges contracts for memory and refuses any syntax its allocation meter does not price. ' +
+                "Rewrite that form or pass { lint: 'off' } to skip (it would still be rejected at deploy).",
+                { rule: first.rule, form: first.form, verdict: 'invalid: CODE_ENCODING (' + ALLOCATION_SYNTAX_REFUSAL + ')' });
         const more = result.errors.length > 1 ? ' (+' + (result.errors.length - 1) + ' more)' : '';
         throw new SDKContractError('CONTRACT_LINT_FAILED',
             'Contract failed pre-flight validation: ' + first.message + more +
@@ -224,7 +275,7 @@ module.exports = {
     },
 
     async deploy(params, encoder, opts = {}) {
-        this.preflightContractLint(params, opts.lint);
+        this.preflightContractLint(params, opts.lint, await deployHeight(this, opts.targetHeight));
         return this.createAction({ action: 'DEPLOY', params, encoder });
     },
     async execute(params, encoder)   { return this.createAction({ action: 'EXECUTE', params, encoder }); },

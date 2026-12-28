@@ -700,22 +700,23 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `e64942bded3e39714b150f050f7e3716f6dd17db4570be0fc30bc4aa9813a89e` |
-| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `4181ffbb396b213e678f22f5265667d3fd6f52526ccb3fa3f5eb08ff4c917d43` |
-| `checks/mint.js` | `src/actions/mint/` | `d281421907ed3d4d110af5d9b3acad215850db0139170551821672fbfb76fc82` |
-| `checks/issue.js` | `src/actions/issue/` | `0cb0661e9c2f0c2e7bc4b39c92af5400d893f10c7e48679f7f9ab3e7db38957e` |
-| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `6d6f8474157d951d78fef5318bbfe8d3dfbeb692048c4df19cb29b03fbf609d4` |
-| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `117f45b4be72f33f10f700cff307cccb52b2d338ccc108699b25b81bd774a61d` |
-| `checks/trading.js` (ORDER) | `src/actions/order/` | `c80b3760b0c8d463602aeb02f36271e8366f6d36c15c986a163860fa2a160734` |
-| `checks/trading.js` (SWAP) | `src/actions/swap/` | `8ec89e36d746ce2a693ae7763869e942acdfdf3c16c4fd0ddde387087b34dfe7` |
-| `checks/airdrop.js` | `src/actions/airdrop/` | `ac503ce72457e0397267e74c2033eaca3d730e7c556f08c91dc15ae8ec3a0f00` |
-| `checks/dividend.js` | `src/actions/dividend/` | `77676efba94e6056c6636f1a5501d6646d5fc48eb226f4f92025a1d4cfea0cc2` |
-| `checks/batch.js` | `src/actions/batch/` | `5f4d0b3ad9fbe41d8a645d3ae0e44ede4ac3aaf23f6bd8bd4e69da218b8a8b1d` |
-| `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `0337e430577e6781c7be4c79b621ac6fb8a359e5692f18086ae93213507611e1` |
-| `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `cdc2c3cffcaa7bb8901df84279f9dd5971a3423e3d141862ca3b104d7f57d54f` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `140e01542076cdfe3b827cfa176827ea5ce92fafbda457ebb7c08adec7deb5b0` |
+| `checks/send.js` (DESTROY) | `src/actions/destroy/` | `d86b2b4a9c0eb1beda4ce4ca0210d90341d764c6e820b6e95b88f41fb40edd9b` |
+| `checks/mint.js` | `src/actions/mint/` | `baa8659ac63960651884b8a75595a0df82547dfad9e9a68ccf8d41eb19f2d2db` |
+| `checks/issue.js` | `src/actions/issue/` | `8e6cfbcada10dddd45faf45e781f5bbdd4b9d03a86de495c637bd1cd8c2b212d` |
+| `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `f4d939ff6e2fa3c383594614a28c3c2a4f5f6fc487f64d0c0feb4b3b70c14eef` |
+| `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `2926178f29a5d247895eb4b9626b28948065ab446440bbd49d437a8c158281f8` |
+| `checks/trading.js` (ORDER) | `src/actions/order/` | `26e7d1f74add12974c881fd6521392ad0ab18d15699f77929b9a4fca804120c0` |
+| `checks/trading.js` (SWAP) | `src/actions/swap/` | `1a76e412c4919744c9b904aef0c96240e418071844e0b6f9086888e46be85fa5` |
+| `checks/xbridge.js` | `src/actions/xbridge/` | `214367b2e19ab21bec79cdc450cb54b00ef99768710ac38d1a55ac54f4250ac7` |
+| `checks/airdrop.js` | `src/actions/airdrop/` | `57474ac1b31e951c15bbec2db7cc25771af04e5f8d80620e8fc87a6aaa510014` |
+| `checks/dividend.js` | `src/actions/dividend/` | `25b17bd0af6c6415ebada482a52510c12a17cf53050b55344b3b19820a101fe3` |
+| `checks/batch.js` | `src/actions/batch/` | `2cf11c7cf05871f94bfa42d9461d29a1fd05b1a61b513561b7dd2d1b7266d98a` |
+| `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `adaed6796a2da023b92e2fd6667b5876ab85c7db80be40fb98e65fff1133bfef` |
+| `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `a367b284ded9dd653f54b096fb60f87ec9c836226c35bb7b69b1e72ebaaab7cc` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0162059265a5f08398e36eff69500becefecd32ca1a65588d5289a73e7bcf51d` |
-| `checks/misc.js` (STAKE) | `src/actions/stake/` | `9d5ddf7b0a700cb72e2dd76b76fe5c82fbe56ea1d36696b6beed537607a9b0e1` |
-| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `5c84e8b94a813fbe20a61602fc5e4ea9bb1860f7e0e093093aeecc3455297c2b` |
+| `checks/misc.js` (STAKE) | `src/actions/stake/` | `3cf4a6f65b6d10f379bbe319eee2a9d8e576655c4971bfb94da9e38f7259a569` |
+| `universal.js` (BET halt field, feed FEE width, prefixed integers) | `src/actions/bet/` | `a1710666e1df1afbc9cc3a40102bebcfaa24f1b4278703f8a5bebe28d74106b9` |
 
 The mapped custody disclosures are checks/misc.js (DEPOSIT) and
 checks/misc.js (WITHDRAW). The STAKE row covers the capability-stake balance check in
@@ -4586,3 +4587,191 @@ native leg it would owe in `PROBE_NATIVE_FEE_LEGS`, and the tally eligibility te
 into `airdropNativeFeeTallyEligible` with the same `!inBatch && active` rule. No
 validity rule and no verdict moves, so no `checks/` module changes. **Direction:
 NEUTRAL.** The `airdrop` pin moves from `188c409e` to `c3b5f928`.
+
+### 2026-12-21 - Shared guard fee balance accounting
+
+The paired indexer working-tree change adds
+`guard_gas_single_view_activation.GUARD_GAS_SINGLE_VIEW_ACTIVATION` to SEND and
+DESTROY. Amount checks and guard fees share the running balance after activation.
+Mainnet and testnet remain UNARMED; regtest activates at height 0. The client
+does not execute controller guards or predict their gas, so its amount checks
+remain unchanged and the authoritative probe supplies the guard verdict.
+The SEND and DESTROY directory pins above include this paired change.
+
+### 2026-12-21 - ISSUE refuses DECIMALS text with no stored integer
+
+The paired indexer working-tree change adds `validateStoredDecimals` to
+`src/actions/issue/edit_rules.js` as the last ISSUE verdict, on every network and at every
+height. DECIMALS text whose stored conversion is not an integer is refused as
+`invalid: DECIMALS (format)`; every earlier rejection keeps its status. The SDK field
+validator already refuses `.1` through `.9` as non-integers. It still accepts `.0`, whose
+numeric value is zero, so the authoritative probe supplies that one verdict. No `checks/`
+module changes. **Direction: the client may pass `.0`, never the reverse.** The `issue` pin
+moves from `0cb0661e` to `fc86986c`.
+
+### 2026-12-21 - DIVIDEND and CALLBACK payout-source list policy
+
+At `source_payout_list_policy_activation.SOURCE_PAYOUT_LIST_POLICY_ACTIVATION`, the indexer
+applies the payout token's allow and block lists to the source it debits. DIVIDEND checks
+`DIVIDEND_TICK`, and CALLBACK checks `CALLBACK_TICK`; either action records
+`invalid: SOURCE (not authorized)` when the source is disallowed. The gate is unarmed on
+mainnet and testnet and active from regtest genesis, so no public-network client verdict moves.
+The SDK has no indexed list-membership state and leaves this rule to server preflight.
+
+### 2026-12-21 - SWAP refuses an empty or zero same-chain ask
+
+At `swap_positive_balance_amounts_activation.SWAP_POSITIVE_BALANCE_AMOUNTS_ACTIVATION`
+(gates_8.js; every mainnet and testnet key UNARMED, regtest 0), `swap/validate.js`
+`validateFormats` refuses a same-chain create whose balance GET_AMOUNT is empty or zero as
+`invalid: GET_AMOUNT (must be positive)`. Ownership GET sides and cross-chain creates are not
+judged. The row is mirrored as `ACTIVATION_MIRRORS.SWAP_POSITIVE_BALANCE_AMOUNTS`, so this gate
+binds it by value, and `checks/trading.js` raises the refusal as an error where it is active. The
+matching half of the rule sits in `swap_match/`, outside every mapped row, and judges offers
+already stored, so it has no client check. CLIENT CHECK MOVES.
+
+**Direction: TIGHTENS** on regtest only; no mainnet or testnet verdict moves.
+
+### 2026-12-27 - new cross-chain transfers close on public networks
+
+At `cross_chain_transfers_closed_activation.CROSS_CHAIN_TRANSFERS_CLOSED_ACTIVATION`, XBRIDGE
+formats 0 and 3 are refused as `invalid: XBRIDGE (new cross-chain transfers closed)`. The public
+height row matches the cross-chain offer closure, while regtest stays open. Formats 1 and 4 remain
+open so locked value can return home. `checks/xbridge.js` mirrors the refusal for direct actions and
+BATCH members without another network read. This entry was checked by its author. **Client check moves.**
+
+### 2026-12-26 - release-state review of fifteen drifted handlers
+
+The recorded hashes were reproduced exactly from committed indexer state `84648c582`. The new
+hashes below are from the staged merged release state in the release comparison checkout. Every
+mapped file and directory was diffed between those two states before any pin moved.
+
+- **SEND:** contract-policy list reads select the bounded point-membership query, GAS reuses the
+  already-read balance snapshot, and stored leg ordinals pass through the shared integer helper.
+  Contract SEND is refused before policy reads at the work-limit gate; wallet membership and every
+  status, text and fee are unchanged. **SDK still right; no check moves.**
+- **DESTROY and MINT:** metadata-only token reads skip supply aggregation and contract-policy list
+  reads select point membership. The policy answer is the same and the SDK leaves indexed policy
+  and controller execution to the server. **SDK still right; no check moves.**
+- **ISSUE:** controller binds now refuse an unsigned-64 overflow as `invalid: CONTROLLER (format)`,
+  apply the bounded contract-load check, and guard supply rounding from hostile DECIMALS values.
+  The SDK now bounds CONTROLLER at unsigned-64; its DECIMALS rule was already tighter, while the
+  load decision needs indexed contract state. **Client check moves in the validator.**
+- **DISPENSER:** only contract-policy point membership changes. Wallet policy answers are unchanged
+  and contract state stays authoritative. **SDK still right; no check moves.**
+- **DISPENSE:** the final handler reads candidates once in stored order and loads details in
+  100-row batches without skipping later affordable rows. User payments remain unlimited and
+  serve every candidate their value can fund. Contract payments are charged for every raw
+  candidate before detail pricing and are bounded by contract work. Settlement pricing, status
+  text and below-activation behavior remain unchanged. `checks/dispenser.js` now discloses this
+  payment-wide behavior instead of describing one named dispenser only. **Client text moves.**
+- **ORDER and SWAP:** contract-policy point membership is neutral. Both now refuse a cross-chain
+  GET_AMOUNT wider than its 250-character column, and new cross-chain creates close at mainnet
+  heights BTC 982272, LTC 3238988 and DOGE 6520420 with `invalid: GET_COIN (cross-chain not enabled)`.
+  Testnet closes at BTC 169121, LTC 5206175 and DOGE 68219171 with the same text.
+  `checks/trading.js` and the activation row now mirror both networks. **Client checks move.**
+- **AIRDROP, DIVIDEND, BATCH, DEPOSIT, WITHDRAW and STAKE:** every mapped change is a
+  metadata-only token lookup opting out of supply aggregation. Token existence, decimals,
+  balances, fees, statuses and text are unchanged. **SDK still right; no check moves.**
+- **BET:** metadata reads skip supply, DETAILS depth stops walking once refusal is known, and an
+  outcome with an own `toString` key is refused instead of throwing. The SDK now uses the same
+  non-throwing JSON text reader. **Client validator moves.**
+
+Pin moves: `send` `40a0b915` to `140e0154`; `destroy` `405fa731` to `d86b2b4a`; `mint`
+`f82964a8` to `baa8659a`; `issue` `f5ddcd31` to `8e6cfbca`; `dispenser` `8f0ae234` to
+`f4d939ff`; `order` `ede75545` to `26e7d1f7`; `swap` `102e93e8` to `1a76e412`; `airdrop`
+`41398b43` to `57474ac1`; `dividend` `59833cf5` to `25b17bd0`; `batch` `fd04c651` to
+`2cf11c7c`; `deposit` `0337e430` to `adaed679`; `withdraw` `cdc2c3cf` to `a367b284`;
+`stake` `56f09b8e` to `3cf4a6f6`; and `bet` `8cca0cb6` to `a1710666`.
+
+The final `dispense` pin moves from `7fbd821e` to `2926178f`.
+
+In the review-log form used by the pin-chain guard, the `dispenser` pin moves from `8f0ae234` to `f4d939ff`.
+
+**DEPLOY follow-up complete:** the final static quote is authoritative for its source gas,
+constructor payment ranges and bounded load verdict. It returns the ledger refusal text
+`invalid: CODE_ENCODING (contract needs more than 250000 gas to load)` and returns transient
+load-probe failures as `valid:false`, `busy:true`, `retryable:true`, with `retryAfterMs` and no fee
+amount. Controller bindings use the separate 200000-gas guard ceiling and return
+`invalid: CONTROLLER (contract needs more than 200000 gas to load)`. The SDK quote path preserves
+the indexer's final answer and never derives these amounts. Before a chunked workflow publishes
+its first carrier, it asks the indexer about the complete inline source and blocks on the same
+refusal or final busy answer. DEPLOY has no handler hash row here, so no pin moves.
+
+### 2026-12-24 - v1.0.13 public-network gate arming
+
+The v1.0.13 release arms the previously pending protocol gates on the supported public chains,
+apart from the operator-held gates listed below.
+Height gates activate on mainnet at BTC 982272, LTC 3238988 and DOGE 6520420, and on testnet at
+BTC 169121, LTC 5206175 and DOGE 68219171. Time gates and the
+`ADDRESS_CONTROLLER_FULL_CONTROL`, `GATEWAY_OWN_KEY` and `ATTEST_REQUEST_BYTES` instants activate
+at 1798632000 on mainnet and 1798520400 on testnet. `LAUNCH_VALIDATOR_SET_LIFT_HEIGHT` stays
+unarmed on mainnet and keeps its existing testnet values, leaving only the five launch validators
+and no lift date. `ATTEST_CHAIN_RESPONSE_ACTIVATION` stays unarmed on mainnet and remains armed only
+on BTC testnet at 166300. `ANCHOR_STABLE_DUE_ACTIVATION` and
+`ANCHOR_SUPERSESSION_MARKER_ACTIVATION` stay unarmed on both public networks. The hub-only
+`PROVISIONAL_BUNDLE_FLOOR_ACTIVATION` also stays unarmed on both public networks.
+
+The SDK activation mirrors for `SEND_REQUIRED_FIELDS`, `SWAP_POSITIVE_BALANCE_AMOUNTS`,
+`VOTE_DECIDE_HORIZON`, `VM_ALLOCATION_METER` and `VM_METERED_SIZE_LIMIT` carry those exact public
+heights. Their bare `mainnet` and `testnet` entries remain `UNARMED` only as fail-closed fallbacks
+when the SDK cannot identify the chain coin. The earlier entries describing these gates as
+regtest-only are historical and are superseded by this release map. CLIENT CHECKS MOVE at each
+chain's boundary.
+
+### 2026-12-21 - SOURCE's own address controller approves every outflow
+
+At `ADDRESS_CONTROLLER_FULL_CONTROL` (mainnet and testnet UNARMED, regtest 0), the `destroy`,
+`mint`, `issue`, `dispenser`, `order`, `swap`, `airdrop`, `dividend`, `stake` and `bet` handlers
+ask the controller bound to SOURCE after the token's own controller. A denial records
+`invalid: ` plus the guard's reason, an unfunded guard records `invalid: insufficient funds
+(guard gas)`, and an approval bills the metered gas beside the token guard's fee. The verdict comes
+from a contract run over indexed state, which the SDK does not hold, so the authoritative probe
+reports it. No `checks/` module changes, and below the gate every handler runs as before.
+
+### 2026-12-21 - one offer holds a token's ownership escrow
+
+At `ownership_escrow_holder_activation.OWNERSHIP_ESCROW_HOLDER_ACTIVATION` (every mainnet and
+testnet key UNARMED, regtest 0), an `order` or `swap` cancel releases the ownership escrow only
+when that offer holds it, and `dispense` refuses a dispenser that does not hold it as
+`invalid: ownership escrow holder`. Holder state is indexed state, so there is no client check.
+
+### 2026-12-21 - a BATCH dry-run judges a multipart FILE by the batch rule
+
+`batch/probe.js` asks the batch multipart validator for the next verdict when a FILE part arrives
+without bytes, and otherwise reports the payload as not judged. It changes the dry-run report only,
+never a settled BATCH. No `checks/` module changes.
+
+### 2026-12-22 - DESTROY refuses an unparseable GAS amount before its guards
+
+`destroy/controller_guard.js` tests a GAS leg's AMOUNT with `bcparses` before the single-view debit
+and the address guard's sums, and records `invalid: AMOUNT (format)` where the raw helpers would
+have thrown. Both branches sit behind gates that are UNARMED on mainnet and testnet, and every
+amount that parses keeps its verdict and fee. `checks/send.js` already refuses such an amount.
+NO CLIENT CHECK MOVES.
+
+Pin moves:
+
+- the `destroy` pin moves from `22f23217` to `405fa731`
+- the `mint` pin moves from `d2814219` to `f82964a8`
+- the `issue` pin moves from `fc86986c` to `f5ddcd31`
+- the `dispenser` pin moves from `6d6f8474` to `8f0ae234`
+- the `dispense` pin moves from `117f45b4` to `7fbd821e`
+- the `order` pin moves from `c80b3760` to `ede75545`
+- the `swap` pin moves from `8ec89e36` to `102e93e8`
+- the `airdrop` pin moves from `ac503ce7` to `41398b43`
+- the `dividend` pin moves from `77676efb` to `59833cf5`
+- the `batch` pin moves from `5f4d0b3a` to `fd04c651`
+- the `stake` pin moves from `9d5ddf7b` to `56f09b8e`
+- the `bet` pin moves from `5c84e8b9` to `8cca0cb6`
+
+### 2026-12-22 - VOTE limits how far ahead an early-closing poll may end
+
+At `vote_decide_horizon_activation.VOTE_DECIDE_HORIZON_ACTIVATION` (gates_8.js; every mainnet and
+testnet key UNARMED, regtest 0), `vote/validate.js` `validateCreateDecideHorizon` refuses a VOTE v0
+that sets DECIDE_THRESHOLD when END_BLOCK is more than `MAX_DECIDE_POLL_BLOCKS` past the creation
+block, as `invalid: END_BLOCK (more than <limit> blocks ahead with DECIDE_THRESHOLD)`. The limits
+are 12960 blocks on BTC, 51840 on LTC and 129600 on DOGE. `vote/` sits outside every mapped row, so
+no pin moves. The row is mirrored as `ACTIVATION_MIRRORS.VOTE_DECIDE_HORIZON`, so this gate binds it
+by value, and `checks/misc.js` raises the refusal as an error where it is active. CLIENT CHECK MOVES.
+
+**Direction: TIGHTENS** on regtest only; no mainnet or testnet verdict moves.

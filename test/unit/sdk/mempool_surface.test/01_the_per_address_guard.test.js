@@ -45,6 +45,8 @@ const {
     bindMempoolSuite,
     mempoolAction,
     mempoolRemoved,
+    txConfirmed,
+    txIndexed,
     waitAtBarrier,
     waitForCalls
 } = require('./support/mempool_surface_support.js');
@@ -70,9 +72,14 @@ bindMempoolSuite('the per-address guard', bindContext, function () {
         // The frame's only singular address field is `source`, and it is
         // somebody else: without the destinations rule this is dropped.
         server._lastClient.send(JSON.stringify(mempoolAction(SENDER, [RECIPIENT])));
-        await waitForCalls(spy);
+        server._lastClient.send(JSON.stringify(txConfirmed(SENDER, [RECIPIENT])));
+        server._lastClient.send(JSON.stringify(txIndexed(SENDER, [RECIPIENT])));
+        await waitForCalls(spy, 3);
 
-        expect(spy.calledOnce).to.be.true;
+        expect(spy.callCount).to.equal(3);
+        expect(spy.getCalls().map(call => call.args[0].type)).to.deep.equal([
+            'MEMPOOL_ACTION', 'TX_CONFIRMED', 'TX_INDEXED'
+        ]);
         expect(spy.firstCall.args[0].data.destinations).to.deep.equal([RECIPIENT]);
     });
 
@@ -94,6 +101,8 @@ bindMempoolSuite('the per-address guard', bindContext, function () {
         sdk.onMempoolAction(RECIPIENT, spy);
 
         server._lastClient.send(JSON.stringify(mempoolAction(SENDER, [STRANGER])));
+        server._lastClient.send(JSON.stringify(txConfirmed(SENDER, [STRANGER])));
+        server._lastClient.send(JSON.stringify(txIndexed(SENDER, [STRANGER])));
         await barrier();
 
         expect(spy.called).to.be.false;

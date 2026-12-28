@@ -237,6 +237,15 @@ module.exports = {
         return this.get('/contract/' + seg(contractActionIndex));
     },
 
+    // Read-only contract execution preview with would-be effects.
+    async simulateContractCall(contractActionIndex, { method, params, caller } = {}, opts = {}) {
+        return this.post('/contract/' + seg(contractActionIndex) + '/call', {
+            method,
+            params: Array.isArray(params) ? params : [],
+            caller: caller || null,
+        }, opts);
+    },
+
     // Read a contract's declared permissions manifest (programmable policy layer),
     // normalized to camelCase for JS/wallet consumers. The explorer serves the
     // manifest as snake_case fields on the /contract/{idx} response

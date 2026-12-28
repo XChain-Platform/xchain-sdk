@@ -44,6 +44,7 @@ const { runActionChecks } = require('./checks/index.js');
 const { runTier1 } = require('./tier1.js');
 const { Coalescer } = require('./lifecycle.js');
 const { applyTier1 } = require('./index/tier1_findings.js');
+const { sdkNetworkName } = require('./sdk_network.js');
 // Loaded here rather than inside defaultActions(): nothing the Actions class
 // loads at require time comes back to this file, so there is no cycle for a
 // lazy require to break. The INSTANCE stays lazy below; only the class moved.
@@ -234,7 +235,7 @@ async function runPreflight(sdk, actionData, opts = {}) {
     const parsed = normalizeInput(actionData, sdk.actions);
     const identity = coalesceIdentity(parsed, actionData);
 
-    const chain = opts.chain || opts.chainId || (sdk.config && sdk.config.network) || null;
+    const chain = opts.chain || opts.chainId || sdkNetworkName(sdk);
     const timeoutMs = normalizeTimeoutMs(opts.timeoutMs);
 
     // The producer is shared by every coalesced joiner, so it must not run
@@ -247,7 +248,8 @@ async function runPreflight(sdk, actionData, opts = {}) {
     const report = await sdk._preflightCoalescer.run({
         chainId: chain, actionString: identity, source: opts.source,
         localDeltas: opts.localDeltas,
-        mode, feeMode: opts.feeMode, encoding: opts.encoding, timeoutMs,
+        mode, feeMode: opts.feeMode, feeOutputSats: opts.feeOutputSats,
+        encoding: opts.encoding, timeoutMs,
         signal: opts.signal, bypass: opts.bypassCache === true || identity === null,
     }, producer);
 
@@ -287,7 +289,7 @@ async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
     const ctx = new CheckContext({
         sdk, parsed, source: opts.source, mode,
         signal: opts.signal, timeoutMs, deadlineAt, localDeltas: opts.localDeltas,
-        feeMode: opts.feeMode,
+        feeMode: opts.feeMode, feeOutputSats: opts.feeOutputSats,
     });
     ctx.targetHeight = targetHeight;
 

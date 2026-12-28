@@ -16,15 +16,17 @@
  * src/actions/order.js + swap.js:143-392). Balance-mode give checks
  * only: native-GIVE and GIVE_OWNERSHIP skip the balance check (info).
  * Same-chain creates refuse resolved GIVE and GET tick ids that match
- * once SAME_TOKEN_OFFER_REFUSAL is active. SWAP lacks GET_AMOUNT>0 hardening, so ≤0
- * renders as warning there (ORDER-side it is also warning: the
- * handler check is server-side).
+ * once SAME_TOKEN_OFFER_REFUSAL is active. A non-positive GET_AMOUNT is a warning
+ * here for both actions; a same-chain SWAP create is also refused as an error
+ * where SWAP_POSITIVE_BALANCE_AMOUNTS is active.
  *
  ********************************************************************/
 
 'use strict';
 
-const { FINDING_CODES, EXPIRATION_MAX, activeAtHeight, activeByWallClock, describeActivationHere } = require('../constants.js');
+const {
+    FINDING_CODES, EXPIRATION_MAX, activationThreshold, activeAtHeight, activeByWallClock, describeActivationHere,
+} = require('../constants.js');
 const numeric = require('../numeric.js');
 const { declareRepresentability, tokenDecimals, checkAmountField } = require('./amount_format.js');
 const { checkDurationFee } = require('./duration_fee.js');
@@ -93,6 +95,60 @@ async function checkSameTokenOffer(ctx, noun) {
         { giveTick, getTick, tickId: giveId, targetHeight });
 }
 
+async function checkCrossChainOfferClosed(ctx, noun) {
+    if (String(ctx.parsed.version) !== '0') return;
+    const plane = parseCoinCode(ctx.sdk && ctx.sdk.explorer && ctx.sdk.explorer.coin);
+    const getCoin = ctx.field('GET_COIN');
+    if (!plane || !getCoin || getCoin === plane.coin) return;
+    const targetHeight = await ctx.targetHeight;
+    const active = activeAtHeight('CROSS_CHAIN_OFFERS_CLOSED', ctx.sdk, targetHeight);
+    if (active === undefined) {
+        ctx.addUnverified(FINDING_CODES.VALIDATOR_SEMANTICS,
+            'cross-chain offer closure needs the indexer target height; '
+            + describeActivationHere('CROSS_CHAIN_OFFERS_CLOSED', ctx.sdk));
+        return;
+    }
+    if (!active) return;
+    ctx.markRun(FINDING_CODES.VALIDATOR_SEMANTICS);
+    ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+        `${noun} creates a cross-chain offer after this chain closed its cross-chain book; `
+        + 'the indexer rejects this action as invalid: GET_COIN (cross-chain not enabled).',
+        { field: 'GET_COIN', getCoin, targetHeight });
+}
+
+/*
+ * Refuse a same-chain SWAP create that asks for an empty or zero balance GET_AMOUNT,
+ * matching swap/validate.js validateFormats. An ownership GET side carries no amount and a
+ * cross-chain GET amount is judged by the federation, so neither is judged here. A negative
+ * or malformed amount is left to the amount-format check, which the handler runs first.
+ */
+async function checkSwapPositiveAsk(ctx) {
+    if (String(ctx.parsed.version) !== '0' || Number(ctx.field('GET_OWNERSHIP') || 0) === 1) return;
+    const plane = parseCoinCode(ctx.sdk && ctx.sdk.explorer && ctx.sdk.explorer.coin);
+    const getCoin = ctx.field('GET_COIN');
+    if (!plane || (getCoin && getCoin !== plane.coin)) return;
+    const getAmount = ctx.field('GET_AMOUNT');
+    if (Array.isArray(getAmount)) return;
+    if (getAmount !== '' && !(numeric.isPlainDecimalAmount(getAmount) && !numeric.isPositive(getAmount))) return;
+
+    // A gate active from genesis needs no height to be judged.
+    const targetHeight = await ctx.targetHeight;
+    const active = activationThreshold('SWAP_POSITIVE_BALANCE_AMOUNTS', ctx.sdk) === 0
+        || activeAtHeight('SWAP_POSITIVE_BALANCE_AMOUNTS', ctx.sdk, targetHeight);
+    if (active === undefined) {
+        ctx.addUnverified(FINDING_CODES.VALIDATOR_SEMANTICS,
+            'SWAP positive GET_AMOUNT check needs the indexer target height; '
+            + describeActivationHere('SWAP_POSITIVE_BALANCE_AMOUNTS', ctx.sdk));
+        return;
+    }
+    if (!active) return;
+    ctx.markRun(FINDING_CODES.VALIDATOR_SEMANTICS);
+    ctx.addFinding(FINDING_CODES.VALIDATOR_SEMANTICS, 'error',
+        `SWAP asks for ${getAmount === '' ? 'no GET_AMOUNT' : 'a GET_AMOUNT of ' + getAmount}; `
+        + 'the indexer rejects this action as invalid: GET_AMOUNT (must be positive).',
+        { field: 'GET_AMOUNT', getAmount, targetHeight });
+}
+
 /*
  * GIVE_AMOUNT and GET_AMOUNT of a create against their decimals, in the handler's
  * order. ORDER (xchain-indexer src/actions/order/validate.js:76-87): a native side
@@ -118,7 +174,16 @@ async function checkTradeAmountFormats(ctx, noun) {
         let decimals = null;
         if (side === 'GET') {
             if (!plane) { ctx.addUnverified(FINDING_CODES.AMOUNT_FORMAT_INVALID, 'no chain coin is configured, so a cross-chain GET cannot be told apart'); continue; }
-            if (coin && coin !== plane.coin) continue;
+            if (coin && coin !== plane.coin) {
+                if (numeric.exceedsAmountColumn(amount) && !ctx.findings.some((f) => f.code === FINDING_CODES.AMOUNT_FORMAT_INVALID
+                    && f.severity === 'error' && f.data && f.data.field === field)) {
+                    ctx.addFinding(FINDING_CODES.AMOUNT_FORMAT_INVALID, 'error',
+                        `${field} is 251 or more characters wide and cannot fit the chain's 250-character amount column; `
+                        + `the indexer rejects this action as invalid: ${field} (format).`,
+                        { field, amount: String(amount), width: Array.from(String(amount).replace(/ +$/, '')).length, limit: 250 });
+                }
+                continue;
+            }
         }
         if (tick) {
             const token = await ctx.token(tick);
@@ -266,6 +331,7 @@ async function checkGiveBalance(ctx, noun) {
 }
 
 async function checkTrade(ctx, noun) {
+    await checkCrossChainOfferClosed(ctx, noun);
     checkExpirationRange(ctx);
     await checkGiveBalance(ctx, noun);
     await checkTradeAmountFormats(ctx, noun);
@@ -279,6 +345,9 @@ async function checkOrder(ctx) {
     await checkTrade(ctx, 'ORDER');
     checkOrderGetAddressCoin(ctx);
 }
-async function checkSwap(ctx)  { await checkTrade(ctx, 'SWAP'); }
+async function checkSwap(ctx) {
+    await checkTrade(ctx, 'SWAP');
+    await checkSwapPositiveAsk(ctx);
+}
 
 module.exports = { checkOrder, checkSwap };

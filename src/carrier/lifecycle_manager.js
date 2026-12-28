@@ -70,7 +70,7 @@ async function withNativeFeeOutputs(sdk, actionString, encoderOpts, opts) {
     else if (encoderOpts.maxNativeFeeSats !== undefined)
         nativeOpts.maxNativeFeeSats = encoderOpts.maxNativeFeeSats;
     const nativeOutputs = await sdk.nativeFeeOutputs(actionString, nativeOpts);
-    if (!nativeOutputs.length) return encoderOpts;
+    if (!nativeOutputs.length && !nativeOutputs.nativeFeeDestination) return encoderOpts;
     const customOutputs = mergeNativeFeeOutputs(encoderOpts.customOutputs, nativeOutputs);
     return Object.assign({}, encoderOpts, { customOutputs });
 }

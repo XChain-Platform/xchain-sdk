@@ -36,7 +36,8 @@ const { z } = require('zod');
 const { version: SDK_VERSION } = require('./package.json');
 const {
     AgentSessionClass, COIN_NETWORKS, LifecycleManagerClass, XChainSDKClass,
-    assertMainnetLaunched, assertSinglePhaseCompose, hasEnforceableCap, submissionErrorExtra, uncappedActions,
+    agentSessionForCoin, assertMainnetLaunched, assertSinglePhaseCompose,
+    hasEnforceableCap, submissionErrorExtra, uncappedActions, validatePolicyCaps,
 } = require('./server_dependencies.js');
 
 const DOCS_BASE = 'https://docs.xchain.io';
@@ -233,14 +234,10 @@ function buildServer(options = {}) {
         throw new Error('mcp wallet config requires both wif and policy (fail-closed)');
     if (wallet && wallet.policy.confirmAbove)
         throw new Error('confirmAbove is not supported in the MCP policy file (no human in this loop): use hard caps instead');
-    // The confirmAbove gate above removes the human-in-the-loop approval on the stated
-    // grounds that hard caps replace it, so a binding amount ceiling must exist.
-    // This is policyEvaluator's hasAmountLimit test with ONE DELIBERATE OMISSION: the
-    // evaluator also accepts `|| !!policy.confirmAbove`, and this gate must NOT.
-    // confirmAbove is rejected outright above (no human to answer it), so it can never
-    // be a ceiling here; copying that clause would let a confirmAbove-only policy pass
-    // and reopen the unbounded-spend hole. 'keeps confirmAbove out of the ceiling
-    // predicate' in test/unit/mcp/mcp.test/01_mcp_server_write_tools.test.js pins it.
+    // Hard caps replace human approval on this rail, so a binding amount ceiling
+    // must exist. Unlike policyEvaluator, this gate must not count confirmAbove:
+    // there is no human to answer it, and the gate above rejects it outright.
+    // The write-tools test pins that distinction.
     // maxPerWindow.maxActions is a COUNT cap, not an amount ceiling.
     if (wallet) {
         const pol = wallet.policy;
@@ -261,6 +258,7 @@ function buildServer(options = {}) {
                 + 'holding a \'*\' cap (keys match exactly, so \'send\' does not cap SEND), or set a \'*\' entry in '
                 + 'maxPerWindow.perTick; a tick named without \'*\' leaves every other tick unbounded, and '
                 + '\'*\': \'0\' limits spending to the ticks named beside it');
+        validatePolicyCaps(pol);
         // The SDK's own structural check (allowedActions, window hours, idempotency
         // horizon), run now so the listed write tools are ones AgentSession will build
         // instead of POLICY_INVALID on every call. An SDK without it validates per call.
@@ -268,13 +266,13 @@ function buildServer(options = {}) {
             AgentSessionClass.validatePolicy(pol);
     }
 
-    // One AgentSession per coin, lazily created: same key, per-network address,
-    // per-address window state. Policy is shared across chains.
+    // One AgentSession per coin, with per-coin window state because testnet and
+    // regtest can reuse address prefixes. The halt file stays shared by address.
     const sessions = new Map();
     const sessionFor = (coin) => {
         if (!wallet) return null;
         if (!sessions.has(coin))
-            sessions.set(coin, sdkFor(coin).agentSession(wallet.wif, wallet.policy));
+            sessions.set(coin, agentSessionForCoin(sdkFor(coin), wallet, coin));
         return sessions.get(coin);
     };
 

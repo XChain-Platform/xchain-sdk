@@ -27,12 +27,16 @@ const { generate } = require('astring');
 const { CONTRACT_ECMA_VERSION, RESERVED_IDENTIFIERS, findReservedIdentifier, hasGasIdentifier } = require('./metering/reserved_identifiers.js');
 const { insertGasAfterDirectives, directivePrologueLength, armedDepthPair } = require('./metering/ast_builders.js');
 const { transformAllocators } = require('./metering/allocator_transform.js');
+const { assertAllocationSyntax } = require('./metering/allocation_syntax.js');
 const {
     injectBlockGas, injectBinaryDepthGas, injectCallGas, injectDepthGuards
 } = require('./metering/visitor_instrumentation.js');
 const { chooseNames } = require('./metering/native_stack_catch.js');
 const { frameWeight } = require('./metering/frame_weight.js');
-const { generateWithFunctionSpans, functionSourceSetup } = require('./metering/function_source.js');
+const { generateWithFunctionSpans, functionSourceSetup, refuseOversizeEarly, engineErrorSetup } = require('./metering/function_source.js');
+const { countNativeWalks, addDefaultConstructors, withDepthText } = require('./metering/native_depth_syntax.js');
+const { chargeBlockWork, copyCharges } = require('./metering/block_work.js');
+const { findCodeParams, guardCodeParams } = require('./metering/native_depth_params.js');
 
 /**
  * Transform contract source code by injecting gas metering calls.
@@ -64,6 +68,17 @@ const { generateWithFunctionSpans, functionSourceSetup } = require('./metering/f
  *   spread holds its pushed count for the call; when false/omitted the output is
  *   byte-identical to the legacy transform. index.js resolves this from the block
  *   height so pre-activation blocks replay identically.
+ * @param {boolean} [opts.meterAllocations] - consensus gate. When true, static
+ *   charges cover literal, instance, regexp and closure allocation sites, and the
+ *   charge of a block covers the work of the code under it.
+ * @param {boolean} [opts.nativeDepth] - native depth activation. When true, instanceof,
+ *   calls through a run-time key and default derived constructors, which recurse in the
+ *   engine with no function body to guard, are counted by the harness. A parameter list
+ *   that runs code runs inside its function's guard, once a call, and the function's
+ *   weight counts it in. It builds on nativeStackTerminal and starts at the
+ *   height of meterAllocations; when false/omitted the output is unchanged.
+ * @param {number} [opts.maxChars] - consensus gate. When set, throw MeteredSizeError as soon
+ *   as the output is known to be longer than this.
  * @returns {string} Transformed source with __gas(1) calls injected
  */
 function meterCode(source, opts) {
@@ -72,16 +87,24 @@ function meterCode(source, opts) {
     const meterRestPattern = !!(opts && opts.meterRestPattern);
     const meterToNumber = !!(opts && opts.meterToNumber);
     const nativeStackTerminal = !!(opts && opts.nativeStackTerminal);
+    const meterAllocations = !!(opts && opts.meterAllocations);
     const flags = { specEvalOrder, meterCallSpread, meterRestPattern,
-        meterToNumber, nativeStackTerminal };
+        meterToNumber, nativeStackTerminal, meterAllocations, nativeDepth: !!(opts && opts.nativeDepth) };
     const ast = buildMeteredAst(source, flags);
+    if (meterAllocations) chargeBlockWork(ast);
     if (!meterToNumber) return generate(ast);
 
-    const baselineAst = buildMeteredAst(source, Object.assign({}, flags, { meterToNumber: false }));
     const armed = generateWithFunctionSpans(ast);
-    const baseline = generateWithFunctionSpans(baselineAst);
-    const setup = functionSourceSetup(armed, baseline);
-    if (setup !== null) ast.body.splice(directivePrologueLength(ast.body), 0, setup);
+    refuseOversizeEarly(armed, opts.maxChars);
+    const without = (off) => {
+        const plain = buildMeteredAst(source, Object.assign({}, flags, off));
+        return meterAllocations ? copyCharges(ast, plain) : plain;
+    };
+    const baseline = generateWithFunctionSpans(without({ meterToNumber: false, nativeDepth: false }));
+    if (flags.nativeDepth) withDepthText(armed, baseline, ast, without({ nativeDepth: false }));
+    const setup = functionSourceSetup(armed, baseline, meterAllocations, opts.maxChars);
+    if (meterAllocations) setup.push(...engineErrorSetup(ast, armed));
+    ast.body.splice(directivePrologueLength(ast.body), 0, ...setup);
     return generate(ast);
 }
 
@@ -91,6 +114,11 @@ function buildMeteredAst(source, opts) {
         sourceType: 'script',
         locations: true
     });
+    // Under the allocation meter only the forms its closed table names are metered;
+    // anything else is refused here, before any rewrite sees it.
+    if (opts.meterAllocations) assertAllocationSyntax(ast);
+    const codeParams = opts.nativeDepth ? findCodeParams(ast) : null;
+    if (opts.nativeDepth) countNativeWalks(ast);
 
     // Phase 0: rewrite syntax-level allocators (string +/+=, template literals,
     // array/object spread, and gated call/new argument spread) into metered helper
@@ -98,9 +126,11 @@ function buildMeteredAst(source, opts) {
     // exempted from Phase 3 below.
     // Fresh local names for the armed try rewrite, chosen before any helper is
     // injected so they are tested against the contract's own identifiers only.
-    const armedNames = opts.nativeStackTerminal ? chooseNames(ast) : null;
+    // The allocation meter prices a caught error through the same rewrite.
+    const names = opts.nativeStackTerminal || opts.meterAllocations ? chooseNames(ast) : null;
+    const armedNames = opts.nativeStackTerminal ? names : null;
     transformAllocators(ast, opts.specEvalOrder, opts.meterCallSpread, opts.meterRestPattern,
-        opts.meterToNumber, opts.nativeStackTerminal);
+        opts.meterToNumber, opts.nativeStackTerminal, opts.meterAllocations);
 
     // Track nodes we've already processed to avoid double-injection
     const processed = new WeakSet();
@@ -112,11 +142,15 @@ function buildMeteredAst(source, opts) {
     // Inject after any directive prologue, exactly as function bodies are handled.
     insertGasAfterDirectives(ast.body);
 
-    injectBlockGas(ast, processed, armedNames);
+    injectBlockGas(ast, processed, names);
     injectBinaryDepthGas(ast, processed);
     injectCallGas(ast, processed);
-    injectDepthGuards(ast, armedNames);
-    if (opts.nativeStackTerminal) chargeTopLevelFrame(ast, armedNames.token);
+    injectDepthGuards(ast, armedNames, opts.nativeDepth);
+    if (opts.nativeDepth) {
+        guardCodeParams(codeParams);
+        addDefaultConstructors(ast, names);
+    }
+    if (opts.nativeStackTerminal) chargeTopLevelFrame(ast, armedNames.token, opts.nativeDepth);
     return ast;
 }
 
@@ -124,8 +158,8 @@ function buildMeteredAst(source, opts) {
 // into contract functions, so under the native stack activation it charges its
 // own weight like any guarded function. A throw ends the execution and a
 // top-level return leaves the units held, both of which are deterministic.
-function chargeTopLevelFrame(ast, token) {
-    const pair = armedDepthPair(frameWeight(ast), token);
+function chargeTopLevelFrame(ast, token, whole) {
+    const pair = armedDepthPair(frameWeight(ast, whole), token);
     ast.body.splice(1 + directivePrologueLength(ast.body), 0, pair.enter);
     ast.body.push(pair.exit);
 }

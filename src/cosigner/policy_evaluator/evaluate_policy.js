@@ -22,7 +22,7 @@ const { ownLookup } = require('../policy/param_charset.js');
 const valueDerivability = require('../policy/value_derivability.js');
 const {
     pick, resolveValue, inCollection, capFor, tickKeysFor, windowUsedFor, resolveTickRef, hasNamedKey,
-    formatCarriesDestination, gtDecimal, isNonNegativeDecimal, addDecimal,
+    formatCarriesDestination, gtDecimal, isNonNegativeDecimal, isValidCapValue, addDecimal,
     DESTINATION_KEYS, UNBOUNDED_VALUE_ACTIONS, UNRESOLVED_TICK_BUCKET,
 } = require('./value_resolution.js');
 
@@ -253,6 +253,10 @@ function checkActionCap(policy, state) {
     const { action, amount, tick, evaluation } = state;
     if (policy.maxPerAction && amount !== undefined) {
         const cap = capFor(ownLookup(policy.maxPerAction, action), tick);
+        if (cap !== undefined && !isValidCapValue(cap))
+            return deny('POLICY_CAP_INVALID',
+                `${action} has an invalid per-action cap${tick ? ' for ' + tick : ''}`,
+                { action, tick, cap }, evaluation);
         if (cap !== undefined && gtDecimal(amount, cap))
             return deny('POLICY_AMOUNT_EXCEEDED',
                 `${action} amount ${amount} exceeds per-action cap ${cap}${tick ? ' for ' + tick : ''}`,
@@ -288,6 +292,10 @@ function checkWindow(policy, state, windowUsage) {
         if (win.perTick && amount !== undefined) {
             const cap = capFor(win.perTick, tick);
             if (cap !== undefined) {
+                if (!isValidCapValue(cap))
+                    return deny('POLICY_CAP_INVALID',
+                        `${action} has an invalid window cap${tick ? ' for ' + tick : ''}`,
+                        { action, tick, cap }, evaluation);
                 // Total the token's spend across every case variant it was recorded under.
                 const used = tick !== undefined
                     ? windowUsedFor(usage.perTick, tick)
@@ -308,7 +316,8 @@ function setConfirmation(policy, state) {
     const { amount, tick, evaluation } = state;
     if (policy.confirmAbove && amount !== undefined) {
         const threshold = capFor(policy.confirmAbove.perTick, tick);
-        if (threshold !== undefined && gtDecimal(amount, threshold)) evaluation.needsConfirmation = true;
+        if (threshold !== undefined && (!isValidCapValue(threshold) || gtDecimal(amount, threshold)))
+            evaluation.needsConfirmation = true;
     }
 }
 

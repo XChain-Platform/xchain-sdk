@@ -82,9 +82,24 @@ describe('native-coin fee output merge', function () {
     it('keeps one copy when the caller already supplied the same output, number or string', function () {
         assert.deepStrictEqual(mergeNativeFeeOutputs([fee], [fee]), [fee]);
         const asString = { address: FEE_DESTINATION, value: '500' };
-        assert.deepStrictEqual(mergeNativeFeeOutputs([asString], [fee]), [asString]);
+        assert.deepStrictEqual(mergeNativeFeeOutputs([asString], [fee]), [fee]);
         assert.strictEqual(sameCustomOutput(asString, fee), true);
         assert.strictEqual(sameCustomOutput({ address: FEE_DESTINATION, value: 501 }, fee), false);
+    });
+
+    it('replaces a stale amount sent to the freshly quoted fee destination', function () {
+        const old = [{ address: FEE_DESTINATION, value: 100 }, { address: 'other', value: 7 }];
+        assert.deepStrictEqual(mergeNativeFeeOutputs(old, [{ address: FEE_DESTINATION, value: 250 }]), [
+            { address: 'other', value: 7 }, { address: FEE_DESTINATION, value: 250 },
+        ]);
+    });
+
+    it('removes a stale fee output when the fresh exact quote requires zero', function () {
+        const fresh = [];
+        Object.defineProperty(fresh, 'nativeFeeDestination', { value: FEE_DESTINATION });
+        assert.deepStrictEqual(mergeNativeFeeOutputs([
+            { address: FEE_DESTINATION, value: 100 }, { address: 'other', value: 7 },
+        ], fresh), [{ address: 'other', value: 7 }]);
     });
 
     it('treats a missing caller list as empty', function () {

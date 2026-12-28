@@ -136,6 +136,12 @@ describe('Validator: controller bind/unbind (ISSUE v6 / ADDRESS v1)', function (
         const errors = v.validate('ISSUE', { TICK: 'X', CONTROLLER: '42', ACTION_CLASS: 'transfer', UNBIND: '0' });
         expect(hasErrorCode(errors, 'INVALID_FIELD_VALUE')).to.be.false;
     });
+    it('accepts the largest storable CONTROLLER and refuses the next integer', function () {
+        const atLimit = v.validate('ISSUE', { TICK: 'X', CONTROLLER: '18446744073709551615', ACTION_CLASS: 'transfer', UNBIND: '0' });
+        const overLimit = v.validate('ISSUE', { TICK: 'X', CONTROLLER: '18446744073709551616', ACTION_CLASS: 'transfer', UNBIND: '0' });
+        expect(hasErrorCode(atLimit, 'INVALID_FIELD_VALUE')).to.be.false;
+        expect(overLimit.some(e => /CONTROLLER must be at most 18446744073709551615/.test(e.message))).to.be.true;
+    });
     it('rejects a negative CONTROLLER', function () {
         const errors = v.validate('ISSUE', { TICK: 'X', CONTROLLER: '-1', ACTION_CLASS: 'transfer', UNBIND: '0' });
         expect(errors.some(e => /CONTROLLER must be a non-negative integer/.test(e.message))).to.be.true;

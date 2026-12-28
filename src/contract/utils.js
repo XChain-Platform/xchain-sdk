@@ -50,6 +50,9 @@ const {
 // the indexer (DEPLOY) and the VM isolate limit. Imported from validator.js
 // (the parity-guarded SDK copy) so the two SDK entry points cannot diverge.
 const { MAX_CODE_SIZE } = require('../protocol/validator.js');
+const { meteredSizeFinding } = require('./metered_size_preflight.js');
+const { allocationSyntaxWarning } = require('./allocation_syntax_preflight.js');
+const { sourceGas } = require('./metering/source_price.js');
 const { installMethods } = require('../utils/install_methods.js');
 
 class ContractUtils {
@@ -70,9 +73,10 @@ class ContractUtils {
     }
 
     // Pre-flight syntax/rule validation (no V8 / isolated-vm required). Runs every
-    // acorn-coverable deploy check via the vendored lint_core (deploy parity), so a
-    // valid result here means the contract clears the indexer's syntax gate too,
-    // EXCEPT the V8-only step-1 compile, which can only run at deploy/CLI.
+    // acorn-coverable deploy check via the vendored lint_core, so a valid result here
+    // means the contract clears the lint rules of the indexer's syntax gate. The V8-only
+    // step-1 compile can only run at deploy/CLI. This check names no chain, so what only
+    // some chains refuse (the meter's syntax table, the metered size) is a warning.
     // Returns { valid, error?, warnings? } (back-compat shape; error = first error).
     validate(sourceCode) {
         if (typeof sourceCode !== 'string')
@@ -84,6 +88,10 @@ class ContractUtils {
             return { valid: false, error: 'Contract code exceeds ' + MAX_CODE_SIZE + ' byte limit (' + sizeCheck.bytes + ' bytes)' };
 
         let { errors, warnings } = lintSource(sourceCode);
+        const size = meteredSizeFinding(sourceCode);
+        if (size) warnings.push(size);
+        const syntax = errors.length === 0 ? allocationSyntaxWarning(sourceCode) : null;
+        if (syntax) warnings.push(syntax);
         let warns = warnings.map((w) => w.message);
         if (errors.length > 0)
             return { valid: false, error: errors[0].message, warnings: warns.length > 0 ? warns : undefined };
@@ -132,8 +140,9 @@ class ContractUtils {
         return (code.match(/\bfor\s*\([^;{)]*;/g) || []).length;
     }
 
-    // Heuristic gas limit suggestion based on code size and complexity
-    suggestGasLimit(sourceCode) {
+    // Heuristic gas limit suggestion based on code size and complexity. With
+    // opts.allocationMeter it includes what every run pays for its source under that meter.
+    suggestGasLimit(sourceCode, opts = {}) {
         let code = String(sourceCode);
         let bytes = Buffer.byteLength(code, 'utf8');
 
@@ -159,7 +168,9 @@ class ContractUtils {
 
         let complexity = ((loops + forLoops) * 20000) + (functions * 5000) + (emits * 5000) + (stateOps * 2000);
 
-        let suggested = base + perByte + complexity;
+        const sourcePriceKnown = opts && typeof opts.allocationMeter === 'boolean';
+        let source = opts && opts.allocationMeter ? sourceGas(code) : 0;
+        let suggested = base + perByte + complexity + source;
 
         // Round up to nearest 10000
         suggested = Math.ceil(suggested / 10000) * 10000;
@@ -169,9 +180,9 @@ class ContractUtils {
 
         let rationale = bytes + ' bytes, ' + functions + ' functions, ' + loops + ' loops (' +
             forLoops + ' indexed for, charged 2x/iteration), ' +
-            emits + ' emit calls, ' + stateOps + ' state ops';
+            emits + ' emit calls, ' + stateOps + ' state ops' + (source ? ', ' + source + ' gas for the source' : '');
 
-        return { suggested, rationale };
+        return Object.assign({ suggested, rationale }, sourcePriceKnown ? { sourceGas: source } : {});
     }
 
     // Extract the optional self-declared `abi` metadata block from contract

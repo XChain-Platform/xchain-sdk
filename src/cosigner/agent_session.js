@@ -51,7 +51,7 @@ const { SDKPolicyError } = require('../utils/errors.js');
 // enforcement points run identical logic. AgentSession adds the throw +
 // observer + file-backed window store around it.
 const {
-    evaluatePolicy, canonicalizeParams, addDecimal, hasEnforceableCap, UNRESOLVED_TICK_BUCKET,
+    evaluatePolicy, canonicalizeParams, addDecimal, hasEnforceableCap, invalidCapEntries, describeInvalidCapEntries, UNRESOLVED_TICK_BUCKET,
 } = require('./policy_evaluator.js');
 
 function validatePolicy(policy) {
@@ -68,6 +68,9 @@ function validatePolicy(policy) {
     if (policy.idempotencyHours !== undefined
         && (!Number.isFinite(policy.idempotencyHours) || policy.idempotencyHours <= 0))
         throw new SDKPolicyError('POLICY_INVALID', 'idempotencyHours must be a positive number');
+    const badCaps = invalidCapEntries(policy);
+    if (badCaps.length)
+        throw new SDKPolicyError('POLICY_INVALID', `policy cap values must be canonical non-negative decimals: ${describeInvalidCapEntries(badCaps)}`);
     // Require at least one enforceable ceiling. An action allowlist controls what
     // an agent may do, not how much value it may move, so an allowlist without a
     // monetary ceiling leaves every permitted action unbounded. Running that way
