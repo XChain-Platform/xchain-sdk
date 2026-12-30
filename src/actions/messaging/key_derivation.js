@@ -29,10 +29,25 @@ const {
     HKDF_INFO_ECDH, HKDF_KEY_LEN, hkdfSha256
 } = require('./kdf_constants.js');
 
+// The x coordinate of privateKey * publicKey, as a view so that wiping the
+// result leaves no second copy of it.
+function ecdhWithoutEngine(privateKey, publicKey) {
+    if (!ecc.isPrivate(privateKey))
+        throw new SDKMessagingError('INVALID_KEY', 'Private key is not valid for secp256k1.');
+    if (!ecc.isPoint(publicKey))
+        throw new SDKMessagingError('INVALID_PUBKEY', 'Public key is not a valid secp256k1 point.');
+    const point = ecc.pointMultiply(publicKey, privateKey, true);
+    return Buffer.from(point.buffer, point.byteOffset + 1, 32);
+}
+
 module.exports = {
     // Compute the raw ECDH product (uniform input keying material for the KDF).
+    // Some engines are built without this curve (desktop shells whose crypto
+    // library is not OpenSSL), so createECDH throws before it sees a key. The
+    // curve library then computes the same 32 bytes.
     ecdhProduct(privateKey, publicKey) {
-        let ecdh = crypto.createECDH('secp256k1');
+        let ecdh;
+        try { ecdh = crypto.createECDH('secp256k1'); } catch { return ecdhWithoutEngine(privateKey, publicKey); }
         ecdh.setPrivateKey(privateKey);
         return ecdh.computeSecret(publicKey);
     },

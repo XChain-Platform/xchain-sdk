@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.14] - 2026-12-30
+
+### Fixed
+
+- Messages can be encrypted and opened in engines whose crypto library has no secp256k1, such as Electron.
+
 ## [1.0.13] - 2026-12-28
 
 ### Changed
