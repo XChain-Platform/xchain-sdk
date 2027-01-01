@@ -700,18 +700,18 @@ behind by a move is a finding instead of the value that happens to be read.
 
 | Client check module | Indexer handler | SHA-256 |
 |---|---|---|
-| `checks/send.js` (SEND) | `src/actions/send/` | `140e01542076cdfe3b827cfa176827ea5ce92fafbda457ebb7c08adec7deb5b0` |
+| `checks/send.js` (SEND) | `src/actions/send/` | `688904ec6296cab90afe64963bfa15ce504e0c68a8c57231d82aa04aa80d072f` |
 | `checks/send.js` (DESTROY) | `src/actions/destroy/` | `d86b2b4a9c0eb1beda4ce4ca0210d90341d764c6e820b6e95b88f41fb40edd9b` |
 | `checks/mint.js` | `src/actions/mint/` | `baa8659ac63960651884b8a75595a0df82547dfad9e9a68ccf8d41eb19f2d2db` |
-| `checks/issue.js` | `src/actions/issue/` | `8e6cfbcada10dddd45faf45e781f5bbdd4b9d03a86de495c637bd1cd8c2b212d` |
+| `checks/issue.js` | `src/actions/issue/` | `3137135f49f1f32431fd81b3d10420ad696c31163cf3170e3043c534843f16a0` |
 | `checks/dispenser.js` (open/edit/close) | `src/actions/dispenser/` | `f4d939ff6e2fa3c383594614a28c3c2a4f5f6fc487f64d0c0feb4b3b70c14eef` |
 | `checks/dispenser.js` (DISPENSE) | `src/actions/dispense/` | `2926178f29a5d247895eb4b9626b28948065ab446440bbd49d437a8c158281f8` |
 | `checks/trading.js` (ORDER) | `src/actions/order/` | `26e7d1f74add12974c881fd6521392ad0ab18d15699f77929b9a4fca804120c0` |
 | `checks/trading.js` (SWAP) | `src/actions/swap/` | `1a76e412c4919744c9b904aef0c96240e418071844e0b6f9086888e46be85fa5` |
 | `checks/xbridge.js` | `src/actions/xbridge/` | `214367b2e19ab21bec79cdc450cb54b00ef99768710ac38d1a55ac54f4250ac7` |
-| `checks/airdrop.js` | `src/actions/airdrop/` | `57474ac1b31e951c15bbec2db7cc25771af04e5f8d80620e8fc87a6aaa510014` |
-| `checks/dividend.js` | `src/actions/dividend/` | `25b17bd0af6c6415ebada482a52510c12a17cf53050b55344b3b19820a101fe3` |
-| `checks/batch.js` | `src/actions/batch/` | `2cf11c7cf05871f94bfa42d9461d29a1fd05b1a61b513561b7dd2d1b7266d98a` |
+| `checks/airdrop.js` | `src/actions/airdrop/` | `e1163f31917156fc54216eead77a7f6dab59cc7399da778e9d179a9e8a6a10a4` |
+| `checks/dividend.js` | `src/actions/dividend/` | `870d2c48da0c9b61ba08e24b6d3c43aebeca161d9c46f4b5271792904c8eda70` |
+| `checks/batch.js` | `src/actions/batch/` | `0d42a149b6e77d499c10d9599bdbbb1d13b7969a61bc5708da4c8b4a198cfa9a` |
 | `checks/misc.js` (DEPOSIT) | `src/actions/deposit.js` | `adaed6796a2da023b92e2fd6667b5876ab85c7db80be40fb98e65fff1133bfef` |
 | `checks/misc.js` (WITHDRAW) | `src/actions/withdraw.js` | `a367b284ded9dd653f54b096fb60f87ec9c836226c35bb7b69b1e72ebaaab7cc` |
 | `universal.js` (PRICE v1 TICK, VALUE and FEE width) | `src/actions/price/` | `0162059265a5f08398e36eff69500becefecd32ca1a65588d5289a73e7bcf51d` |
@@ -4775,3 +4775,14 @@ no pin moves. The row is mirrored as `ACTIVATION_MIRRORS.VOTE_DECIDE_HORIZON`, s
 by value, and `checks/misc.js` raises the refusal as an error where it is active. CLIENT CHECK MOVES.
 
 **Direction: TIGHTENS** on regtest only; no mainnet or testnet verdict moves.
+
+### 2026-12-31: fee-lane handler review
+
+Reviewed the handler changes of the January indexer update and renewed each digest
+with `bin/preflight_handler_dirs.js`.
+
+- SEND: guard-gas burn credits change ledger bookkeeping; the server judges guards, so no SDK rule is needed.
+- ISSUE: the server refuses new names containing XCHAIN from its activation height while preserving existing tokens; its reserved-name verdict already reaches the SDK, so no SDK rule is needed.
+- AIRDROP: guard balances reserve the protocol fee before guard gas; the server owns guard execution, so no SDK rule is needed.
+- DIVIDEND: guard balances reserve the protocol fee before guard gas; the server owns guard execution, so no SDK rule is needed.
+- BATCH: the server checks XCHAIN presence before its fee budget; the server owns that chain state, so no SDK rule is needed.

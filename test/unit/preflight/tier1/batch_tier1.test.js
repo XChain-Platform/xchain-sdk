@@ -106,23 +106,24 @@ describe('BATCH pre-flight (Tier 1 sub-command verdicts)', function () {
 
     describe('the door: BATCH reaches the endpoint', function () {
 
-        it('the other denylisted actions still never call the endpoint', async function () {
+        it('keeps arbiter-only actions local and asks for contract fee notices', async function () {
             // Driven off TIER1_DENYLIST itself rather than a hand-typed list, so an
             // action added to it is covered here without anyone remembering to. The
-            // parsed action is synthesized because the guard reads `parsed.action`
+            // parsed action is synthesized because dispatch reads `parsed.action`
             // and nothing else, and the SDK decoder does not parse every name on the
             // list (XEXEC has no wire FORMAT here) - a wire fixture would silently
             // test the parser instead of the guard.
             for (const action of constants.TIER1_DENYLIST) {
                 if (constants.TIER1_SUBCOMMAND_PREFLIGHT.includes(action)) continue;
+                const contract = ['DEPLOY', 'EXECUTE'].includes(action);
                 let called = false;
                 const out = await runTier1({
-                    sdk: sdkWithPreflight(() => { called = true; return {}; }),
+                    sdk: sdkWithPreflight(() => { called = true; return { denied: true, valid: null }; }),
                     parsed: { ok: true, action, actionString: action + '|0|x' },
                     source: 's', timeoutMs: 1000 });
                 expect(out.kind, action).to.equal('no-verdict');
                 expect(out.reason, action).to.equal('denylisted');
-                expect(called, action + ' must not reach the network').to.equal(false);
+                expect(called, action + ' fee notice dispatch').to.equal(contract);
             }
         });
 

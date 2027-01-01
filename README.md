@@ -16,6 +16,12 @@
 
 Developer-facing SDK for the [XChain Platform](https://xchain.io/): generate XChain transactions and query blockchain data.
 
+Paid builds check the payment mode derived from their outputs for ISSUE, ORDER, LIST, contracts and other priced actions, including raw `createAction`, `encodeTx` and `batch().build`. A schedule that closes XCHAIN plus a proven positive fee refuses an output-free build with `XCHAIN_FEE_NOT_ACCEPTED`, even with `preflight: false`; supply the native output before building. Unknown pricing can continue with a notice that payment is closed. Free actions are not described as paid, and a mismatched output notice names both the built and required amounts.
+
+Contract builds run preflight by default and can throw `PREFLIGHT_FAIL`, including batches that use a token not yet indexed. Reports disclose fee amounts, constructor bounds and unresolved checks; an unjudged contract warns. Use `false`/`off` to skip full preflight, `warn`/`report` to review findings, `block`/`enforce`/`true` to throw on failure, or `local` for local preflight checks. Direct skipped preflight calls return `null`; SDK-wide `off`/`warn` retain the local halt-field gate. Builds can return a frozen `preflight` result field. Browser bundles preserve BigInt arithmetic.
+
+Added schedule, fee-due quote and build preflight reads share a 2.9-second budget; quotes are abortable and have no retry. One schedule per SDK chain and explorer route is shared and remembered for five seconds, including unavailable answers; ten parallel builds ask once. A free SEND with `payFeeInNativeCoin: false` needs none of these reads. Existing native sizing and encoder calls keep their timeouts. Pass `feeOutputs` in decimal coin units to direct `sdk.preflight` calls and name `feeMode` for servers that require it. Defaults stay XCHAIN on BTC and native coin on LTC/DOGE. Read [Changing from 1.0.14](docs/changing_from_1_0_14.md) for every compatibility case and the application response; the proposed release is 1.1.0.
+
 ## Features
 
 - **32 ACTION types**: `sdk.send()`, `sdk.issue()`, `sdk.mint()`, `sdk.stake()`, and 28 more convenience methods

@@ -326,8 +326,8 @@ module.exports = {
     // plus the freshness maps assertFresh reads (stale, tip_age_seconds,
     // replica_halted) and the chain->decoder maps; ExplorerStatus in index.d.ts
     // is the full field set with each map's nullability.
-    async getStatus() {
-        return this.get('/status');
+    async getStatus(opts = {}) {
+        return this.get('/status', opts);
     },
 
     // Unconfirmed mempool actions, type ∈ {address, token}.

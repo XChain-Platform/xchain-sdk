@@ -59,6 +59,7 @@
 const { FINDING_CODES, TIER1_DENYLIST, TIER1_SUBCOMMAND_PREFLIGHT } = require('./constants.js');
 const coins = require('../coins');
 const { resolveSdkNetwork } = require('./sdk_network.js');
+const { feeModeForOutputs } = require('./fee_payment.js');
 
 /*
  * Run Tier 1 for a parsed action.
@@ -78,16 +79,22 @@ const { resolveSdkNetwork } = require('./sdk_network.js');
  *   { kind: 'no-verdict', reason }   // fell through to Tier 2 only
  *   { kind: 'unavailable', reason }  // DRYRUN_UNAVAILABLE + Tier 2
  */
-async function runTier1({ sdk, parsed, source, feeMode, signal, timeoutMs }) {
+async function runTier1({ sdk, parsed, source, feeMode, feeOutputs, feeDestination, feeQuote, signal, timeoutMs }) {
     const action = parsed.action;
-    const exactExecute = action === 'EXECUTE' && sdk.exactQuoteExplorer &&
+    feeMode = feeModeForOutputs(sdk, feeOutputs, feeMode, feeDestination);
+    const exactExecute = action === 'EXECUTE' && feeMode !== 'xchain' && sdk.exactQuoteExplorer &&
         typeof sdk.fetchFeeQuote === 'function';
 
-    // Denylisted actions short-circuit without a network call, except BATCH and an
-    // EXECUTE with an explicitly configured exact quote proxy. BATCH needs the
-    // arbiter's per-command answer. EXECUTE first receives the public refusal, then
-    // the shared quote path may follow it to the exact route.
-    const subCommandPreflight = TIER1_SUBCOMMAND_PREFLIGHT.includes(action);
+    // Ask the public endpoint about contract fees and BATCH sub-commands.
+    // Keep legacy VM probes disabled unless exact quotes were configured.
+
+    // Use exact quotes for native EXECUTE payment and public disclosures for XCHAIN.
+    // Preserve the arbiter-only XEXEC short circuit at this boundary.
+
+    // Ask for VM fees without running the VM on the legacy endpoint.
+    const contractPreflight = ['DEPLOY', 'EXECUTE'].includes(action) &&
+        sdk.explorer && typeof sdk.explorer.getPreflight === 'function';
+    const subCommandPreflight = TIER1_SUBCOMMAND_PREFLIGHT.includes(action) || contractPreflight;
     if (TIER1_DENYLIST.includes(action) && !subCommandPreflight && !exactExecute)
         return { kind: 'no-verdict', reason: 'denylisted' };
 
@@ -103,7 +110,8 @@ async function runTier1({ sdk, parsed, source, feeMode, signal, timeoutMs }) {
             // Passed only when the caller stated one: an undefined key would be
             // serialized into the query as the string "undefined".
             ...(feeMode ? { feeMode } : {}),
-        }, subCommandPreflight), signal, timeoutMs);
+            ...(feeOutputs !== undefined ? { feeOutputs } : {}),
+        }, subCommandPreflight, { signal, timeoutMs, noRetry: true }, feeQuote), signal, timeoutMs);
     } catch (e) {
         return { kind: 'unavailable', reason: e && e.message ? e.message : String(e) };
     }
@@ -194,8 +202,10 @@ function classifyQuote(quote) {
     const nonVerdict = classifyNonVerdict(quote);
     if (nonVerdict) return nonVerdict;
 
+    if (quote.valid === null)
+        return { kind: 'no-verdict', reason: 'validity not judged', quote };
     if (typeof quote.valid !== 'boolean')
-        return { kind: 'unavailable', reason: 'no verdict field in response' };
+        return { kind: 'unavailable', reason: 'no verdict field in response', quote };
 
     return {
         kind: 'verdict',
@@ -274,13 +284,13 @@ function normalizeSubCommands(raw) {
 //
 // callEndpointVia also names which endpoint answered, because a /feequote
 // verdict is a verdict only in native fee mode (see runTier1).
-async function callEndpointVia(sdk, args, subCommandPreflight) {
-    if (args.action === 'EXECUTE' && sdk.exactQuoteExplorer &&
+async function callEndpointVia(sdk, args, subCommandPreflight, opts = { noRetry: true }, feeQuote) {
+    if (args.action === 'EXECUTE' && args.feeMode !== 'xchain' && sdk.exactQuoteExplorer &&
         typeof sdk.fetchFeeQuote === 'function')
-        return { quote: await sdk.fetchFeeQuote(args), via: 'feequote' };
+        return { quote: feeQuote !== undefined ? feeQuote || {} : await sdk.fetchFeeQuote(args, opts), via: 'feequote' };
     if (typeof sdk.explorer.getPreflight === 'function') {
         try {
-            return { quote: await sdk.explorer.getPreflight(args, { noRetry: true }), via: 'preflight' };
+            return { quote: await sdk.explorer.getPreflight(args, opts), via: 'preflight' };
         } catch (e) {
             const notFound = e && (e.code === 'EXPLORER_HTTP_404' || e.code === 'EXPLORER_HTTP_501');
             if (!notFound) throw e;
@@ -289,7 +299,7 @@ async function callEndpointVia(sdk, args, subCommandPreflight) {
     }
     if (subCommandPreflight)
         return { quote: { supported: false, denied: true, valid: null }, via: 'substitute' };
-    return { quote: await sdk.explorer.getFeeQuote(args), via: 'feequote' };
+    return { quote: feeQuote !== undefined ? feeQuote || {} : await sdk.explorer.getFeeQuote(args, opts), via: 'feequote' };
 }
 
 async function callEndpoint(sdk, args, subCommandPreflight) {
