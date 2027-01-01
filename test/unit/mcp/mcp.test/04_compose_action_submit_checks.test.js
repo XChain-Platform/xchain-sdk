@@ -55,9 +55,13 @@ const compose = (client, args) => client.callTool({
 function registerNativeFeeTests() {
     it('sizes the native fee output for the sender and hands it to the encoder', async () => {
         const FEE = [{ address: 'feeaddr', value: 1234 }];
+        const report = { verdict: 'warn', findings: [{ code: 'PROTOCOL_FEE_DISCLOSURE', message: 'The first fee output is 0.00001234 LTC.' }] };
         const made = [];
         const client = await connectWith((network) => {
-            const s = composeStub(network, { nativeFeeOutputs: async (actionString, opts) => { s.calls.push(['nativeFeeOutputs', actionString, opts]); return FEE; } });
+            const s = composeStub(network, {
+                nativeFeeOutputs: async (actionString, opts) => { s.calls.push(['nativeFeeOutputs', actionString, opts]); return FEE; },
+                encodeTx: async params => { s.calls.push(['encodeTx', params]); return { psbt: 'beef', encoding: 'OP_RETURN', preflight: report }; },
+            });
             made.push(s);
             return s;
         });
@@ -68,6 +72,7 @@ function registerNativeFeeTests() {
             .to.deep.equal(['SEND|0|TOK|5|dest', { source: 'senderaddr' }]);
         expect(calls.find((c) => c[0] === 'encodeTx')[1])
             .to.deep.equal({ pubkey: 'senderaddr', data: 'SEND|0|TOK|5|dest', customOutputs: FEE });
+        expect(JSON.parse(res.content[0].text).preflight).to.deep.equal(report);
     });
 
     it('sends the quoted FEE_DESTINATION output to create_tx on a native-fee chain (real SDK)', async () => {

@@ -5,7 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [Unreleased] - proposed 1.1.0
+
+- Label unpriced fee outputs as built amounts and clarify default preflight requests, refusals and report timing in the migration guide.
+- Refuse proven positive XCHAIN fees on a closed schedule across raw builds, batches, estimates and submissions, including with preflight disabled.
+- Run contract preflight by default and report indexed-state refusals as `PREFLIGHT_FAIL`.
+- Support off, warn and block aliases while retaining SDK-wide off/warn local halt checks and null direct skipped results.
+- Share a three-second added-read budget, make one abortable fee-due quote without retry, and cache schedules for five seconds across parallel builds.
+- Return frozen `preflight` reports that disclose closed payment, unknown pricing, constructor bounds and both mismatched fee amounts.
+- Preserve BigInt arithmetic in browser bundles.
+- Document every compatibility case in [Changing from 1.0.14](docs/changing_from_1_0_14.md).
 
 ## [1.0.14] - 2026-12-30
 

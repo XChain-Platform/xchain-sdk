@@ -120,6 +120,8 @@ export interface PoolConfig {
  */
 
 export interface SDKOptions {
+    /** Default preflight mode; unjudged contracts produce warnings. */
+    preflight?: PreflightOptions['preflight'];
     /**
      * Target network string, e.g. `'bitcoin-mainnet'`, `'litecoin-regtest'`.
      * Valid values: `bitcoin-mainnet`, `bitcoin-testnet`, `bitcoin-regtest`,
@@ -200,6 +202,10 @@ export interface EncoderFeeQuote {
 }
 
 export interface EncoderOptions {
+    /** Override build preflight; fee availability is checked even when skipped. */
+    preflight?: boolean | 'off' | 'warn' | 'block' | 'enforce' | 'report' | 'local';
+    /** Cancel added fee checks and build preflight. */
+    signal?: AbortSignal;
     /** Sender's public key or address (required when encoding to a PSBT) */
     pubkey: string;
     /** Change address (defaults to pubkey on the encoder side) */
@@ -275,6 +281,8 @@ export interface SpendP2shParams {
  */
 
 export interface ActionResult {
+    /** Contract preflight when an unsigned transaction was built. */
+    preflight?: PreflightReport;
     /** ACTION name in upper-case, e.g. `'SEND'` */
     action: string;
     /** Protocol version number selected for the action */
@@ -299,6 +307,8 @@ export interface ActionResult {
 
 /** Response returned by the encoder for createTx / spendP2sh */
 export interface EncoderResult {
+    /** Contract preflight returned by the SDK's encodeTx wrapper, when enabled. */
+    preflight?: PreflightReport;
     /** Unsigned PSBT in hex */
     psbt: string;
     /** Encoding type that was used */
@@ -404,6 +414,43 @@ export interface PreflightUnverified {
     reason: string;
 }
 
+/** Transaction outputs supplied to the server, in decimal coin units. */
+export interface FeeOutput {
+    address: string | null;
+    value: string;
+}
+
+export interface PreflightOptions {
+    source?: string;
+    chain?: string;
+    chainId?: string;
+    preflight?: false | true | 'off' | 'warn' | 'block' | 'enforce' | 'report' | 'local';
+    feeMode?: 'native' | 'xchain';
+    payFeeInNativeCoin?: boolean;
+    /** An empty array explicitly means no fee output; outputs decide before feeMode. */
+    feeOutputs?: FeeOutput[];
+    /** Regtest fee destination from the server schedule; public networks use their pinned address. */
+    feeDestination?: string;
+    feeOutputSats?: number | string;
+    encoding?: EncodingType;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    bypassCache?: boolean;
+    localDeltas?: Array<{ tick: string; amount: string | number }>;
+}
+
+export interface PreflightAnswer extends Partial<FeeQuote> {
+    feeMode?: 'native' | 'xchain';
+    xchainFee?: string | null;
+    feeTick?: string;
+    leastXchainFee?: string;
+    constructorLimitXchainFee?: string;
+    feeModeNeeded?: boolean;
+    xchainFeeStartHeight?: number;
+    denied?: boolean;
+    guardInert?: boolean;
+}
+
 export interface PreflightReport {
     /** REPORT_SCHEMA_VERSION at the time of the run; additive-only by convention. */
     readonly schemaVersion: number;
@@ -420,8 +467,8 @@ export interface PreflightReport {
     readonly checksRun: readonly string[];
     readonly findings: readonly PreflightFinding[];
     readonly unverified: readonly PreflightUnverified[];
-    /** Tier-1 answer when one was obtained, else null. Untyped because it is a preflight verdict or a fee quote, whichever the explorer served. */
-    readonly quote: unknown;
+    /** Tier-1 answer when one was obtained, including fee disclosures without a validity verdict. */
+    readonly quote: PreflightAnswer | null;
     /** Block height the network answered at, or null when Tier-1 gave no verdict. */
     readonly stateHeight: number | null;
     /** Wall-clock cost of the run, in ms. */
@@ -1899,6 +1946,8 @@ export declare class XChainSDK {
     readonly options: SDKOptions;
     /** Low-level encoder service client, when an encoder endpoint is configured. */
     encoder: EncoderClient | null;
+    /** Low-level explorer fee reads, when an explorer endpoint is configured. */
+    explorer: ExplorerClient | null;
     /** Browser-safe action and PSBT decoding helpers. */
     readonly decoder: DecoderApi;
     readonly auth: AuthUtils;
@@ -1933,6 +1982,8 @@ export declare class XChainSDK {
      * `SDKActionError` when the encoder reply cannot be reconciled to the request.
      */
     createAction(data: CreateActionData): Promise<ActionResult>;
+    /** Check validity and disclose protocol fees before signing. */
+    preflight(actionData: string | CreateActionData | object, opts?: PreflightOptions): Promise<PreflightReport | null>;
 
     /**
      * Submit an action through the full lifecycle: create → encode → sign → broadcast → wait.
@@ -3013,6 +3064,8 @@ export interface ClaimRewardsParams extends ActionParams {}
  */
 
 export interface SubmitActionOpts {
+    /** Cancel added fee checks and build preflight. */
+    signal?: AbortSignal;
     /** WIF private key for signing (required) */
     wif: string;
     /** Wait for indexer confirmation (default: true) */
@@ -3037,7 +3090,7 @@ export interface SubmitActionOpts {
     /** Skip address-resolver compaction of action parameters */
     skipAddressCompaction?: boolean;
     /** Per-call halt gate mode; omitted uses the SDK-wide mode */
-    preflight?: false | 'off' | 'warn' | 'report' | 'local' | 'enforce';
+    preflight?: boolean | 'off' | 'warn' | 'block' | 'report' | 'local' | 'enforce';
     /** Sign the reconciled PSBT instead of using wallet.signPsbt */
     signer?: (psbtHex: string, context: { encoding: string }) => Promise<SignPsbtResult>;
     /**
@@ -3076,6 +3129,8 @@ export interface SubmitActionOpts {
 }
 
 export interface SubmitActionResult {
+    /** Contract preflight for the composed action and fee outputs, when enabled. */
+    preflight?: PreflightReport;
     /** Final transaction ID (phase 2 txid for P2SH) */
     txid: string;
     /** Serialized ACTION string */
@@ -3176,6 +3231,8 @@ export interface WaitForActionOpts {
 }
 
 export interface EstimateFeeResult {
+    /** Contract preflight for the composed action and fee outputs, when enabled. */
+    preflight?: PreflightReport;
     /** Unsigned PSBT hex (can be signed directly to skip re-encoding when `signable`); null for a TAPROOT envelope pair */
     psbt: string | null;
     /** False when the PSBT is withheld: an envelope pair is signed through submitAction */
@@ -3247,6 +3304,10 @@ export interface OracleFeeQuote {
 
 /** The native-coin fee schedule plus current oracle prices, as `getFeeSchedule` returns it. */
 export interface FeeSchedule {
+    xchainFeeAccepted?: boolean;
+    xchainFeeStartHeight?: number | null;
+    feeModeRequiredHeight?: number | null;
+    feeModes?: Array<'native' | 'xchain'>;
     /** Current oracle prices backing the schedule. */
     oracle?: OracleFeeQuote | Record<string, OracleFeeQuote>;
     [key: string]: any;
@@ -3257,6 +3318,7 @@ export interface FeeSchedule {
  * Only the fee reads are declared here.
  */
 export interface ExplorerClient {
+    getPreflight?(opts?: { action?: string; params?: string | string[]; source?: string; feeMode?: 'native' | 'xchain'; feeOutputs?: FeeOutput[] }, requestOpts?: { noRetry?: boolean }): Promise<PreflightAnswer>;
     /** Native-coin fee pre-flight for one action. */
     getFeeQuote(opts: { action: string; params?: ActionParams; source?: string; feeOutputSats?: number }): Promise<FeeQuote>;
     /** Exact native-coin EXECUTE fee quote through the explorer's protected proxy. */

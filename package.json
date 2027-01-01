@@ -132,8 +132,8 @@
     "test:chaos": "mocha --timeout 10000 --recursive 'test/chaos/**/*.test.js'",
     "test:all": "mocha --timeout 0 --recursive test/",
     "repl": "node src/cli/repl.js",
-    "build": "npx browserify index.js -s XChainSDK -t [ babelify --presets [ @babel/preset-env ] --global ] | npx uglify-js --compress --mangle -o dist/xchain_sdk.min.js",
-    "build:dev": "npx browserify index.js -s XChainSDK -t [ babelify --presets [ @babel/preset-env ] --global ] -o dist/xchain_sdk.js"
+    "build": "npx browserify index.js -s XChainSDK -t [ babelify --presets [ ./bin/browser_babel_preset.js ] --global ] | npx uglify-js --compress --mangle -o dist/xchain_sdk.min.js",
+    "build:dev": "npx browserify index.js -s XChainSDK -t [ babelify --presets [ ./bin/browser_babel_preset.js ] --global ] -o dist/xchain_sdk.js"
   },
   "engines": {
     "node": ">=22.0.0"

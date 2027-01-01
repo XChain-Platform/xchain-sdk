@@ -25,11 +25,11 @@ function safeHeight(value) {
 }
 
 // The highest tip the explorer reports for the coin, plus one, or null when it reports none.
-async function nextBlockHeight(sdk, coin) {
+async function nextBlockHeight(sdk, coin, opts) {
     const explorer = sdk && sdk.explorer;
     if (!explorer || typeof explorer.getStatus !== 'function' || !coin) return null;
     try {
-        const status = await explorer.getStatus();
+        const status = await explorer.getStatus(opts);
         const tips = TIP_MAPS.map((key) => safeHeight(status && status[key] && status[key][coin])).filter((h) => h !== null);
         return tips.length ? Math.max(...tips) + 1 : null;
     } catch (e) {

@@ -320,7 +320,7 @@ module.exports = {
     // `params` is the wire param array (without the ACTION name) or a pre-joined pipe string.
     // Returns { supported, valid, error, requiredFeeNative, requiredFeeSats, requiredFeeSatsExact, feeDestination,
     //           expectedNative, minAcceptable, maxAcceptable, oracleRound, ... }.
-    async getFeeQuote({ action, params, source, feeOutputSats } = {}) {
+    async getFeeQuote({ action, params, source, feeOutputSats } = {}, opts = {}) {
         let q = new URLSearchParams();
         if (action !== undefined && action !== null)        q.set('action', String(action));
         if (params !== undefined && params !== null)        q.set('params', Array.isArray(params) ? params.join('|') : String(params));
@@ -330,14 +330,14 @@ module.exports = {
         // A long query (a big BATCH) goes as a JSON body; small ones keep the cacheable GET.
         if (query.length > FEE_QUOTE_POST_THRESHOLD) {
             try {
-                return await this.post('/feequote', Object.fromEntries(q));
+                return await this.post('/feequote', Object.fromEntries(q), opts);
             } catch (err) {
                 // An explorer that predates POST /feequote answers 404 or 405; retry GET once.
                 let status = err && err.details && err.details.status;
-                if (status !== 404 && status !== 405) throw err;
+                if (opts.noRetry || (status !== 404 && status !== 405)) throw err;
             }
         }
-        return this.get('/feequote?' + query);
+        return this.get('/feequote?' + query, opts);
     },
 
     // Oracle usage fee quote for a Mode B dispenser. Proxies to the indexer's
@@ -380,21 +380,25 @@ module.exports = {
     // settle the protocol fee; the verdict differs, because the XCHAIN mode debits the payer's
     // balance and the native mode pays a coin output. Omit it to get the chain's own
     // default mode (native on LTC/DOGE, the XCHAIN debit on BTC).
-    async getPreflight({ action, params, source, feeMode } = {}, opts = {}) {
+    async getPreflight({ action, params, source, feeMode, feeOutputs } = {}, opts = {}) {
         let q = new URLSearchParams();
         if (action !== undefined && action !== null) q.set('action', String(action));
         if (params !== undefined && params !== null) q.set('params', Array.isArray(params) ? params.join('|') : String(params));
         if (source !== undefined && source !== null) q.set('source', String(source));
         if (feeMode !== undefined && feeMode !== null) q.set('feeMode', String(feeMode));
+        if (feeOutputs != null) q.set('feeOutputs', JSON.stringify(feeOutputs));
         let query = q.toString();
         // Send a large action (a long BATCH) as a JSON body; small ones keep the cacheable GET.
-        if (query.length > PREFLIGHT_GET_MAX_QUERY)
-            return this.post('/preflight', Object.fromEntries(q), opts);
+        if (query.length > PREFLIGHT_GET_MAX_QUERY) {
+            const body = Object.fromEntries(q);
+            if (feeOutputs != null) body.feeOutputs = feeOutputs;
+            return this.post('/preflight', body, opts);
+        }
         return this.get('/preflight?' + query, opts);
     },
 
     // Native-coin fee schedule + current oracle prices. Proxies to the indexer's `feeschedule`.
-    async getFeeSchedule() {
-        return this.get('/feeschedule');
+    async getFeeSchedule(opts = {}) {
+        return this.get('/feeschedule', opts);
     },
 };

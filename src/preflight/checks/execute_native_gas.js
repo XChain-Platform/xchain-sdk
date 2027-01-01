@@ -47,6 +47,8 @@ function failure(ctx, message, data) {
 }
 
 async function exactQuote(ctx, actionString) {
+    if (ctx.feeQuote !== undefined)
+        return ctx.feeQuote ? { ok: true, value: ctx.feeQuote } : { ok: false };
     return ctx.fetch(FINDING_CODES.EXECUTE_NATIVE_GAS_UNSAFE,
         ['exact-contract-gas', actionString, ctx.feeOutputSats == null ? '' : String(ctx.feeOutputSats)],
         () => ctx.sdk.quoteNativeFee(actionString, {
@@ -59,6 +61,12 @@ async function exactQuote(ctx, actionString) {
 }
 
 async function checkBatchLeg(ctx, safety) {
+    // Preserve a composed payment when no exact service can judge its gas.
+    if (Array.isArray(ctx.feeOutputs) && !ctx.sdk.exactQuoteExplorer) {
+        ctx.addUnverified(FINDING_CODES.EXECUTE_NATIVE_GAS_UNSAFE,
+            'the native fee output is known, but BATCH gas needs an exact quote service');
+        return;
+    }
     const commandIndex = ctx.commandIndex;
     const budget = batchGasBudget(safety.chain);
     const answer = await exactQuote(ctx, ctx.batchActionString);

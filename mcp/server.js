@@ -371,6 +371,7 @@ function buildServer(options = {}) {
             await assertSinglePhaseCompose(sdk, tx, actionString);
             const composed = { action_string: actionString, psbt: tx.psbt, encoding: tx.encoding, signed: false };
             if (tx.reservation) composed.reservation = tx.reservation;
+            if (tx.preflight) composed.preflight = tx.preflight;
             return composed;
         },
         { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true });

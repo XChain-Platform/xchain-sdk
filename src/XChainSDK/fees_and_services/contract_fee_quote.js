@@ -67,7 +67,7 @@ async function contractQuoteState(sdk, actionString, opts) {
     if (!plane || !Number.isSafeInteger(state.activation)) return state;
     state.chain = coins.getCoinConfig(plane.coin, plane.network);
     if (state.activation === 0) return Object.assign(state, { exact: true });
-    const height = await nextBlockHeight(sdk, plane.coin);
+    const height = await nextBlockHeight(sdk, plane.coin, opts);
     if (!Number.isSafeInteger(height)) return Object.assign(state, { exact: opts.exact === true });
     const straddles = height < state.activation &&
         height >= state.activation - EXECUTE_EXACT_QUOTE_WINDOW_BLOCKS;
@@ -99,9 +99,9 @@ function exactQuoteRequiredError(action, state) {
 
 // Explorers answer 400 for a BATCH on the exact route, which leaves its contract call
 // with no gas answer at all.
-async function fetchContractQuote(sdk, action, request, state) {
+async function fetchContractQuote(sdk, action, request, state, opts = {}) {
     try {
-        return await sdk.fetchFeeQuote(request, { exact: state.exact });
+        return await sdk.fetchFeeQuote(request, { ...opts, exact: state.exact });
     } catch (error) {
         if (action !== 'BATCH' || !state.exact || !error || error.code !== 'EXPLORER_HTTP_400') throw error;
         const commandIndex = state.positions[0];
@@ -136,14 +136,14 @@ function executeParams(actionString) {
     return { contractActionIndex: parts[2], method: parts[3], params: parts.slice(4) };
 }
 
-async function simulateExecute(sdk, actionString, source, state) {
+async function simulateExecute(sdk, actionString, source, state, opts) {
     const call = executeParams(actionString);
     if (!call || !sdk.explorer || typeof sdk.explorer.simulateContractCall !== 'function')
         throw unavailable(BOUNDARY_UNSIMULATED, state);
     try {
         return await sdk.explorer.simulateContractCall(call.contractActionIndex, {
             method: call.method, params: call.params, caller: source || null,
-        }, { noRetry: true });
+        }, { ...opts, noRetry: true });
     } catch (error) {
         throw unavailable(BOUNDARY_UNSIMULATED, state,
             { cause: error && error.message ? error.message : String(error) });
@@ -184,12 +184,12 @@ function judgeSuppliedOutput(quote, feeOutputSats, requiredSats) {
     quote.minimumBoundaryFeeSatsExact = String(minimum);
 }
 
-async function strengthenBoundaryExecuteQuote(sdk, actionString, request, quote, state) {
+async function strengthenBoundaryExecuteQuote(sdk, actionString, request, quote, state, opts) {
     if (String(request.action).toUpperCase() !== 'EXECUTE' || !needsBoundaryGas(state, quote)) return quote;
     // A refusal with no amount (busy, stale oracle) keeps its own reason for the caller.
     if (quote.valid === false && (quote.requiredFeeSatsExact === undefined || quote.requiredFeeSatsExact === null))
         return quote;
-    const preview = await simulateExecute(sdk, actionString, request.source, state);
+    const preview = await simulateExecute(sdk, actionString, request.source, state, opts);
     judgeSuppliedOutput(quote, request.feeOutputSats, raiseQuote(quote, preview, state));
     return quote;
 }

@@ -88,7 +88,8 @@ async function performGet(self, url, opts, params) {
             if (self.hooks.onRequest)
                 self.hooks.onRequest({ service: 'explorer', method: 'GET', url });
             try {
-                const response = await self.client.get(url, { params });
+                const response = await self.client.get(url, { params,
+                    timeout: opts.timeoutMs ?? self.timeout, signal: opts.signal });
                 if (self.hooks.onResponse)
                     self.hooks.onResponse({ service: 'explorer', method: 'GET', url, status: response.status });
                 self.recordFreshness(response);
@@ -186,10 +187,11 @@ module.exports = {
         if (this._readyHook) await this._readyHook();
         const url = '/' + this.coin + '/api' + path;
         const params = this.buildParams(opts);
-        if (!this.dedupeInFlight) return performGet(this, url, opts, params);
+        if (!this.dedupeInFlight || opts.signal) return performGet(this, url, opts, params);
 
         const fullUrl = this.client.getUri({ method: 'get', url, params });
-        const key = JSON.stringify(['GET', fullUrl, getHeaderKey(this.client)]);
+        const key = JSON.stringify(['GET', fullUrl, getHeaderKey(this.client),
+            opts.timeoutMs, opts.noRetry]);
         let entry = this._inFlightGets.get(key);
         if (!entry) {
             entry = { callers: 0, promise: performGet(this, url, opts, params) };
@@ -229,7 +231,8 @@ module.exports = {
                 if (self.hooks.onRequest)
                     self.hooks.onRequest({ service: 'explorer', method: 'POST', url });
                 try {
-                    let response = await self.client.post(url, body, { params: self.buildParams(opts) });
+                    let response = await self.client.post(url, body, { params: self.buildParams(opts),
+                        timeout: opts.timeoutMs ?? self.timeout, signal: opts.signal });
                     if (self.hooks.onResponse)
                         self.hooks.onResponse({ service: 'explorer', method: 'POST', url, status: response.status });
                     self.recordFreshness(response);
