@@ -182,6 +182,7 @@ const FINDING_CODES = Object.freeze({
     // Outputs a batch's dry run assumed rather than checked: the commands' summed
     // native-coin fee, and the coin each COINPAY command pays, per payee.
     DRYRUN_NATIVE_FEE_OWED:     'DRYRUN_NATIVE_FEE_OWED',
+    PROTOCOL_FEE_DISCLOSURE:    'PROTOCOL_FEE_DISCLOSURE',
     DRYRUN_COIN_PAYMENTS_OWED:  'DRYRUN_COIN_PAYMENTS_OWED',
     // SDK safety policy, not a consensus refusal.
     ATTESTATION_BITCOIN_ONLY: 'ATTESTATION_BITCOIN_ONLY',

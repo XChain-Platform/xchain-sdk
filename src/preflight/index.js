@@ -44,6 +44,8 @@ const { runActionChecks } = require('./checks/index.js');
 const { runTier1 } = require('./tier1.js');
 const { Coalescer } = require('./lifecycle.js');
 const { applyTier1 } = require('./index/tier1_findings.js');
+const { feeModeForOutputs, hasContractAction } = require('./fee_payment.js');
+const { pushFeeDisclosure } = require('./fee_disclosure.js');
 const { sdkNetworkName } = require('./sdk_network.js');
 // Loaded here rather than inside defaultActions(): nothing the Actions class
 // loads at require time comes back to this file, so there is no cycle for a
@@ -167,6 +169,9 @@ function normalizeParamKeys(actionData) {
 }
 
 function resolveMode(optMode, sdkDefault) {
+    if (optMode === 'off') return false;
+    if (optMode === 'warn') return 'report';
+    if (optMode === 'block') return 'enforce';
     if (optMode === false) return false;
     if (optMode === 'enforce' || optMode === 'report' || optMode === 'local') return optMode;
     if (optMode === true) return 'enforce';
@@ -174,7 +179,7 @@ function resolveMode(optMode, sdkDefault) {
     // No per-call override: fall back to the SDK default, preserving a
     // false default (a plain `|| 'enforce'` would resurrect it to enforce).
     if (sdkDefault === undefined) return 'enforce';
-    return sdkDefault;
+    return resolveMode(sdkDefault);
 }
 
 // Compute the report verdict from the assembled findings.
@@ -233,6 +238,11 @@ async function runPreflight(sdk, actionData, opts = {}) {
 
     const started = nowMs();
     const parsed = normalizeInput(actionData, sdk.actions);
+    const requestedMode = typeof opts.payFeeInNativeCoin === 'boolean'
+        ? (opts.payFeeInNativeCoin ? 'native' : 'xchain') : opts.feeMode;
+    opts = { ...opts, feeOutputs: frozenCopy(opts.feeOutputs ?? undefined),
+        feeQuote: frozenCopy(opts.feeQuote), feeSchedule: frozenCopy(opts.feeSchedule),
+        feeMode: feeModeForOutputs(sdk, opts.feeOutputs, requestedMode, opts.feeDestination) };
     const identity = coalesceIdentity(parsed, actionData);
 
     const chain = opts.chain || opts.chainId || sdkNetworkName(sdk);
@@ -248,8 +258,8 @@ async function runPreflight(sdk, actionData, opts = {}) {
     const report = await sdk._preflightCoalescer.run({
         chainId: chain, actionString: identity, source: opts.source,
         localDeltas: opts.localDeltas,
-        mode, feeMode: opts.feeMode, feeOutputSats: opts.feeOutputSats,
-        encoding: opts.encoding, timeoutMs,
+        mode, feeMode: opts.feeMode, feeOutputs: opts.feeOutputs, feeOutputSats: opts.feeOutputSats,
+        encoding: opts.encoding, timeoutMs, feeSchedule: opts.feeSchedule, feeQuote: opts.feeQuote,
         signal: opts.signal, bypass: opts.bypassCache === true || identity === null,
     }, producer);
 
@@ -269,13 +279,15 @@ async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
     // sequential, and a per-read timer let a stalled explorer hold the run for
     // a multiple of the budget.
     const deadlineAt = started + timeoutMs;
-    const tier1Promise = mode === 'local'
+    const networkMode = opts.localOnly ? 'local' : mode;
+    const tier1Promise = networkMode === 'local'
         ? Promise.resolve({ kind: 'no-verdict', reason: 'local-only mode' })
         // `feeMode` rides through to the network dry run: the verdict differs
         // between paying the protocol fee from an XCHAIN balance and paying it
         // as a coin output, and a caller that has already chosen must not be
         // judged against the chain default (see runTier1).
-        : runTier1({ sdk, parsed, source: opts.source, feeMode: opts.feeMode,
+        : runTier1({ sdk, parsed, source: opts.source, feeMode: opts.feeMode, feeOutputs: opts.feeOutputs,
+            feeDestination: opts.feeDestination, feeQuote: opts.feeQuote,
             signal: opts.signal, timeoutMs: Math.max(1, deadlineAt - nowMs()) })
             .catch(e => ({ kind: 'unavailable', reason: e && e.message ? e.message : String(e) }));
 
@@ -287,11 +299,13 @@ async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
         return Number.isSafeInteger(quoted) ? quoted : null;
     });
     const ctx = new CheckContext({
-        sdk, parsed, source: opts.source, mode,
+        sdk, parsed, source: opts.source, mode: networkMode,
         signal: opts.signal, timeoutMs, deadlineAt, localDeltas: opts.localDeltas,
         feeMode: opts.feeMode, feeOutputSats: opts.feeOutputSats,
     });
     ctx.targetHeight = targetHeight;
+    ctx.feeOutputs = opts.feeOutputs;
+    ctx.feeQuote = opts.feeQuote;
 
     const tier2Promise = (async () => {
         await runUniversal(ctx, { encoding: opts.encoding });
@@ -301,6 +315,12 @@ async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
     const [tier1] = await Promise.all([tier1Promise, tier2Promise]);
 
     const findings = applyTier1(ctx.findings, tier1, parsed);
+    // Keep an unjudged contract from appearing approved, including offline checks.
+    if (hasContractAction(parsed) && (!tier1 || tier1.kind !== 'verdict')) {
+        const notice = findings.find(f => f.code === 'DRYRUN_UNAVAILABLE');
+        if (notice) notice.severity = 'warning';
+    }
+    pushFeeDisclosure(findings, { ...(opts.feeQuote || {}), ...(tier1 && tier1.quote || {}) }, sdk, opts.feeMode, opts);
     const verdict = computeVerdict(findings);
     const quote = (tier1 && tier1.quote) || null;
     const stateHeight = (tier1 && typeof tier1.blockIndex === 'number') ? tier1.blockIndex : null;

@@ -45,11 +45,12 @@ const { parse } = require('../decoder/parse.js');
 const { checkHaltFields } = require('../preflight/universal/halt_fields.js');
 const { REPORT_SCHEMA_VERSION } = require('../preflight/constants.js');
 const { SDKPreflightError } = require('../utils/errors.js');
+const { preflightBuiltAction } = require('./fee_preflight.js');
+const { FEE_SCHEDULE } = require('../preflight/fee_payment.js');
+const { FEE_BUILD } = require('../preflight/fee_build.js');
 
-// Per-call values that leave the gate off: false, 'report' and 'local' match
-// resolveMode's non-throwing modes. 'off' and 'warn' also skip this gate, though
-// resolveMode reads them as enforce, so the gate can only pass more than the
-// full pre-flight would, never less. Any other value enforces.
+// Honor the same non-throwing modes as the full pre-flight.
+// Keep the halt gate aligned with the documented off and warn aliases.
 const NON_ENFORCING = new Set(['off', 'warn', 'report', 'local']);
 
 // Quote against the exact composed bytes and merge the required native-coin fee
@@ -60,6 +61,9 @@ async function withNativeFeeOutputs(sdk, actionString, encoderOpts, opts) {
     if (typeof sdk.nativeFeeOutputs !== 'function') return encoderOpts;
     const nativeOpts = {
         source: nativeFeeQuoteSource(encoderOpts),
+        signal: opts.signal || encoderOpts.signal,
+        customOutputs: encoderOpts.customOutputs,
+        feeQuote: encoderOpts.feeQuote,
     };
     if (typeof opts.payFeeInNativeCoin === 'boolean')
         nativeOpts.payFeeInNativeCoin = opts.payFeeInNativeCoin;
@@ -70,6 +74,11 @@ async function withNativeFeeOutputs(sdk, actionString, encoderOpts, opts) {
     else if (encoderOpts.maxNativeFeeSats !== undefined)
         nativeOpts.maxNativeFeeSats = encoderOpts.maxNativeFeeSats;
     const nativeOutputs = await sdk.nativeFeeOutputs(actionString, nativeOpts);
+    // Carry the first schedule answer so an offline build does not ask twice.
+    if (nativeOutputs[FEE_SCHEDULE] !== undefined)
+        encoderOpts = { ...encoderOpts, [FEE_SCHEDULE]: nativeOutputs[FEE_SCHEDULE] };
+    if (nativeOutputs[FEE_BUILD])
+        encoderOpts = { ...encoderOpts, [FEE_BUILD]: nativeOutputs[FEE_BUILD] };
     if (!nativeOutputs.length && !nativeOutputs.nativeFeeDestination) return encoderOpts;
     const customOutputs = mergeNativeFeeOutputs(encoderOpts.customOutputs, nativeOutputs);
     return Object.assign({}, encoderOpts, { customOutputs });
@@ -78,6 +87,8 @@ async function withNativeFeeOutputs(sdk, actionString, encoderOpts, opts) {
 function enforcesHaltGate(sdk, preflightOpt) {
     if (preflightOpt === false || NON_ENFORCING.has(preflightOpt)) return false;
     if (preflightOpt !== undefined) return true;
+    const configured = sdk && sdk.options && sdk.options.preflight;
+    if (configured === 'off' || configured === 'warn') return true;
     const sdkDefault = sdk && sdk._preflightMode;
     return sdkDefault === undefined || sdkDefault === 'enforce';
 }
@@ -156,6 +167,7 @@ async function finishSubmission(manager, setup, actionData, opts, state) {
         finalTxid, finalTxidEnvelope, revealSigned, signed, spentInputs, broadcastHexes: sent.broadcastHexes,
         encoderOpts, createResult, encoded, carriedActionString: carriedAction.carriedActionString,
     });
+    if (createResult.preflight) result.preflight = createResult.preflight;
     finalTxid = result.txid;
     if (setup.waitForIndexer) {
         progress('waiting', { txid: finalTxid });
@@ -196,6 +208,8 @@ async function prepareSubmission(manager, actionData, encoderOpts, opts) {
     assertNoHaltClassFields(manager.sdk, createResult.actionString, opts.preflight);
     encoderOpts = await withNativeFeeOutputs(manager.sdk, createResult.actionString, encoderOpts, opts);
     if (encoderOpts.customOutputs !== txParams.customOutputs) txParams.customOutputs = encoderOpts.customOutputs;
+    const preflightReport = await preflightBuiltAction(manager.sdk, createResult.actionString, encoderOpts, opts);
+    if (preflightReport) createResult.preflight = preflightReport;
     const encoded = await encoder.createTx(txParams);
     const carriedAction = readCarriedAction(encoded, createResult, encoderOpts);
     const reconcileState = reconcileTransaction(manager, encoded, createResult, encoderOpts, opts);

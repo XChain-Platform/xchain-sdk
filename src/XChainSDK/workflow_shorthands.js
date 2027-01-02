@@ -19,6 +19,7 @@
  ********************************************************************/
 
 const BatchBuilder = require('../carrier/batch_builder.js');
+const { preflightBuiltAction } = require('../carrier/fee_preflight.js');
 
 // Keep workflow delegates together so multi-action entry points stay discoverable.
 module.exports = {
@@ -97,7 +98,10 @@ module.exports = {
      */
 
     async encodeTx(params) {
-        return this.requireEncoder().createTx(params);
+        const preflightReport = await preflightBuiltAction(this, params.data, params, params);
+        const result = await this.requireEncoder().createTx(params);
+        if (preflightReport) result.preflight = preflightReport;
+        return result;
     },
 
     async spendP2sh(params) {

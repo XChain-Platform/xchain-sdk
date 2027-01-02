@@ -20,6 +20,7 @@
 
 const EncoderClient = require('../clients/encoder.js');
 const LifecycleManager = require('../carrier/lifecycle_manager.js');
+const { preflightBuiltAction } = require('../carrier/fee_preflight.js');
 const { reconcileSignableResult } = require('../carrier/reconcile_signable_result.js');
 const bitcoin = require('bitcoinjs-lib');
 const { ed25519 } = require('@noble/curves/ed25519.js');
@@ -225,8 +226,10 @@ const actionShorthandMethods = {
             // Same serialized-boundary gate submitAction crosses: a halt-class field
             // in any spelling is refused before the encoder is contacted.
             LifecycleManager.assertNoHaltClassFields(this, result.actionString);
+            const preflightReport = await preflightBuiltAction(this, result.actionString, data.encoder, data.encoder);
             const txResult = await encoder.createTx(createActionRequest(result, data.encoder));
             applyEncodedActionResult(this, result, txResult, data.encoder);
+            if (preflightReport) result.preflight = preflightReport;
         }
 
         return result;

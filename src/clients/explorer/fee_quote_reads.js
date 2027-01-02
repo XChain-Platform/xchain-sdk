@@ -30,7 +30,7 @@ function feeQuoteQuery({ action, params, source, feeOutputSats } = {}) {
 }
 
 module.exports = {
-    async getFeeQuoteExact(request = {}) {
-        return this.get('/feequoteexact?' + feeQuoteQuery(request));
+    async getFeeQuoteExact(request = {}, opts = {}) {
+        return this.get('/feequoteexact?' + feeQuoteQuery(request), opts);
     },
 };

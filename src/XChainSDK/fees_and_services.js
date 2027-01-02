@@ -25,6 +25,10 @@ const EncoderClient = require('../clients/encoder.js');
 const { SDKConfigError, SDKExplorerError } = require('../utils/errors.js');
 const coins = require('../coins');
 const { parseCoinCode } = require('../utils/endpoints.js');
+const { FEE_SCHEDULE, feeModeForOutputs, readFeeSchedule, assertXchainFeeAccepted, hasFeeAction } = require('../preflight/fee_payment.js');
+const { builtFeeOutputs, preflightBuiltAction } = require('../carrier/fee_preflight.js');
+const { FEE_BUILD, createFeeBuild } = require('../preflight/fee_build.js');
+const { parse } = require('../decoder/parse.js');
 const {
     actionExecutePositions, contractQuoteState, refreshStateFromQuote, exactQuoteRequiredError,
     fetchContractQuote, strengthenBoundaryExecuteQuote, assertBatchExecuteQuote,
@@ -135,6 +139,18 @@ function rememberFeeDestination(outputs, quote, actionString, chain) {
 // Decide one action's native fee outputs for every signing path, so estimateFees and submitAction cannot drift apart again.
 // An explicit payFeeInNativeCoin is strict; a chain default can fall back to XCHAIN balance payment.
 async function resolveNativeFeeOutputs(sdk, actionData, opts, source) {
+    if (opts.payFeeInNativeCoin === false) {
+        const build = createFeeBuild(opts.signal);
+        const wire = typeof actionData === 'string' ? actionData : sdk.actions.createAction(actionData).actionString;
+        if (!hasFeeAction(parse(wire))) return { quote: null, outputs: [], build };
+        if (builtFeeOutputs(sdk, opts) === null) return { quote: null, outputs: [], build };
+        const schedule = await readFeeSchedule(sdk, build);
+        const destination = schedule && schedule.feeDestination;
+        await assertXchainFeeAccepted(sdk,
+            feeModeForOutputs(sdk, builtFeeOutputs(sdk, opts, destination), 'xchain', destination),
+            schedule, actionData, source, build);
+        return { quote: null, outputs: [], schedule, build };
+    }
     if (!sdk.nativeFeeRequired(opts)) return { quote: null, outputs: [] };
     const quote = await sdk.quoteNativeFee(actionData, {
         source,
@@ -230,7 +246,14 @@ module.exports = {
     // or [] when this chain takes the fee from XCHAIN balance. A refused quote throws unless
     // a BTC chain-default native quote lacks a current oracle price and can use that fallback.
     async nativeFeeOutputs(actionData, opts = {}) {
-        return (await resolveNativeFeeOutputs(this, actionData, opts, opts.source)).outputs;
+        const native = await resolveNativeFeeOutputs(this, actionData, opts, opts.source);
+        // Reuse this build's schedule, including an unknown answer, at pre-flight.
+        if (native.schedule !== undefined)
+            Object.defineProperty(native.outputs, FEE_SCHEDULE, { value: native.schedule });
+        const build = native.build || createFeeBuild(opts.signal);
+        if (native.quote) build.quote = Promise.resolve(native.quote);
+        Object.defineProperty(native.outputs, FEE_BUILD, { value: build });
+        return native.outputs;
     },
 
     // Estimate fees for an action without signing or broadcasting.
@@ -259,9 +282,14 @@ module.exports = {
         let native = await resolveNativeFeeOutputs(this, actionData, encoderOpts, nativeFeeQuoteSource(encoderOpts));
         let nativeFeeQuote = native.quote;
         let customOutputs  = mergeNativeFeeOutputs(encoderOpts.customOutputs, native.outputs);
+        const build = native.build || createFeeBuild(encoderOpts.signal);
+        if (native.quote) build.quote = Promise.resolve(native.quote);
+        const preflightReport = await preflightBuiltAction(this, result.actionString,
+            { ...encoderOpts, customOutputs, [FEE_SCHEDULE]: native.schedule, [FEE_BUILD]: build }, encoderOpts);
 
         let feeResult = await encoder.estimateFee(buildFeeEstimateRequest(result, encoderOpts, customOutputs));
         reconcileFeeEstimate(this, feeResult, result, encoderOpts, customOutputs, nativeFeeQuote);
+        if (preflightReport) feeResult.preflight = preflightReport;
         return feeResult;
     },
 
@@ -297,25 +325,28 @@ module.exports = {
             source:        opts.source,
             feeOutputSats: opts.feeOutputSats
         };
+        if (opts.feeCheckOnly === true)
+            return this.fetchFeeQuote(request, { ...opts,
+                exact: actionExecutePositions(actionString).length > 0 && !!this.exactQuoteExplorer });
         const state = await contractQuoteState(this, actionString, opts);
         if (state.exact && !this.exactQuoteExplorer)
             throw exactQuoteRequiredError(action, state);
-        let quote = await fetchContractQuote(this, action, request, state);
+        let quote = await fetchContractQuote(this, action, request, state, opts);
         const initiallyExact = state.exact;
         refreshStateFromQuote(state, quote);
         if (!initiallyExact && state.exact) {
             if (!this.exactQuoteExplorer) throw exactQuoteRequiredError(action, state);
-            quote = await fetchContractQuote(this, action, request, state);
+            quote = await fetchContractQuote(this, action, request, state, opts);
         }
         // The indexer's admission cap answers `busy:true, retryable:true` under transient
         // load; one short-delay retry rides that out before callers turn the (valid:false)
         // busy quote into a hard NATIVE_FEE_INVALID refusal.
-        if (quote.busy === true && quote.retryable === true) {
+        if (!opts.noRetry && quote.busy === true && quote.retryable === true) {
             let delayMs = opts.busyRetryDelayMs != null ? Number(opts.busyRetryDelayMs) : 1000;
             await new Promise(resolve => setTimeout(resolve, delayMs));
-            quote = await fetchContractQuote(this, action, request, state);
+            quote = await fetchContractQuote(this, action, request, state, opts);
         }
-        quote = await strengthenBoundaryExecuteQuote(this, actionString, request, quote, state);
+        quote = await strengthenBoundaryExecuteQuote(this, actionString, request, quote, state, opts);
         if (action === 'BATCH' && state.exact && opts.inspectBatchGas !== true)
             assertBatchExecuteQuote(quote, state);
         quote.actionString = actionString;
@@ -327,10 +358,10 @@ module.exports = {
             if (!this.exactQuoteExplorer)
                 throw new SDKConfigError('NATIVE_FEE_EXACT_REQUIRED',
                     'A fresh feequoteexact response is required before composing this contract call; set the SDK option exactQuoteUrl');
-            return validateFeeQuote(await this.exactQuoteExplorer.getFeeQuoteExact(request));
+            return validateFeeQuote(await this.exactQuoteExplorer.getFeeQuoteExact(request, opts));
         }
-        const quote = validateFeeQuote(await this.requireExplorer().getFeeQuote(request));
-        if (!this.exactQuoteExplorer || !isExactRouteRefusal(request, quote)) return quote;
+        const quote = validateFeeQuote(await this.requireExplorer().getFeeQuote(request, opts));
+        if (opts.noRetry || !this.exactQuoteExplorer || !isExactRouteRefusal(request, quote)) return quote;
         return validateFeeQuote(await this.exactQuoteExplorer.getFeeQuoteExact(request));
     },
 
@@ -340,8 +371,8 @@ module.exports = {
         return this.fetchFeeQuote(request);
     },
 
-    async getFeeSchedule() {
-        return this.requireExplorer().getFeeSchedule();
+    async getFeeSchedule(opts = {}) {
+        return this.requireExplorer().getFeeSchedule(opts);
     },
 
     async pingEncoder() {
