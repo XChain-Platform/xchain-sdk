@@ -459,6 +459,9 @@
     "test/unit/cosigner/musig2_agent_session.test/01_agent_session.test.js": "test/unit/cosigner/musig2/musig2_agent_session.test/01_agent_session.test.js"
   },
   "titles": {
+    "test/unit/preflight/tier1/batch_tier1.test.js": {
+      "BATCH pre-flight (Tier 1 sub-command verdicts) the door: BATCH reaches the endpoint the other denylisted actions still never call the endpoint": "BATCH pre-flight (Tier 1 sub-command verdicts) the door: BATCH reaches the endpoint keeps arbiter-only actions local and asks for contract fee notices"
+    },
     "test/unit/security/configuration/dependency_advisories.test.js": {
       "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-1: package.json pins minimatch at or above 11.0.10",
       "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 10.2.5": "Security: remediated dependency advisories @regression @tier4 ADV-2: every minimatch entry in package-lock.json is at or above 11.0.10",
