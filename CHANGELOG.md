@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Share a three-second added-read budget, make one abortable fee-due quote without retry, and cache schedules for five seconds across parallel builds.
 - Return frozen `preflight` reports that disclose closed payment, unknown pricing, constructor bounds and both mismatched fee amounts.
 - Preserve BigInt arithmetic in browser bundles.
+- Require `ws` 8.23.4 or later, which repairs four denial-of-service advisories.
 - Document every compatibility case in [Changing from 1.0.14](docs/changing_from_1_0_14.md).
 
 ## [1.0.14] - 2026-12-30

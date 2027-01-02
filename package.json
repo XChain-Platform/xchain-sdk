@@ -60,7 +60,7 @@
     "mathjs": "15.2.0",
     "uint8array-tools": "^0.0.10",
     "valibot": "^1.2.0",
-    "ws": "^8.23.0",
+    "ws": "^8.23.4",
     "zod": "^4.4.3"
   },
   "peerDependencies": {
