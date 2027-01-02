@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 const sinon = require('sinon');
-const { buildSdk, submit, WIRE } = require('./helpers.js');
+const { buildSdk, submit, WIRE } = require('./helpers/build_sdk.js');
 const { readFeeSchedule } = require('../../../../src/preflight/fee_payment.js');
 const { pushFeeDisclosure } = require('../../../../src/preflight/fee_disclosure.js');
 const LifecycleManager = require('../../../../src/carrier/lifecycle_manager.js');
@@ -67,6 +67,9 @@ describe('one build fee budget', function () {
             { payFeeInNativeCoin: false }), /encoder reached/);
         assert.strictEqual(requests, 0);
     });
+});
+
+describe('one build fee budget: quote handling', function () {
     it('keeps boundary gas protection while sharing the exact quote', async function () {
         const sdk = new XChainSDK({ network: 'litecoin-testnet', compactTickers: false, retry: false,
             encoderUrl: 'http://localhost:9', explorerUrl: 'http://localhost:9' });

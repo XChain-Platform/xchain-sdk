@@ -2,7 +2,7 @@
 const assert = require('assert');
 const sinon = require('sinon');
 const { readFeeSchedule } = require('../../../../src/preflight/fee_payment.js');
-const { buildSdk, submit, WIRE } = require('./helpers.js');
+const { buildSdk, submit, WIRE } = require('./helpers/build_sdk.js');
 const ExplorerClient = require('../../../../src/clients/explorer.js');
 
 describe('bounded fee schedule read', function () {

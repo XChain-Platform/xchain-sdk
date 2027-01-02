@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const { buildSdk, submit, WIRE } = require('./helpers.js');
+const { buildSdk, submit, WIRE } = require('./helpers/build_sdk.js');
 const { builtFeeOutputs } = require('../../../../src/carrier/fee_preflight.js');
 const { preflightBuiltAction } = require('../../../../src/carrier/fee_preflight.js');
 

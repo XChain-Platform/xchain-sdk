@@ -55,6 +55,10 @@ describe('built protocol fee payment', function () {
             assert.strictEqual(sdk.encoder.estimateFee.callCount, 0);
         });
     }
+});
+
+describe('built protocol fee payment: submitAction and batch', function () {
+    afterEach(() => sinon.restore());
 
     it('submitAction checks the merged native output before a signer or encoder runs', async function () {
         const destination = coins.getCoinConfig('LTC', 'mainnet').addresses.FEE_DESTINATION;
@@ -100,6 +104,10 @@ describe('built protocol fee payment', function () {
         assert.strictEqual(sdk.preflight.firstCall.args[1].feeMode, 'xchain');
         assert.deepStrictEqual(sdk.preflight.firstCall.args[1].feeOutputs, []);
     });
+});
+
+describe('built protocol fee payment: outputs and chain defaults', function () {
+    afterEach(() => sinon.restore());
 
     it('limits output disclosure without losing a fee output past the first hundred', function () {
         const destination = coins.getCoinConfig('DOGE', 'mainnet').addresses.FEE_DESTINATION;

@@ -57,7 +57,9 @@ describe('protocol fee payment lane', function () {
         assert.strictEqual(old.verdict, 'warn');
         assert(!old.findings.some(f => f.code === 'DRYRUN_VALID'));
     });
+});
 
+describe('protocol fee payment lane: separate reports', function () {
     it('keeps reports with different outputs separate and lets outputs choose the mode', async function () {
         const destination = coins.getCoinConfig('LTC', 'mainnet').addresses.FEE_DESTINATION;
         const seen = [];
@@ -95,7 +97,9 @@ describe('protocol fee payment lane', function () {
         assert.strictEqual(seen.length, 2);
         assert.deepStrictEqual(reports.map(report => report.quote.requiredFeeNative), ['0.1', '0.2']);
     });
+});
 
+describe('protocol fee payment lane: transport and refusal', function () {
     it('transports outputs as JSON on GET and as an array on POST, including empty', async function () {
         const client = Object.create(ExplorerClient.prototype);
         let request;

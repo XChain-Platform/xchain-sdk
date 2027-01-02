@@ -1,8 +1,8 @@
 'use strict';
-const XChainSDK = require('../../../../src/XChainSDK/index.js');
-const LifecycleManager = require('../../../../src/carrier/lifecycle_manager.js');
-const coins = require('../../../../src/coins');
-const { FAKE_WIF } = require('../../carrier/lifecycle_manager.test/helpers/lifecycle_manager.js');
+const XChainSDK = require('../../../../../src/XChainSDK/index.js');
+const LifecycleManager = require('../../../../../src/carrier/lifecycle_manager.js');
+const coins = require('../../../../../src/coins');
+const { FAKE_WIF } = require('../../../carrier/lifecycle_manager.test/helpers/lifecycle_manager.js');
 const STOP = new Error('encoder reached');
 const WIRE = 'DEPLOY|0|Zm9v|100000';
 function buildSdk(coin = 'LTC', amount = '50000') {

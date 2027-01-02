@@ -270,6 +270,26 @@ async function runPreflight(sdk, actionData, opts = {}) {
     return report;
 }
 
+// The Tier-2 context, told the block height Tier 1 evaluated once that answer arrives.
+function tier2Context({ sdk, parsed, opts, networkMode, timeoutMs, deadlineAt, tier1Promise }) {
+    // A no-verdict response may still identify the block it evaluated. Tier 2 may use that
+    // height for gated checks without treating the response as an authoritative verdict.
+    const targetHeight = tier1Promise.then((tier1) => {
+        if (tier1 && Number.isSafeInteger(tier1.blockIndex)) return tier1.blockIndex;
+        const quoted = tier1 && tier1.quote && tier1.quote.blockIndex;
+        return Number.isSafeInteger(quoted) ? quoted : null;
+    });
+    const ctx = new CheckContext({
+        sdk, parsed, source: opts.source, mode: networkMode,
+        signal: opts.signal, timeoutMs, deadlineAt, localDeltas: opts.localDeltas,
+        feeMode: opts.feeMode, feeOutputSats: opts.feeOutputSats,
+    });
+    ctx.targetHeight = targetHeight;
+    ctx.feeOutputs = opts.feeOutputs;
+    ctx.feeQuote = opts.feeQuote;
+    return ctx;
+}
+
 // The shared report the coalescer hands every joiner: both tiers run, Tier-1
 // precedence folds into the findings, and the verdict is taken from the result.
 async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
@@ -291,21 +311,7 @@ async function produceReport({ sdk, parsed, opts, mode, timeoutMs, started }) {
             signal: opts.signal, timeoutMs: Math.max(1, deadlineAt - nowMs()) })
             .catch(e => ({ kind: 'unavailable', reason: e && e.message ? e.message : String(e) }));
 
-    // A no-verdict response may still identify the block it evaluated. Tier 2 may use that
-    // height for gated checks without treating the response as an authoritative verdict.
-    const targetHeight = tier1Promise.then((tier1) => {
-        if (tier1 && Number.isSafeInteger(tier1.blockIndex)) return tier1.blockIndex;
-        const quoted = tier1 && tier1.quote && tier1.quote.blockIndex;
-        return Number.isSafeInteger(quoted) ? quoted : null;
-    });
-    const ctx = new CheckContext({
-        sdk, parsed, source: opts.source, mode: networkMode,
-        signal: opts.signal, timeoutMs, deadlineAt, localDeltas: opts.localDeltas,
-        feeMode: opts.feeMode, feeOutputSats: opts.feeOutputSats,
-    });
-    ctx.targetHeight = targetHeight;
-    ctx.feeOutputs = opts.feeOutputs;
-    ctx.feeQuote = opts.feeQuote;
+    const ctx = tier2Context({ sdk, parsed, opts, networkMode, timeoutMs, deadlineAt, tier1Promise });
 
     const tier2Promise = (async () => {
         await runUniversal(ctx, { encoding: opts.encoding });

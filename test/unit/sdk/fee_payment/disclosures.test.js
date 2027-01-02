@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 const { mockSdk } = require('../../preflight/helpers/mock.js');
-const { buildSdk, WIRE } = require('./helpers.js');
+const { buildSdk, WIRE } = require('./helpers/build_sdk.js');
 const { preflightBuiltAction } = require('../../../../src/carrier/fee_preflight.js');
 const { pushFeeDisclosure } = require('../../../../src/preflight/fee_disclosure.js');
 const ExplorerClient = require('../../../../src/clients/explorer.js');
